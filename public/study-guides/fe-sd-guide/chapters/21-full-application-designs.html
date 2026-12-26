@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>21. Full application designs — Frontend System Design Guide</title>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <script>
+    (function(){
+      var t = localStorage.getItem('fe-sd-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+</head>
+<body data-chapter="21-full-application-designs">
+  <div class="reading-progress" id="reading-progress"></div>
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Toggle menu">☰</button>
+    <a class="topbar-brand" href="../index.html">
+      <span class="brand-badge">FE</span>
+      <span>Frontend System Design · SDE-2</span>
+    </a>
+    <div class="topbar-spacer"></div>
+    <button class="search-trigger js-open-search" type="button" aria-label="Search chapters and diagrams">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Search chapters &amp; diagrams...</span>
+      <kbd>/</kbd>
+    </button>
+    <button class="icon-btn" id="theme-toggle" type="button">🌙 Dark</button>
+  </header>
+
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+  <div class="shell">
+    <nav class="sidebar" id="sidebar" aria-label="Chapters"></nav>
+    <main class="main">
+      
+        <article class="article">
+          <div class="chapter-meta">
+            <span class="pill">Chapter 21 of 29</span>
+            <span class="pill pill-muted">Component &amp; App Deep Dives</span>
+            <span class="pill pill-muted">⏱ 17 min read</span>
+            <span class="pill pill-success">⚡ 5 animated diagrams</span>
+          </div>
+          <h1>21. Full application designs (deep dives)</h1>
+          <p>Each design follows RADIO: <strong>Requirements → Architecture → Data model → Interface (APIs) → Optimizations</strong> (+ edge cases and follow-ups).</p>
+<h3 id="211-news-feed-facebook-twitter-linkedin-web-client">21.1 News feed (Facebook / Twitter / LinkedIn web client)<a class="heading-anchor" href="#211-news-feed-facebook-twitter-linkedin-web-client" aria-label="Link to section">#</a></h3>
+<p><strong>R: Requirements</strong></p>
+<ul>
+<li>Infinite feed of posts (text, images, video, link previews), like/comment/share, create a post, new-post indicator, works on desktop and mobile web.
+</li>
+<li>Non-functional: fast first load (good LCP), smooth scrolling with thousands of posts, good on low-end phones, accessible, SEO not required for the logged-in feed.
+</li></ul>
+<p><strong>A: Architecture</strong></p>
+<div class="diagram-mount" data-spec="{&quot;type&quot;: &quot;arch&quot;, &quot;title&quot;: &quot;News Feed Web Client Architecture&quot;, &quot;nodeW&quot;: 184, &quot;colGap&quot;: 72, &quot;rowGap&quot;: 56, &quot;nodes&quot;: [{&quot;id&quot;: &quot;sh&quot;, &quot;label&quot;: &quot;SSR / Static App Shell&quot;, &quot;sub&quot;: &quot;Header, Nav, Composer&quot;, &quot;role&quot;: &quot;edge&quot;, &quot;col&quot;: 0, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;vl&quot;, &quot;label&quot;: &quot;VirtualizedFeedList&quot;, &quot;sub&quot;: &quot;FeedItem (Header/Media/Actions)&quot;, &quot;role&quot;: &quot;service&quot;, &quot;col&quot;: 1, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;sen&quot;, &quot;label&quot;: &quot;Sentinel Observer&quot;, &quot;sub&quot;: &quot;IntersectionObserver paging&quot;, &quot;role&quot;: &quot;worker&quot;, &quot;col&quot;: 2, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;st&quot;, &quot;label&quot;: &quot;Normalized Cache&quot;, &quot;sub&quot;: &quot;TanStack Query / Relay (by id)&quot;, &quot;role&quot;: &quot;db&quot;, &quot;col&quot;: 1, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;pill&quot;, &quot;label&quot;: &quot;NewPostsPill&quot;, &quot;sub&quot;: &quot;SSE: &#x27;5 new posts&#x27;&quot;, &quot;role&quot;: &quot;queue&quot;, &quot;col&quot;: 2, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;dl&quot;, &quot;label&quot;: &quot;API + SSE / WS Client&quot;, &quot;sub&quot;: &quot;REST/GraphQL + live counts&quot;, &quot;role&quot;: &quot;cache&quot;, &quot;col&quot;: 1, &quot;row&quot;: 2}], &quot;edges&quot;: [{&quot;from&quot;: &quot;sh&quot;, &quot;to&quot;: &quot;vl&quot;}, {&quot;from&quot;: &quot;vl&quot;, &quot;to&quot;: &quot;sen&quot;, &quot;label&quot;: &quot;scroll&quot;}, {&quot;from&quot;: &quot;st&quot;, &quot;to&quot;: &quot;vl&quot;, &quot;bi&quot;: true}, {&quot;from&quot;: &quot;dl&quot;, &quot;to&quot;: &quot;st&quot;, &quot;bi&quot;: true}, {&quot;from&quot;: &quot;pill&quot;, &quot;to&quot;: &quot;vl&quot;, &quot;label&quot;: &quot;prepend&quot;}, {&quot;from&quot;: &quot;dl&quot;, &quot;to&quot;: &quot;pill&quot;, &quot;dashed&quot;: true, &quot;label&quot;: &quot;live event&quot;}], &quot;steps&quot;: [{&quot;nodes&quot;: [&quot;sh&quot;, &quot;vl&quot;], &quot;edges&quot;: [0], &quot;text&quot;: &quot;App shell renders fast via SSR/static; FeedItem cards stay virtualized for smooth infinite scrolling.&quot;}, {&quot;nodes&quot;: [&quot;dl&quot;, &quot;pill&quot;, &quot;vl&quot;], &quot;edges&quot;: [5, 4], &quot;text&quot;: &quot;SSE/WebSocket updates surface a non-jarring &#x27;5 new posts&#x27; pill instead of jumping the viewport.&quot;}, {&quot;nodes&quot;: [&quot;sen&quot;, &quot;st&quot;, &quot;dl&quot;], &quot;edges&quot;: [1, 2, 3], &quot;text&quot;: &quot;IntersectionObserver fetches the next cursor page into a normalized entity cache.&quot;}]}" data-ascii="App shell (SSR or static) ─ Header, Nav, Composer
+  └─ FeedPage
+       ├─ NewPostsPill  (real-time: &quot;5 new posts&quot;)
+       ├─ VirtualizedFeedList
+       │     └─ FeedItem (by post id) → PostHeader, PostBody(media), ActionBar(like/comment/share), CommentsPreview
+       └─ Sentinel (IntersectionObserver → fetch next page)
+State: server-state cache (TanStack Query / Relay) normalized by id: posts, users; UI state local (expanded comments, composer text)
+Data layer: API client (GraphQL or REST BFF), real-time client (SSE/WebSocket) for new posts, likes counts"></div>
+<ul>
+<li>Rendering: SSR the shell and the <strong>first page of posts</strong> (faster LCP, especially on mobile), hydrate; subsequent pages via client fetches. Or CSR with a fast shell + skeletons if the team prefers simplicity.
+</li></ul>
+<p><strong>D: Data model (client)</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">ts</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">type</span> Post = { id: string; authorId: string; createdAt: string; text: string; media: Media[]; likeCount: number;
+              commentCount: number; viewerHasLiked: boolean; };
+<span class="tok-kw">type</span> User = { id: string; name: string; avatarUrl: string };
+<span class="tok-kw">type</span> FeedState = { pages: { postIds: string[]; nextCursor: string | <span class="tok-kw">null</span> }[] };
+<span class="tok-cm">// Entities normalized: posts.byId, users.byId</span></code></pre></div>
+<p><strong>I: Interface</strong></p>
+<div class="schema-card"><div class="code-header"><span class="code-lang">API Contract</span><button class="copy-btn" type="button">Copy</button></div><pre><code>GET  /feed?cursor=abc&amp;limit=10      → { posts: Post[], users: User[], nextCursor }
+POST /posts                        → create (with idempotency key)
+POST /posts/{id}/like / DELETE     → like/unlike
+SSE  /feed/stream                  → { type: &#x27;new_posts&#x27;, count } | { type: &#x27;post_updated&#x27;, post }</code></pre></div>
+<p>Media URLs include multiple sizes for <code>srcset</code>.</p>
+<p><strong>O: Optimizations</strong></p>
+<ul>
+<li><strong>Rendering:</strong> virtualized list with variable heights; reserve space for images/videos (aspect ratio from API) to prevent CLS; lazy-load media; autoplay videos muted only when in view.
+</li>
+<li><strong>Network:</strong> cursor pagination, prefetch next page early (<code>rootMargin</code>), dedupe requests, include authors in the same response (no N+1 from the client), image CDN with AVIF/WebP and responsive sizes.
+</li>
+<li><strong>Interactions:</strong> optimistic likes with rollback; debounce rapid like/unlike toggles; composer drafts saved locally.
+</li>
+<li><strong>New posts:</strong> do not inject at the top while the user is reading (no scroll jump); show a pill; merge on click.
+</li>
+<li><strong>Code splitting:</strong> composer with rich editor, comments, share dialog loaded lazily.
+</li>
+<li><strong>Accessibility:</strong> <code>role=&quot;feed&quot;</code>, each post an <code>article</code> with heading; keyboard shortcuts (J/K) optional; alt text for images.
+</li>
+<li><strong>Edge cases:</strong> deleted posts (remove from cache), offline (show cached feed, queue likes), errors per post (error boundaries), very long posts (&quot;See more&quot;).
+</li>
+<li><strong>Monitoring:</strong> feed LCP, INP while scrolling, time to load next page, error rates.
+</li></ul>
+<p><strong>Follow-ups</strong></p>
+<ul>
+<li><em>How do you keep like counts updated?</em> Real-time events update the normalized post; or refetch visible posts periodically; counts can be eventually consistent.
+</li>
+<li><em>How would you implement &quot;back from a post keeps my scroll position&quot;?</em> Keep the feed cache, store the anchor post ID and offset, restore after render.
+</li></ul>
+<hr>
+<h3 id="212-chat-application-web-client-whatsapp-web-messenger-slack">21.2 Chat application web client (WhatsApp Web / Messenger / Slack)<a class="heading-anchor" href="#212-chat-application-web-client-whatsapp-web-messenger-slack" aria-label="Link to section">#</a></h3>
+<p><strong>R:</strong> conversation list, message thread, send text/images/files, delivery and read receipts, typing indicators, online presence, unread counts, search, notifications, works across tabs, offline-tolerant.</p>
+<p><strong>A: Architecture</strong></p>
+<div class="diagram-mount" data-spec="{&quot;type&quot;: &quot;arch&quot;, &quot;title&quot;: &quot;Chat Web Client Architecture (WhatsApp Web / Slack)&quot;, &quot;nodeW&quot;: 188, &quot;colGap&quot;: 64, &quot;rowGap&quot;: 48, &quot;nodes&quot;: [{&quot;id&quot;: &quot;lay&quot;, &quot;label&quot;: &quot;3-Pane Virtualized UI&quot;, &quot;sub&quot;: &quot;Conversations · Thread · Details&quot;, &quot;role&quot;: &quot;client&quot;, &quot;col&quot;: 0, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;ws&quot;, &quot;label&quot;: &quot;Single Shared WebSocket&quot;, &quot;sub&quot;: &quot;SharedWorker / leader tab&quot;, &quot;role&quot;: &quot;edge&quot;, &quot;col&quot;: 1, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;st&quot;, &quot;label&quot;: &quot;Normalized Store&quot;, &quot;sub&quot;: &quot;Convos, msgs, users, presence&quot;, &quot;role&quot;: &quot;service&quot;, &quot;col&quot;: 2, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;idb&quot;, &quot;label&quot;: &quot;IndexedDB Cache &amp; Outbox&quot;, &quot;sub&quot;: &quot;Offline history + pending IDs&quot;, &quot;role&quot;: &quot;db&quot;, &quot;col&quot;: 1, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;ntf&quot;, &quot;label&quot;: &quot;Web Push &amp; Badge&quot;, &quot;sub&quot;: &quot;Hidden tab notifications&quot;, &quot;role&quot;: &quot;queue&quot;, &quot;col&quot;: 2, &quot;row&quot;: 1}], &quot;edges&quot;: [{&quot;from&quot;: &quot;lay&quot;, &quot;to&quot;: &quot;st&quot;, &quot;bi&quot;: true}, {&quot;from&quot;: &quot;ws&quot;, &quot;to&quot;: &quot;st&quot;, &quot;bi&quot;: true}, {&quot;from&quot;: &quot;st&quot;, &quot;to&quot;: &quot;idb&quot;, &quot;bi&quot;: true, &quot;label&quot;: &quot;persist&quot;}, {&quot;from&quot;: &quot;idb&quot;, &quot;to&quot;: &quot;ws&quot;, &quot;dashed&quot;: true, &quot;label&quot;: &quot;flush outbox&quot;}, {&quot;from&quot;: &quot;st&quot;, &quot;to&quot;: &quot;ntf&quot;, &quot;dashed&quot;: true}], &quot;steps&quot;: [{&quot;nodes&quot;: [&quot;lay&quot;, &quot;st&quot;], &quot;edges&quot;: [0], &quot;text&quot;: &quot;Both conversation list and reverse-scrolling message thread are virtualized.&quot;}, {&quot;nodes&quot;: [&quot;ws&quot;, &quot;st&quot;], &quot;edges&quot;: [1], &quot;text&quot;: &quot;Multiple open tabs share a single WebSocket connection via SharedWorker or leader election.&quot;}, {&quot;nodes&quot;: [&quot;idb&quot;, &quot;ws&quot;, &quot;ntf&quot;], &quot;edges&quot;: [2, 3, 4], &quot;text&quot;: &quot;IndexedDB caches recent threads and holds unsent outbox messages until reconnect.&quot;}]}" data-ascii="Layout: ConversationList (virtualized, sorted by last activity) | MessageThread (virtualized, reverse scroll) | Details
+Real-time: one WebSocket connection (shared across tabs via SharedWorker/leader tab)
+Store: normalized conversations, messages by conversationId (ordered IDs), users, presence (ephemeral)
+Persistence: IndexedDB cache of recent conversations/messages for instant load and offline reading
+Outbox: pending messages (client IDs) persisted in IndexedDB, retried on reconnect
+Notifications: Notification API / Web Push when tab is hidden; title badge with unread count"></div>
+<p><strong>D: Data model</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">ts</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">type</span> Message = { id?: string; clientId: string; conversationId: string; senderId: string; body: string;
+                 attachments?: Attachment[]; createdAt: string; status: <span class="tok-str">&#x27;pending&#x27;</span> | <span class="tok-str">&#x27;sent&#x27;</span> | <span class="tok-str">&#x27;delivered&#x27;</span> | <span class="tok-str">&#x27;read&#x27;</span> | <span class="tok-str">&#x27;failed&#x27;</span>; seq?: number };
+<span class="tok-kw">type</span> Conversation = { id: string; title: string; memberIds: string[]; lastMessageId: string; unreadCount: number; lastReadSeq: number };</code></pre></div>
+<ul>
+<li>Messages keyed by <code>clientId</code> until the server assigns <code>id</code> and <code>seq</code> (per-conversation sequence for ordering and gap detection).
+</li></ul>
+<p><strong>I: Interface</strong></p>
+<div class="schema-card"><div class="code-header"><span class="code-lang">API Contract</span><button class="copy-btn" type="button">Copy</button></div><pre><code>REST:  GET /conversations?cursor=…          GET /conversations/{id}/messages?before=&lt;seq&gt;&amp;limit=50
+       POST /uploads (pre-signed URL for attachments)
+WS → server: { type: &#x27;send&#x27;, clientId, conversationId, body } | { type: &#x27;typing&#x27;, conversationId } | { type: &#x27;read&#x27;, conversationId, seq }
+WS ← server: { type: &#x27;ack&#x27;, clientId, id, seq } | { type: &#x27;message&#x27;, message } | { type: &#x27;receipt&#x27;, ... } | { type: &#x27;presence&#x27;, ... }
+Reconnect: { type: &#x27;sync&#x27;, sinceEventId } → server replays missed events</code></pre></div>
+<p><strong>O: Optimizations and details</strong></p>
+<ul>
+<li><strong>Sending flow:</strong> append message with <code>pending</code> status immediately (optimistic) → persist to outbox → send over WS → on <code>ack</code> set <code>sent</code>, store server ID/seq → on failure show &quot;Retry&quot;. Dedupe by <code>clientId</code> (server is idempotent on it).
+</li>
+<li><strong>Ordering:</strong> sort by server <code>seq</code>; pending messages at the end in local order; detect gaps (missing seq) and fetch them.
+</li>
+<li><strong>Message list:</strong> virtualized, anchored to the bottom; when loading older messages upward, preserve scroll position (measure height before/after prepend); &quot;jump to latest&quot; button; new message while scrolled up shows &quot;New messages&quot; indicator instead of jumping.
+</li>
+<li><strong>Typing indicators:</strong> throttle sending (once every ~3 s), expire after ~5 s without updates; do not persist.
+</li>
+<li><strong>Presence:</strong> subscribe only for visible conversations/contacts.
+</li>
+<li><strong>Read receipts:</strong> send <code>read</code> when the message is visible and the tab is focused (IntersectionObserver + <code>document.hasFocus()</code>), batched.
+</li>
+<li><strong>Multi-tab:</strong> one tab owns the socket (Web Locks API or BroadcastChannel election), others receive updates through BroadcastChannel; unread counts consistent.
+</li>
+<li><strong>Attachments:</strong> upload directly to storage with progress, show local preview immediately; message sent with the attachment reference after upload.
+</li>
+<li><strong>Search:</strong> server-side search; optionally a local index for recent messages.
+</li>
+<li><strong>Security:</strong> render message text as text (linkify safely), sanitize rich content, E2E encryption via Web Crypto if required (keys in IndexedDB, non-extractable).
+</li>
+<li><strong>Performance:</strong> limit messages in memory per conversation (evict old ones), lazy-load emoji picker and media viewer.
+</li></ul>
+<p><strong>Follow-ups</strong></p>
+<ul>
+<li><em>User sends 3 messages offline, then reconnects.</em> Outbox sends them in order with client IDs; server acks; UI updates statuses.
+</li>
+<li><em>How do you show &quot;unread&quot; correctly across devices?</em> Server stores <code>lastReadSeq</code> per user per conversation; clients send read updates and receive them as events.
+</li></ul>
+<hr>
+<h3 id="213-collaborative-document-editor-google-docs-notion">21.3 Collaborative document editor (Google Docs / Notion)<a class="heading-anchor" href="#213-collaborative-document-editor-google-docs-notion" aria-label="Link to section">#</a></h3>
+<p><strong>R:</strong> rich text editing (headings, lists, bold, links, images, tables), real-time collaboration with cursors, comments, version history, offline editing, sharing permissions.</p>
+<p><strong>A: Architecture</strong></p>
+<div class="diagram-mount" data-spec="{&quot;type&quot;: &quot;arch&quot;, &quot;title&quot;: &quot;Collaborative Document Editor (Google Docs / Notion)&quot;, &quot;nodeW&quot;: 186, &quot;colGap&quot;: 64, &quot;rowGap&quot;: 48, &quot;nodes&quot;: [{&quot;id&quot;: &quot;ed&quot;, &quot;label&quot;: &quot;Editor Core&quot;, &quot;sub&quot;: &quot;Block tree + ProseMirror/Lexical&quot;, &quot;role&quot;: &quot;client&quot;, &quot;col&quot;: 0, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;sync&quot;, &quot;label&quot;: &quot;OT / CRDT Sync Engine&quot;, &quot;sub&quot;: &quot;Yjs / Automerge over WS&quot;, &quot;role&quot;: &quot;service&quot;, &quot;col&quot;: 1, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;aw&quot;, &quot;label&quot;: &quot;Awareness (Presence)&quot;, &quot;sub&quot;: &quot;Ephemeral cursors &amp; selections&quot;, &quot;role&quot;: &quot;cache&quot;, &quot;col&quot;: 2, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;idb&quot;, &quot;label&quot;: &quot;Local IndexedDB&quot;, &quot;sub&quot;: &quot;Offline edits copy&quot;, &quot;role&quot;: &quot;db&quot;, &quot;col&quot;: 0, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;srv&quot;, &quot;label&quot;: &quot;Server Ops &amp; Snapshots&quot;, &quot;sub&quot;: &quot;Anchored comments + versions&quot;, &quot;role&quot;: &quot;storage&quot;, &quot;col&quot;: 1, &quot;row&quot;: 1}], &quot;edges&quot;: [{&quot;from&quot;: &quot;ed&quot;, &quot;to&quot;: &quot;sync&quot;, &quot;bi&quot;: true, &quot;label&quot;: &quot;ops&quot;}, {&quot;from&quot;: &quot;sync&quot;, &quot;to&quot;: &quot;aw&quot;, &quot;bi&quot;: true, &quot;label&quot;: &quot;cursors&quot;}, {&quot;from&quot;: &quot;ed&quot;, &quot;to&quot;: &quot;idb&quot;, &quot;bi&quot;: true}, {&quot;from&quot;: &quot;sync&quot;, &quot;to&quot;: &quot;srv&quot;, &quot;bi&quot;: true, &quot;label&quot;: &quot;WSS&quot;}], &quot;steps&quot;: [{&quot;nodes&quot;: [&quot;ed&quot;, &quot;sync&quot;], &quot;edges&quot;: [0], &quot;text&quot;: &quot;Edits become structured operations against a block-tree document model.&quot;}, {&quot;nodes&quot;: [&quot;sync&quot;, &quot;aw&quot;], &quot;edges&quot;: [1], &quot;text&quot;: &quot;OT/CRDT merges concurrent edits conflict-free; awareness broadcasts live cursors ephemerally.&quot;}, {&quot;nodes&quot;: [&quot;idb&quot;, &quot;srv&quot;], &quot;edges&quot;: [2, 3], &quot;text&quot;: &quot;Offline changes save locally in IndexedDB while the server compacts ops into snapshots.&quot;}]}" data-ascii="Editor core: a document model (tree of blocks/nodes) + view (contenteditable via ProseMirror/Lexical/Slate/Tiptap)
+Collaboration: OT (central server) or CRDT (Yjs/Automerge) syncing operations over WebSocket
+Presence: cursors/selections of other users (awareness protocol), ephemeral
+Persistence: local IndexedDB copy (offline), server stores operations/snapshots
+Comments: anchored to ranges (relative positions that survive edits)"></div>
+<ul>
+<li><strong>Do not</strong> treat HTML as the source of truth; keep a structured model and render it. Raw <code>contenteditable</code> behavior differs across browsers.
+</li></ul>
+<p><strong>D: Data model</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">ts</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">type</span> Block = { id: string; <span class="tok-kw">type</span>: <span class="tok-str">&#x27;paragraph&#x27;</span> | <span class="tok-str">&#x27;heading&#x27;</span> | <span class="tok-str">&#x27;list_item&#x27;</span> | <span class="tok-str">&#x27;image&#x27;</span> | <span class="tok-str">&#x27;table&#x27;</span>; attrs: Record&lt;string, any&gt;; children: Inline[] | Block[] };
+<span class="tok-kw">type</span> Inline = { text: string; marks: (<span class="tok-str">&#x27;bold&#x27;</span> | <span class="tok-str">&#x27;italic&#x27;</span> | <span class="tok-str">&#x27;code&#x27;</span> | { link: string })[] };
+<span class="tok-cm">// With a CRDT, the doc is a Y.Doc; text positions are relative IDs, not integer offsets</span></code></pre></div>
+<p><strong>I: Interface</strong></p>
+<div class="schema-card"><div class="code-header"><span class="code-lang">API Contract</span><button class="copy-btn" type="button">Copy</button></div><pre><code>GET  /docs/{id}            → snapshot + version (or CRDT state vector)
+WS   /docs/{id}/collab      → send local ops/updates; receive remote ops; awareness (cursors)
+POST /docs/{id}/comments
+GET  /docs/{id}/versions    → named snapshots</code></pre></div>
+<p><strong>O: Optimizations and details</strong></p>
+<ul>
+<li><strong>Local-first editing:</strong> apply edits locally immediately; sync asynchronously; never block typing on the network.
+</li>
+<li><strong>Batching:</strong> group keystrokes into operations every ~50-100 ms before sending.
+</li>
+<li><strong>Undo/redo:</strong> per-user undo stack (only undo your own changes in collaborative mode).
+</li>
+<li><strong>Large documents:</strong> render only visible blocks (virtualization of blocks), lazy-load images, split document into pages/sections.
+</li>
+<li><strong>Paste:</strong> sanitize pasted HTML into the document model (strip scripts, unknown styles).
+</li>
+<li><strong>Offline:</strong> store the CRDT state/ops in IndexedDB; merge on reconnect (CRDTs merge automatically).
+</li>
+<li><strong>Cursors:</strong> throttle cursor updates; colors per user; hide idle cursors.
+</li>
+<li><strong>Accessibility:</strong> proper roles and announcements for formatting changes, keyboard shortcuts, screen-reader friendly structure (headings, lists).
+</li>
+<li><strong>Performance:</strong> keep the editor&#x27;s main-thread work small per keystroke (INP); move diffing/serialization to Web Workers.
+</li></ul>
+<p><strong>Follow-ups</strong></p>
+<ul>
+<li><em>OT vs CRDT on the client?</em> OT needs the server to transform operations; CRDT libraries (Yjs) merge in any order, support offline and peer-to-peer, at the cost of more memory/metadata.
+</li>
+<li><em>How are comments kept attached after edits?</em> Anchor to relative positions (CRDT item IDs or mapped positions) instead of absolute character offsets.
+</li></ul>
+<hr>
+<h3 id="214-e-commerce-product-listing-product-page-cart-checkout-amazon-flipkart">21.4 E-commerce: product listing, product page, cart, checkout (Amazon / Flipkart)<a class="heading-anchor" href="#214-e-commerce-product-listing-product-page-cart-checkout-amazon-flipkart" aria-label="Link to section">#</a></h3>
+<p><strong>R:</strong> search and category listing with filters/sort, product detail page (images, variants, price, stock, reviews), cart (works logged out), checkout, SEO for listing and product pages, very fast on mobile, sale-day traffic.</p>
+<p><strong>A: Architecture and rendering</strong></p>
+<div class="table-wrap"><table><thead><tr><th>Page</th><th>Rendering</th><th>Why</th></tr></thead><tbody><tr><td>Home / category</td><td>SSR or ISR + CDN cache</td><td>SEO, fast LCP, mostly same for all users</td></tr><tr><td>Search results (PLP)</td><td>SSR with filters in the URL</td><td>SEO and shareable filters</td></tr><tr><td>Product detail (PDP)</td><td>ISR/SSR + client fetch for price/stock/personalization</td><td>SEO for content; fresh dynamic data</td></tr><tr><td>Cart, checkout, account</td><td>CSR (no SEO)</td><td>Personalized, interactive</td></tr></tbody></table></div>
+<div class="diagram-mount" data-spec="{&quot;type&quot;: &quot;arch&quot;, &quot;title&quot;: &quot;E-Commerce Product Detail Page (PDP) &amp; Cart&quot;, &quot;nodeW&quot;: 182, &quot;colGap&quot;: 60, &quot;rowGap&quot;: 48, &quot;nodes&quot;: [{&quot;id&quot;: &quot;gal&quot;, &quot;label&quot;: &quot;ProductGallery (LCP)&quot;, &quot;sub&quot;: &quot;Preloaded hero image&quot;, &quot;role&quot;: &quot;edge&quot;, &quot;col&quot;: 0, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;prc&quot;, &quot;label&quot;: &quot;Price, Variants &amp; CTA&quot;, &quot;sub&quot;: &quot;Fresh client fetch + pin ETA&quot;, &quot;role&quot;: &quot;service&quot;, &quot;col&quot;: 1, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;lazy&quot;, &quot;label&quot;: &quot;Reviews &amp; Recs&quot;, &quot;sub&quot;: &quot;Lazy below the fold&quot;, &quot;role&quot;: &quot;worker&quot;, &quot;col&quot;: 2, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;gcart&quot;, &quot;label&quot;: &quot;Guest Cart&quot;, &quot;sub&quot;: &quot;localStorage&quot;, &quot;role&quot;: &quot;cache&quot;, &quot;col&quot;: 0, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;scart&quot;, &quot;label&quot;: &quot;Logged-In Cart&quot;, &quot;sub&quot;: &quot;Server-synced (merge on login)&quot;, &quot;role&quot;: &quot;db&quot;, &quot;col&quot;: 1, &quot;row&quot;: 1}], &quot;edges&quot;: [{&quot;from&quot;: &quot;gal&quot;, &quot;to&quot;: &quot;prc&quot;}, {&quot;from&quot;: &quot;prc&quot;, &quot;to&quot;: &quot;lazy&quot;}, {&quot;from&quot;: &quot;prc&quot;, &quot;to&quot;: &quot;scart&quot;, &quot;label&quot;: &quot;AddToCart&quot;}, {&quot;from&quot;: &quot;gcart&quot;, &quot;to&quot;: &quot;scart&quot;, &quot;dashed&quot;: true, &quot;label&quot;: &quot;merge&quot;}], &quot;steps&quot;: [{&quot;nodes&quot;: [&quot;gal&quot;, &quot;prc&quot;], &quot;edges&quot;: [0], &quot;text&quot;: &quot;Preload the hero image for fast LCP while fetching live price/stock/pincode delivery client-side.&quot;}, {&quot;nodes&quot;: [&quot;lazy&quot;], &quot;edges&quot;: [1], &quot;text&quot;: &quot;Defer reviews and recommendations until scrolled near the viewport.&quot;}, {&quot;nodes&quot;: [&quot;gcart&quot;, &quot;scart&quot;], &quot;edges&quot;: [2, 3], &quot;text&quot;: &quot;Guests persist carts in localStorage and merge cleanly into the server cart on sign-in.&quot;}]}" data-ascii="PDP: ProductGallery (LCP image preloaded) | Title, Rating | PriceBlock (client-fresh) | VariantSelector | AddToCart
+     DeliveryEstimate (pincode, client) | Reviews (lazy, below the fold) | Recommendations (lazy)
+Cart: server-synced for logged-in users; localStorage for guests; merge on login"></div>
+<p><strong>D: Data model</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">ts</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">type</span> Product = { id: string; title: string; images: Image[]; variants: Variant[]; rating: number; reviewCount: number };
+<span class="tok-kw">type</span> Variant = { id: string; attributes: { color?: string; size?: string }; priceMinor: number; mrpMinor: number; inStock: boolean };
+<span class="tok-kw">type</span> Cart = { items: { variantId: string; qty: number; priceSnapshotMinor: number }[]; version: number };</code></pre></div>
+<p><strong>I: Interface</strong></p>
+<div class="schema-card"><div class="code-header"><span class="code-lang">API Contract</span><button class="copy-btn" type="button">Copy</button></div><pre><code>GET /search?q=shoes&amp;brand=nike&amp;size=9&amp;sort=price_asc&amp;page=2   (filters mirror URL params)
+GET /products/{id}                (cacheable content)
+GET /products/{id}/offer?pincode= (price, stock, delivery: short TTL, not cached at CDN for personalized)
+POST /cart/items, PATCH /cart/items/{id}, POST /checkout (idempotency key)</code></pre></div>
+<p><strong>O: Optimizations and details</strong></p>
+<ul>
+<li><strong>LCP:</strong> server-rendered main product image with responsive <code>srcset</code>, preloaded; critical CSS inline; defer third-party scripts (analytics, chat, ads) until after load.
+</li>
+<li><strong>Filters:</strong> state in the URL (shareable, back button), debounce price slider changes, show result counts, keep old results visible while loading.
+</li>
+<li><strong>Variant selection:</strong> update URL (<code>?variant=</code>), image gallery, price, and stock without full reload; prefetch variant images.
+</li>
+<li><strong>Add to cart:</strong> optimistic update of the cart badge; reconcile with server (price/stock may have changed); handle out-of-stock gracefully.
+</li>
+<li><strong>Cart merge on login:</strong> combine guest cart from localStorage with server cart (sum quantities, respect limits).
+</li>
+<li><strong>Checkout:</strong> multi-step form (20.8), payment via provider iframe/SDK (PCI), idempotency key, disable double submit, handle redirects (3-D Secure, UPI app intents) and &quot;payment pending&quot; states.
+</li>
+<li><strong>Sale-day traffic:</strong> static/edge-cached pages, client-side retry with backoff, waiting room page, graceful degradation (hide recommendations).
+</li>
+<li><strong>SEO:</strong> semantic HTML, structured data (JSON-LD <code>Product</code>, <code>Offer</code>, <code>AggregateRating</code>), canonical URLs for filter combinations, sitemaps.
+</li>
+<li><strong>Accessibility:</strong> filter controls as real checkboxes, image gallery keyboard navigation, form labels and errors.
+</li></ul>
+<hr>
+<h3 id="215-video-streaming-player-and-watch-page-youtube-netflix">21.5 Video streaming player and watch page (YouTube / Netflix)<a class="heading-anchor" href="#215-video-streaming-player-and-watch-page-youtube-netflix" aria-label="Link to section">#</a></h3>
+<p><strong>R:</strong> watch page with player, adaptive quality, captions, playback speed, resume where you left off, recommendations, comments, keyboard shortcuts, works on mobile and smart TVs (if asked).</p>
+<p><strong>A: Architecture</strong></p>
+<div class="diagram-mount" data-spec="{&quot;type&quot;: &quot;arch&quot;, &quot;title&quot;: &quot;Video Streaming Player &amp; Watch Page (MSE / ABR)&quot;, &quot;nodeW&quot;: 182, &quot;colGap&quot;: 62, &quot;rowGap&quot;: 48, &quot;nodes&quot;: [{&quot;id&quot;: &quot;wp&quot;, &quot;label&quot;: &quot;WatchPage Shell&quot;, &quot;sub&quot;: &quot;Lazy-loads player · Comments&quot;, &quot;role&quot;: &quot;client&quot;, &quot;col&quot;: 0, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;pl&quot;, &quot;label&quot;: &quot;MSE Player Engine&quot;, &quot;sub&quot;: &quot;hls.js / dash.js / Shaka&quot;, &quot;role&quot;: &quot;service&quot;, &quot;col&quot;: 1, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;abr&quot;, &quot;label&quot;: &quot;Manifest &amp; ABR&quot;, &quot;sub&quot;: &quot;.m3u8/.mpd → pick bitrate&quot;, &quot;role&quot;: &quot;worker&quot;, &quot;col&quot;: 2, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;vid&quot;, &quot;label&quot;: &quot;&lt;video&gt; SourceBuffer&quot;, &quot;sub&quot;: &quot;Appends video segments&quot;, &quot;role&quot;: &quot;edge&quot;, &quot;col&quot;: 2, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;drm&quot;, &quot;label&quot;: &quot;EME DRM Module&quot;, &quot;sub&quot;: &quot;Widevine / FairPlay / PlayReady&quot;, &quot;role&quot;: &quot;cache&quot;, &quot;col&quot;: 1, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;an&quot;, &quot;label&quot;: &quot;Playback Analytics&quot;, &quot;sub&quot;: &quot;Batched QoE &amp; watch time&quot;, &quot;role&quot;: &quot;queue&quot;, &quot;col&quot;: 0, &quot;row&quot;: 1}], &quot;edges&quot;: [{&quot;from&quot;: &quot;wp&quot;, &quot;to&quot;: &quot;pl&quot;, &quot;label&quot;: &quot;lazy import&quot;}, {&quot;from&quot;: &quot;pl&quot;, &quot;to&quot;: &quot;abr&quot;}, {&quot;from&quot;: &quot;abr&quot;, &quot;to&quot;: &quot;vid&quot;, &quot;label&quot;: &quot;segments&quot;}, {&quot;from&quot;: &quot;pl&quot;, &quot;to&quot;: &quot;drm&quot;, &quot;dashed&quot;: true, &quot;label&quot;: &quot;license&quot;}, {&quot;from&quot;: &quot;pl&quot;, &quot;to&quot;: &quot;an&quot;, &quot;dashed&quot;: true, &quot;label&quot;: &quot;batch&quot;}], &quot;steps&quot;: [{&quot;nodes&quot;: [&quot;wp&quot;, &quot;pl&quot;], &quot;edges&quot;: [0], &quot;text&quot;: &quot;WatchPage renders lightweight chrome first and lazy-loads the heavy player bundle.&quot;}, {&quot;nodes&quot;: [&quot;pl&quot;, &quot;abr&quot;, &quot;vid&quot;], &quot;edges&quot;: [1, 2], &quot;text&quot;: &quot;ABR selects the best segment bitrate from HLS/DASH manifests and feeds &lt;video&gt; via MSE SourceBuffer.&quot;}, {&quot;nodes&quot;: [&quot;drm&quot;, &quot;an&quot;], &quot;edges&quot;: [3, 4], &quot;text&quot;: &quot;Premium streams decrypt via EME; buffering, quality shifts, and watch time batch to analytics.&quot;}]}" data-ascii="WatchPage: VideoPlayer (lazy-loaded heavy player code) | Title/Channel | Description | Comments (lazy) | UpNext list
+Player: &lt;video&gt; element + MSE (Media Source Extensions) via hls.js / dash.js / Shaka Player
+  - fetch manifest (HLS .m3u8 / DASH .mpd) → choose bitrate (ABR) → fetch segments → append to SourceBuffer
+  - DRM via EME (Widevine/FairPlay/PlayReady) for premium content
+Analytics: playback events (start, buffering, quality changes, errors, watch time) batched to the server"></div>
+<p><strong>Key details</strong></p>
+<ul>
+<li><strong>Adaptive bitrate (ABR):</strong> measure throughput and buffer level; switch quality per segment; start with a conservative bitrate for fast start, then ramp up.
+</li>
+<li><strong>Fast start:</strong> preconnect to the CDN, preload the manifest and first segment, show the poster image (LCP) with correct dimensions, start muted autoplay only where allowed.
+</li>
+<li><strong>Resume position:</strong> save progress every few seconds (debounced) to the server and localStorage; restore on load.
+</li>
+<li><strong>Captions:</strong> WebVTT tracks; user-selectable languages; styling options.
+</li>
+<li><strong>Controls accessibility:</strong> buttons with labels, keyboard shortcuts (Space/K play, J/L seek, M mute, F fullscreen), focus visible, captions available.
+</li>
+<li><strong>Performance:</strong> load the player JS after the poster renders; defer comments/recommendations below the fold; Picture-in-Picture API; pause off-screen previews.
+</li>
+<li><strong>Mobile:</strong> inline playback (<code>playsinline</code>), data saver (lower default quality on cellular via Network Information API where available), orientation handling.
+</li>
+<li><strong>Errors:</strong> retry segment fetches, fall back to lower quality, clear error UI with retry.
+</li>
+<li><strong>Metrics:</strong> time to first frame, rebuffering ratio, average bitrate, playback failures (QoE metrics).
+</li></ul>
+<hr>
+<h3 id="216-photo-grid-image-heavy-app-pinterest-instagram-web">21.6 Photo grid / image-heavy app (Pinterest / Instagram web)<a class="heading-anchor" href="#216-photo-grid-image-heavy-app-pinterest-instagram-web" aria-label="Link to section">#</a></h3>
+<p><strong>R:</strong> masonry grid of images with infinite scroll, image detail modal with its own URL, upload with filters/crop, likes/saves, fast on mobile data.</p>
+<p><strong>Key details</strong></p>
+<ul>
+<li><strong>Masonry layout:</strong> compute positions in JS using known aspect ratios from the API (no waiting for images to load), place each item into the shortest column; or CSS columns/grid (CSS masonry layout is still emerging).
+</li>
+<li><strong>Virtualization</strong> of a masonry layout: compute positions for all loaded items, render only those within the viewport plus overscan.
+</li>
+<li><strong>Images:</strong> placeholders with dominant color or blur hash (LQIP), <code>srcset</code> sizes per column width, lazy-load with a large <code>rootMargin</code>, decode off the main thread (<code>decoding=&quot;async&quot;</code>), cancel loading of images scrolled far away.
+</li>
+<li><strong>Detail view:</strong> open as a modal with a route (<code>/pin/123</code>) so it is shareable; on direct visit render as a full page; keep grid scroll position when closing.
+</li>
+<li><strong>Upload:</strong> client-side resize/compress with Canvas or <code>createImageBitmap</code> in a Web Worker before upload; crop UI; EXIF orientation; direct upload with pre-signed URLs.
+</li>
+<li><strong>Memory:</strong> many large decoded images use a lot of memory; unload images far outside the viewport.
+</li>
+<li><strong>Network adaptiveness:</strong> lower-quality images on slow connections or Save-Data.
+</li></ul>
+<hr>
+<h3 id="217-email-client-gmail-web">21.7 Email client (Gmail web)<a class="heading-anchor" href="#217-email-client-gmail-web" aria-label="Link to section">#</a></h3>
+<p><strong>R:</strong> inbox list with labels/folders, threaded conversation view, compose with rich text and attachments, search, keyboard shortcuts, offline reading, real-time new mail, multiple accounts.</p>
+<p><strong>Key details</strong></p>
+<ul>
+<li><strong>Layout:</strong> virtualized thread list; split view or full-page thread view; selection model (multi-select with shift-click and keyboard).
+</li>
+<li><strong>Data:</strong> normalized threads and messages; labels as IDs; list queries keyed by (label, search query, page cursor).
+</li>
+<li><strong>Sync:</strong> history/change cursor (<code>GET /changes?since=historyId</code>) plus push events (SSE/WebSocket) for new mail; optimistic actions (archive, label, mark read) with undo toast (delay the server call a few seconds or send an inverse action).
+</li>
+<li><strong>Rendering email HTML safely:</strong> sanitize aggressively and render inside a <strong>sandboxed iframe</strong> (no scripts), block remote images by default or proxy them (privacy, tracking pixels), rewrite links to open in a new tab safely.
+</li>
+<li><strong>Compose:</strong> autosave drafts (debounced) to the server; attachments uploaded in the background; recipients autocomplete; send with undo window.
+</li>
+<li><strong>Offline:</strong> IndexedDB for recent threads and drafts, service worker caching the app shell, outbox for sent emails.
+</li>
+<li><strong>Search:</strong> server-side; operators (<code>from:</code>, <code>has:attachment</code>) parsed client-side into a query; recent searches.
+</li>
+<li><strong>Performance:</strong> code-split compose and settings; prefetch the next thread when hovering or when the user is likely to open it.
+</li>
+<li><strong>Keyboard shortcuts:</strong> global handler with a registry, disabled while typing in inputs; discoverable help (<code>?</code>).
+</li></ul>
+<hr>
+<h3 id="218-travel-search-with-map-airbnb-bookingcom">21.8 Travel search with map (Airbnb / Booking.com)<a class="heading-anchor" href="#218-travel-search-with-map-airbnb-bookingcom" aria-label="Link to section">#</a></h3>
+<p><strong>R:</strong> search by location and dates, results list synchronized with a map, filters (price, type, amenities), &quot;search as I move the map&quot;, listing detail page, booking flow.</p>
+<p><strong>Key details</strong></p>
+<ul>
+<li><strong>URL as state:</strong> location, bounds, dates, guests, filters, page are all in the URL.
+</li>
+<li><strong>Map integration:</strong> lazy-load the map library (heavy) after the list renders; markers for visible results only; <strong>cluster</strong> markers when zoomed out; price labels as markers.
+</li>
+<li><strong>List ↔ map sync:</strong> hover a card highlights its marker and vice versa; selected listing state shared through a store.
+</li>
+<li><strong>&quot;Search as I move the map&quot;:</strong> debounce map move events (~300-500 ms), request results for the new bounds, cancel previous requests.
+</li>
+<li><strong>Performance:</strong> virtualize the result list; image carousels per card load lazily; skeletons; prefetch listing page data on hover.
+</li>
+<li><strong>Date picker:</strong> accessible range selection, blocked dates from availability API, locale-aware formatting.
+</li>
+<li><strong>SEO:</strong> SSR for location landing pages (&quot;Stays in Goa&quot;).
+</li>
+<li><strong>Mobile:</strong> map and list as toggleable views or a bottom sheet.
+</li></ul>
+<hr>
+<h3 id="219-analytics-dashboard-datadog-grafana-google-analytics">21.9 Analytics dashboard (Datadog / Grafana / Google Analytics)<a class="heading-anchor" href="#219-analytics-dashboard-datadog-grafana-google-analytics" aria-label="Link to section">#</a></h3>
+<p><strong>R:</strong> many widgets (time-series charts, tables, counters), time range picker, filters applied to all widgets, auto-refresh, drill-down, large datasets, dashboards saved and shared.</p>
+<p><strong>Key details</strong></p>
+<ul>
+<li><strong>Architecture:</strong> dashboard config (JSON: widgets, queries, layout grid) → each widget runs its own query with shared global filters/time range (from URL state).
+</li>
+<li><strong>Data fetching:</strong> parallel queries, deduped and cached by (query, range, filters); cancel on filter change; auto-refresh only visible widgets and pause when tab is hidden; incremental refresh (fetch only the latest time window and append).
+</li>
+<li><strong>Rendering charts:</strong> Canvas or WebGL for large series (SVG for small); downsample points to the pixel width (e.g., LTTB algorithm) before drawing; heavy transforms in Web Workers.
+</li>
+<li><strong>Layout:</strong> draggable/resizable grid (react-grid-layout); lazy-render widgets below the fold (IntersectionObserver).
+</li>
+<li><strong>Errors:</strong> per-widget error boundaries and retry; partial results allowed.
+</li>
+<li><strong>Accessibility:</strong> data table alternative for charts, keyboard navigation, color palettes safe for color blindness, not relying on color alone.
+</li>
+<li><strong>Sharing:</strong> dashboard and time range encoded in URL; snapshots for sharing static data.
+</li></ul>
+<hr>
+<h3 id="2110-whiteboard-design-tool-figma-excalidraw-miro">21.10 Whiteboard / design tool (Figma / Excalidraw / Miro)<a class="heading-anchor" href="#2110-whiteboard-design-tool-figma-excalidraw-miro" aria-label="Link to section">#</a></h3>
+<p><strong>R:</strong> infinite canvas with pan/zoom, draw shapes and text, select/move/resize, layers, undo/redo, real-time collaboration with cursors, export as image, good performance with thousands of objects.</p>
+<p><strong>Key details</strong></p>
+<ul>
+<li><strong>Rendering:</strong> HTML Canvas 2D (or WebGL/WebGPU for heavy scenes) instead of thousands of DOM/SVG nodes. Scene graph in memory; render with <code>requestAnimationFrame</code> only when something changes (dirty flag).
+</li>
+<li><strong>Coordinates:</strong> world coordinates vs screen coordinates with a camera transform (pan offset + zoom); convert pointer events accordingly.
+</li>
+<li><strong>Hit testing:</strong> spatial index (quadtree or R-tree) to find shapes under the pointer quickly; bounding boxes first, precise geometry second.
+</li>
+<li><strong>Culling:</strong> draw only shapes intersecting the viewport.
+</li>
+<li><strong>Interactions:</strong> Pointer Events for mouse/touch/pen, pinch-zoom, keyboard shortcuts; selection handles; snapping guides.
+</li>
+<li><strong>State:</strong> shapes normalized by ID with z-order; command pattern for undo/redo (per user in collaboration).
+</li>
+<li><strong>Collaboration:</strong> CRDT (Yjs) or server-authoritative operations; presence cursors throttled (e.g., 20-30 updates/s); conflict resolution for concurrent moves (last-writer-wins per property).
+</li>
+<li><strong>Performance:</strong> offscreen canvas and Web Workers for heavy rendering where supported; cache rasterized complex shapes; level of detail when zoomed out.
+</li>
+<li><strong>Persistence:</strong> periodic snapshots + ops; local IndexedDB for offline; export via canvas <code>toBlob</code> or server rendering.
+</li>
+<li><strong>Accessibility:</strong> hard for canvas apps: provide a parallel accessible structure (list of objects, keyboard selection), labels, and alternative text for exports.
+</li></ul>
+<h3 id="2111-spreadsheet-google-sheets-web">21.11 Spreadsheet (Google Sheets web)<a class="heading-anchor" href="#2111-spreadsheet-google-sheets-web" aria-label="Link to section">#</a></h3>
+<p><strong>R:</strong> grid with up to millions of cells, formulas with dependencies (<code>=SUM(A1:A10)</code>), formatting, selection ranges, copy/paste, undo/redo, collaborative editing, frozen rows/columns, keyboard navigation.</p>
+<p><strong>Key details</strong></p>
+<ul>
+<li><strong>Rendering:</strong> virtualize both rows and columns; many products draw the grid on <strong>Canvas</strong> for speed and overlay a real <code>&lt;input&gt;</code>/editor only for the active cell (accessibility via an off-screen accessible structure).
+</li>
+<li><strong>Data model:</strong> sparse map of cells <code>Map&lt;&quot;r,c&quot;, { raw, value, format }&gt;</code> (most cells are empty); column widths/row heights arrays with prefix sums for fast position lookup (binary search for &quot;which row is at y = 12,000 px&quot;).
+</li>
+<li><strong>Formula engine:</strong> parse formulas into ASTs; maintain a <strong>dependency graph</strong> (cell → cells that depend on it); on change, recompute affected cells in <strong>topological order</strong>; detect cycles (<code>#REF!</code>/circular reference error); run heavy recalculation in a <strong>Web Worker</strong>.
+</li>
+<li><strong>Selection and clipboard:</strong> ranges as <code>{start, end}</code>; copy as TSV/HTML for interop with Excel; paste parses TSV.
+</li>
+<li><strong>Undo/redo:</strong> command pattern with inverse operations (batch for paste of many cells).
+</li>
+<li><strong>Collaboration:</strong> operations per cell sent over WebSocket; last-writer-wins per cell or OT for structural changes (insert row shifts references).
+</li>
+<li><strong>Performance:</strong> batch DOM/canvas updates per frame, recompute only dirty cells, lazy-load sheet data by viewport blocks from the server.
+</li></ul>
+<h3 id="2112-live-order-tracking-page-swiggy-uber-zomato">21.12 Live order tracking page (Swiggy / Uber / Zomato)<a class="heading-anchor" href="#2112-live-order-tracking-page-swiggy-uber-zomato" aria-label="Link to section">#</a></h3>
+<p><strong>R:</strong> order status timeline (placed → accepted → preparing → picked up → arriving → delivered), live map with the delivery partner&#x27;s location, ETA updates, contact partner/support, works on mobile with poor networks, battery-friendly.</p>
+<p><strong>Key details</strong></p>
+<ul>
+<li><strong>Transport:</strong> SSE or WebSocket for status and location updates (every few seconds); fallback to polling; resync full state on reconnect (<code>GET /orders/{id}</code> returns the latest status and location).
+</li>
+<li><strong>Map:</strong> lazy-load the map SDK after the status timeline renders (faster first paint); animate the marker smoothly between location updates (interpolate over the update interval with <code>requestAnimationFrame</code>) instead of jumping; recenter only if the user has not panned manually.
+</li>
+<li><strong>State machine</strong> for order status (only valid transitions; ignore older events using a sequence number or timestamp).
+</li>
+<li><strong>Battery and data:</strong> throttle updates when the tab is hidden, stop the map animation off-screen, lower update frequency on slow networks.
+</li>
+<li><strong>Notifications:</strong> push notifications for major status changes when the page is closed (service worker + Web Push).
+</li>
+<li><strong>Resilience:</strong> show the last known status with &quot;Updated 1 min ago&quot; when offline; never show a blank map.
+</li>
+<li><strong>Accessibility:</strong> status timeline as an ordered list with the current step announced (<code>aria-live</code>), map not the only source of information (ETA text).
+</li></ul>
+<hr>
+          <footer class="chapter-footer">
+            <div class="complete-row">
+              <span>Finished revising this chapter? Track your progress across the guide.</span>
+              <button class="complete-btn" id="complete-chapter-btn" type="button">○ Mark chapter complete</button>
+            </div>
+            <div class="prev-next"><a class="pn-card prev" href="20-component-deep-dives.html"><span class="pn-label">← Previous</span><span class="pn-title">20. Component deep dives</span></a><a class="pn-card next" href="22-production-scenarios.html"><span class="pn-label">Next →</span><span class="pn-title">22. Production scenarios</span></a></div>
+          </footer>
+        </article>
+        <aside class="toc" aria-label="On this page"><div class="toc-title">On this page</div><a href="#211-news-feed-facebook-twitter-linkedin-web-client" class="">21.1 News feed (Facebook / Twitter / LinkedIn web client)</a>
+<a href="#212-chat-application-web-client-whatsapp-web-messenger-slack" class="">21.2 Chat application web client (WhatsApp Web / Messenger / Slack)</a>
+<a href="#213-collaborative-document-editor-google-docs-notion" class="">21.3 Collaborative document editor (Google Docs / Notion)</a>
+<a href="#214-e-commerce-product-listing-product-page-cart-checkout-amazon-flipkart" class="">21.4 E-commerce: product listing, product page, cart, checkout (Amazon / Flipkart)</a>
+<a href="#215-video-streaming-player-and-watch-page-youtube-netflix" class="">21.5 Video streaming player and watch page (YouTube / Netflix)</a>
+<a href="#216-photo-grid-image-heavy-app-pinterest-instagram-web" class="">21.6 Photo grid / image-heavy app (Pinterest / Instagram web)</a>
+<a href="#217-email-client-gmail-web" class="">21.7 Email client (Gmail web)</a>
+<a href="#218-travel-search-with-map-airbnb-bookingcom" class="">21.8 Travel search with map (Airbnb / Booking.com)</a>
+<a href="#219-analytics-dashboard-datadog-grafana-google-analytics" class="">21.9 Analytics dashboard (Datadog / Grafana / Google Analytics)</a>
+<a href="#2110-whiteboard-design-tool-figma-excalidraw-miro" class="">21.10 Whiteboard / design tool (Figma / Excalidraw / Miro)</a>
+<a href="#2111-spreadsheet-google-sheets-web" class="">21.11 Spreadsheet (Google Sheets web)</a>
+<a href="#2112-live-order-tracking-page-swiggy-uber-zomato" class="">21.12 Live order tracking page (Swiggy / Uber / Zomato)</a></aside>
+        
+    </main>
+  </div>
+
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/nav.js"></script>
+  <script src="../assets/diagrams.js"></script>
+</body>
+</html>

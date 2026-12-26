@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>9. Real-time updates on client — Frontend System Design Guide</title>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <script>
+    (function(){
+      var t = localStorage.getItem('fe-sd-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+</head>
+<body data-chapter="09-real-time-updates-on-client">
+  <div class="reading-progress" id="reading-progress"></div>
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Toggle menu">☰</button>
+    <a class="topbar-brand" href="../index.html">
+      <span class="brand-badge">FE</span>
+      <span>Frontend System Design · SDE-2</span>
+    </a>
+    <div class="topbar-spacer"></div>
+    <button class="search-trigger js-open-search" type="button" aria-label="Search chapters and diagrams">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Search chapters &amp; diagrams...</span>
+      <kbd>/</kbd>
+    </button>
+    <button class="icon-btn" id="theme-toggle" type="button">🌙 Dark</button>
+  </header>
+
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+  <div class="shell">
+    <nav class="sidebar" id="sidebar" aria-label="Chapters"></nav>
+    <main class="main">
+      
+        <article class="article">
+          <div class="chapter-meta">
+            <span class="pill">Chapter 9 of 29</span>
+            <span class="pill pill-muted">Architecture, State &amp; Data</span>
+            <span class="pill pill-muted">⏱ 2 min read</span>
+            
+          </div>
+          <h1>9. Real-time updates on the client</h1>
+          <p>(The server-side view of these options is in the HLD guide, section 4.5.)</p>
+<div class="table-wrap"><table><thead><tr><th>Option</th><th>Use in the frontend for</th><th>Client notes</th></tr></thead><tbody><tr><td>Short polling</td><td>Status checks, dashboards refreshing every 30-60 s</td><td><code>refetchInterval</code>; pause when the tab is hidden (<code>document.visibilityState</code>)</td></tr><tr><td>Long polling</td><td>Fallback when WebSockets are blocked</td><td>Re-issue request immediately; track cursor</td></tr><tr><td>SSE (<code>EventSource</code>)</td><td>Notifications, live scores, LLM token streaming</td><td>Auto-reconnect with <code>Last-Event-ID</code>; one-way</td></tr><tr><td>WebSocket</td><td>Chat, collaboration, presence, multiplayer</td><td>Implement reconnect with backoff + jitter, heartbeats, resume from last ID, message queue while offline</td></tr><tr><td>WebRTC</td><td>Video/voice calls, P2P data</td><td>Signaling over WebSocket; STUN/TURN</td></tr></tbody></table></div>
+<h3 id="91-a-websocket-client-manager-design">9.1 A WebSocket client manager (design)<a class="heading-anchor" href="#91-a-websocket-client-manager-design" aria-label="Link to section">#</a></h3>
+<div class="code-card"><div class="code-header"><span class="code-lang">ts</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">class</span> RealtimeClient {
+  private ws?: WebSocket; private retry = <span class="tok-num">0</span>; private outbox: string[] = [];
+  private listeners = <span class="tok-kw">new</span> Map&lt;string, Set&lt;(data: any) =&gt; <span class="tok-kw">void</span>&gt;&gt;();
+  private lastEventId?: string; private heartbeat?: number;
+
+  constructor(private url: string, private getToken: () =&gt; Promise&lt;string&gt;) {}
+
+  <span class="tok-kw">async</span> connect() {
+    <span class="tok-kw">const</span> token = <span class="tok-kw">await</span> this.getToken();
+    this.ws = <span class="tok-kw">new</span> WebSocket(<span class="tok-str">`${this.url}?token=${token}${this.lastEventId ? `</span>&amp;since=${this.lastEventId}<span class="tok-str">` : &#x27;&#x27;}`</span>);
+    this.ws.onopen = () =&gt; {
+      this.retry = <span class="tok-num">0</span>;
+      this.outbox.splice(<span class="tok-num">0</span>).forEach(m =&gt; this.ws!.send(m));          <span class="tok-cm">// flush queued messages</span>
+      this.heartbeat = window.setInterval(() =&gt; this.send(<span class="tok-str">&#x27;ping&#x27;</span>, {}), 25_000);
+    };
+    this.ws.onmessage = (e) =&gt; {
+      <span class="tok-kw">const</span> msg = JSON.parse(e.data);
+      <span class="tok-kw">if</span> (msg.id) this.lastEventId = msg.id;
+      this.listeners.get(msg.<span class="tok-kw">type</span>)?.forEach(fn =&gt; fn(msg.data));
+    };
+    this.ws.onclose = () =&gt; {
+      clearInterval(this.heartbeat);
+      <span class="tok-kw">const</span> delay = Math.min(30_000, <span class="tok-num">1000</span> * <span class="tok-num">2</span> ** this.retry++) * (<span class="tok-num">0.5</span> + Math.random());
+      setTimeout(() =&gt; this.connect(), delay);
+    };
+  }
+  send(<span class="tok-kw">type</span>: string, data: unknown) {
+    <span class="tok-kw">const</span> m = JSON.stringify({ <span class="tok-kw">type</span>, data });
+    <span class="tok-kw">if</span> (this.ws?.readyState === WebSocket.OPEN) this.ws.send(m); <span class="tok-kw">else</span> this.outbox.push(m);
+  }
+  on(<span class="tok-kw">type</span>: string, fn: (d: any) =&gt; <span class="tok-kw">void</span>) {
+    <span class="tok-kw">if</span> (!this.listeners.has(<span class="tok-kw">type</span>)) this.listeners.set(<span class="tok-kw">type</span>, <span class="tok-kw">new</span> Set());
+    this.listeners.get(<span class="tok-kw">type</span>)!.add(fn);
+    <span class="tok-kw">return</span> () =&gt; this.listeners.get(<span class="tok-kw">type</span>)!.delete(fn);              <span class="tok-cm">// unsubscribe</span>
+  }
+}</code></pre></div>
+<p><strong>Integration with the store:</strong> real-time events update the normalized cache (<code>queryClient.setQueryData</code>), so every component showing that entity updates. <strong>One connection per tab</strong> (or share across tabs with a <code>SharedWorker</code> / <code>BroadcastChannel</code> leader election to avoid N connections). <strong>Pause or reduce</strong> activity when the tab is hidden; resync on visibility change and on <code>online</code> events.</p>
+<h3 id="92-real-time-interview-questions">9.2 Real-time interview questions<a class="heading-anchor" href="#92-real-time-interview-questions" aria-label="Link to section">#</a></h3>
+<p><strong>Q1. How do you avoid missing messages after a reconnect?</strong> Track the last received event ID and request events since then on reconnect (or refetch the latest state), and dedupe by ID.</p>
+<p><strong>Q2. How do you prevent opening one WebSocket per tab?</strong> Use a SharedWorker holding the connection, or elect one leader tab with BroadcastChannel/Web Locks that relays messages to other tabs.</p>
+<p><strong>Q3. Polling every second vs WebSocket for a stock ticker?</strong> WebSocket (or SSE for view-only) for frequent updates; polling every second wastes requests and still lags.</p>
+<hr>
+          <footer class="chapter-footer">
+            <div class="complete-row">
+              <span>Finished revising this chapter? Track your progress across the guide.</span>
+              <button class="complete-btn" id="complete-chapter-btn" type="button">○ Mark chapter complete</button>
+            </div>
+            <div class="prev-next"><a class="pn-card prev" href="08-data-fetching-api-layer.html"><span class="pn-label">← Previous</span><span class="pn-title">8. Data fetching &amp; API layer</span></a><a class="pn-card next" href="10-performance-in-depth.html"><span class="pn-label">Next →</span><span class="pn-title">10. Performance in depth</span></a></div>
+          </footer>
+        </article>
+        <aside class="toc" aria-label="On this page"><div class="toc-title">On this page</div><a href="#91-a-websocket-client-manager-design" class="">9.1 A WebSocket client manager (design)</a>
+<a href="#92-real-time-interview-questions" class="">9.2 Real-time interview questions</a></aside>
+        
+    </main>
+  </div>
+
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/nav.js"></script>
+  <script src="../assets/diagrams.js"></script>
+</body>
+</html>

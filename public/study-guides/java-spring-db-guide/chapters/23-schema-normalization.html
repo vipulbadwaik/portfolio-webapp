@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Schema &amp; normalization — Java, Spring Boot &amp; DB Guide</title>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <script>
+    (function(){
+      var t = localStorage.getItem('java-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+</head>
+<body data-chapter="23-schema-normalization">
+  <div class="reading-progress" id="reading-progress"></div>
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Toggle menu">☰</button>
+    <a class="topbar-brand" href="../index.html">
+      <span class="brand-badge">JVM</span>
+      <span>Java · Spring Boot · DB</span>
+    </a>
+    <div class="topbar-spacer"></div>
+    <button class="search-trigger js-open-search" type="button" aria-label="Search chapters and diagrams">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Search chapters &amp; diagrams...</span>
+      <kbd>/</kbd>
+    </button>
+    <button class="icon-btn" id="theme-toggle" type="button">🌙 Dark</button>
+  </header>
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+  <div class="shell">
+    <nav class="sidebar" id="sidebar" aria-label="Chapters"></nav>
+    <main class="main">
+        <article class="article">
+          <div class="chapter-meta"><span class="pill">Chapter 23 of 30</span><span class="pill pill-muted">Databases &amp; SQL</span><span class="pill pill-muted">⏱ 3 min read</span></div>
+          <h1>23. Schema design and normalization</h1>
+          <h3 id="231-normal-forms-in-simple-words">23.1 Normal forms (in simple words)<a class="heading-anchor" href="#231-normal-forms-in-simple-words" aria-label="Link to section">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>Form</th><th>Rule</th><th>Violation example</th></tr></thead><tbody><tr><td>1NF</td><td>Atomic values, no repeating groups</td><td><code>phones = &#x27;98..., 99...&#x27;</code> in one column</td></tr><tr><td>2NF</td><td>1NF + every non-key column depends on the whole key (matters for composite keys)</td><td><code>order_items(order_id, product_id, product_name)</code>: name depends only on product_id</td></tr><tr><td>3NF</td><td>2NF + no column depends on another non-key column</td><td><code>employees(dept_id, dept_name)</code>: dept_name depends on dept_id</td></tr><tr><td>BCNF</td><td>Every determinant is a candidate key</td><td>Rare edge cases</td></tr></tbody></table></div>
+<p><strong>Denormalization</strong> (copying data for faster reads) is a deliberate trade-off: store <code>customer_name</code> on orders for reporting, or counters (<code>comment_count</code>), and keep them in sync via transactions, triggers, or events.</p>
+<h3 id="232-design-practices">23.2 Design practices<a class="heading-anchor" href="#232-design-practices" aria-label="Link to section">#</a></h3>
+<ul>
+<li>Surrogate primary keys (BIGINT/UUIDv7) + natural unique constraints (<code>UNIQUE(email)</code>).
+</li>
+<li>Foreign keys with appropriate <code>ON DELETE</code> behavior; index foreign key columns (PostgreSQL does not do it automatically; InnoDB does).
+</li>
+<li><code>NOT NULL</code> and <code>CHECK</code> constraints for invariants; the database is the last line of defense against bad data.
+</li>
+<li>Money as integer minor units or <code>NUMERIC(19,4)</code>, never <code>float/double</code>.
+</li>
+<li>Timestamps as <code>timestamptz</code> (UTC); dates as <code>date</code>.
+</li>
+<li>Enums as <code>text</code> with <code>CHECK</code> or lookup tables (DB enums are harder to change).
+</li>
+<li>Soft deletes (<code>deleted_at</code>) when recovery/audit is needed; remember to filter and to handle unique constraints (partial unique index <code>WHERE deleted_at IS NULL</code>).
+</li>
+<li>Audit columns (<code>created_at</code>, <code>updated_at</code>, <code>created_by</code>), and history tables or event logs for audit trails.
+</li>
+<li>Many-to-many via join tables (<code>student_courses(student_id, course_id, enrolled_at)</code> with a composite primary key).
+</li>
+<li>JSON columns (JSONB) for flexible attributes, but keep queryable fields as real columns.
+</li></ul>
+<h3 id="233-example-designing-tables-for-an-e-commerce-order-system">23.3 Example: designing tables for an e-commerce order system<a class="heading-anchor" href="#233-example-designing-tables-for-an-e-commerce-order-system" aria-label="Link to section">#</a></h3>
+<div class="code-card"><div class="code-header"><span class="code-lang">sql</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">CREATE</span> <span class="tok-kw">TABLE</span> customers (
+  id BIGINT GENERATED ALWAYS <span class="tok-kw">AS</span> IDENTITY <span class="tok-kw">PRIMARY KEY</span>,
+  email TEXT <span class="tok-kw">NOT NULL</span> <span class="tok-kw">UNIQUE</span>,
+  name TEXT <span class="tok-kw">NOT NULL</span>,
+  created_at TIMESTAMPTZ <span class="tok-kw">NOT NULL</span> DEFAULT now()
+);
+<span class="tok-kw">CREATE</span> <span class="tok-kw">TABLE</span> products (
+  id BIGINT GENERATED ALWAYS <span class="tok-kw">AS</span> IDENTITY <span class="tok-kw">PRIMARY KEY</span>,
+  sku TEXT <span class="tok-kw">NOT NULL</span> <span class="tok-kw">UNIQUE</span>,
+  name TEXT <span class="tok-kw">NOT NULL</span>,
+  price_paise BIGINT <span class="tok-kw">NOT NULL</span> CHECK (price_paise &gt;= <span class="tok-num">0</span>),
+  stock INT <span class="tok-kw">NOT NULL</span> CHECK (stock &gt;= <span class="tok-num">0</span>),
+  version INT <span class="tok-kw">NOT NULL</span> DEFAULT <span class="tok-num">0</span>
+);
+<span class="tok-kw">CREATE</span> <span class="tok-kw">TABLE</span> orders (
+  id BIGINT GENERATED ALWAYS <span class="tok-kw">AS</span> IDENTITY <span class="tok-kw">PRIMARY KEY</span>,
+  customer_id BIGINT <span class="tok-kw">NOT NULL</span> <span class="tok-kw">REFERENCES</span> customers(id),
+  status TEXT <span class="tok-kw">NOT NULL</span> CHECK (status <span class="tok-kw">IN</span> (<span class="tok-str">&#x27;PENDING&#x27;</span>,<span class="tok-str">&#x27;PAID&#x27;</span>,<span class="tok-str">&#x27;SHIPPED&#x27;</span>,<span class="tok-str">&#x27;CANCELLED&#x27;</span>)),
+  total_paise BIGINT <span class="tok-kw">NOT NULL</span>,
+  idempotency_key TEXT <span class="tok-kw">NOT NULL</span> <span class="tok-kw">UNIQUE</span>,
+  created_at TIMESTAMPTZ <span class="tok-kw">NOT NULL</span> DEFAULT now()
+);
+<span class="tok-kw">CREATE</span> <span class="tok-kw">INDEX</span> idx_orders_customer_created <span class="tok-kw">ON</span> orders (customer_id, created_at <span class="tok-kw">DESC</span>);
+<span class="tok-kw">CREATE</span> <span class="tok-kw">INDEX</span> idx_orders_pending <span class="tok-kw">ON</span> orders (created_at) <span class="tok-kw">WHERE</span> status = <span class="tok-str">&#x27;PENDING&#x27;</span>;   <span class="tok-cm">-- partial index for a job</span>
+<span class="tok-kw">CREATE</span> <span class="tok-kw">TABLE</span> order_items (
+  order_id BIGINT <span class="tok-kw">NOT NULL</span> <span class="tok-kw">REFERENCES</span> orders(id) <span class="tok-kw">ON</span> <span class="tok-kw">DELETE</span> CASCADE,
+  product_id BIGINT <span class="tok-kw">NOT NULL</span> <span class="tok-kw">REFERENCES</span> products(id),
+  qty INT <span class="tok-kw">NOT NULL</span> CHECK (qty &gt; <span class="tok-num">0</span>),
+  price_paise BIGINT <span class="tok-kw">NOT NULL</span>,              <span class="tok-cm">-- snapshot of the price at purchase time</span>
+  <span class="tok-kw">PRIMARY KEY</span> (order_id, product_id)
+);
+<span class="tok-kw">CREATE</span> <span class="tok-kw">INDEX</span> idx_order_items_product <span class="tok-kw">ON</span> order_items (product_id);</code></pre></div>
+<hr>
+          <footer class="chapter-footer">
+            <div class="complete-row"><span>Finished revising this chapter? Track your progress across the guide.</span><button class="complete-btn" id="complete-chapter-btn" type="button">○ Mark chapter complete</button></div>
+            <div class="prev-next"><a class="pn-card prev" href="22-mvcc-isolation-locking.html"><span class="pn-label">← Previous</span><span class="pn-title">MVCC, isolation &amp; locking</span></a><a class="pn-card next" href="24-database-operations.html"><span class="pn-label">Next →</span><span class="pn-title">Database operations</span></a></div>
+          </footer>
+        </article><aside class="toc" aria-label="On this page"><div class="toc-title">On this page</div><a href="#231-normal-forms-in-simple-words" class="">23.1 Normal forms (in simple words)</a>
+<a href="#232-design-practices" class="">23.2 Design practices</a>
+<a href="#233-example-designing-tables-for-an-e-commerce-order-system" class="">23.3 Example: designing tables for an e-commerce order system</a></aside></main>
+  </div>
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/nav.js"></script>
+  <script src="../assets/diagrams.js"></script>
+</body>
+</html>

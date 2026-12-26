@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MVCC, isolation &amp; locking — Java, Spring Boot &amp; DB Guide</title>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <script>
+    (function(){
+      var t = localStorage.getItem('java-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+</head>
+<body data-chapter="22-mvcc-isolation-locking">
+  <div class="reading-progress" id="reading-progress"></div>
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Toggle menu">☰</button>
+    <a class="topbar-brand" href="../index.html">
+      <span class="brand-badge">JVM</span>
+      <span>Java · Spring Boot · DB</span>
+    </a>
+    <div class="topbar-spacer"></div>
+    <button class="search-trigger js-open-search" type="button" aria-label="Search chapters and diagrams">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Search chapters &amp; diagrams...</span>
+      <kbd>/</kbd>
+    </button>
+    <button class="icon-btn" id="theme-toggle" type="button">🌙 Dark</button>
+  </header>
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+  <div class="shell">
+    <nav class="sidebar" id="sidebar" aria-label="Chapters"></nav>
+    <main class="main">
+        <article class="article">
+          <div class="chapter-meta"><span class="pill">Chapter 22 of 30</span><span class="pill pill-muted">Databases &amp; SQL</span><span class="pill pill-muted">⏱ 4 min read</span></div>
+          <h1>22. Transactions, isolation, MVCC, and locking</h1>
+          <h3 id="221-acid">22.1 ACID<a class="heading-anchor" href="#221-acid" aria-label="Link to section">#</a></h3>
+<ul>
+<li><strong>Atomicity:</strong> all or nothing (undo/rollback).
+</li>
+<li><strong>Consistency:</strong> constraints and invariants hold after the transaction.
+</li>
+<li><strong>Isolation:</strong> concurrent transactions behave as if isolated, to the degree set by the isolation level.
+</li>
+<li><strong>Durability:</strong> committed data survives crashes (write-ahead log fsync).
+</li></ul>
+<h3 id="222-anomalies-and-isolation-levels">22.2 Anomalies and isolation levels<a class="heading-anchor" href="#222-anomalies-and-isolation-levels" aria-label="Link to section">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>Anomaly</th><th>Example</th></tr></thead><tbody><tr><td>Dirty read</td><td>T1 reads T2&#x27;s uncommitted change, T2 rolls back</td></tr><tr><td>Non-repeatable read</td><td>T1 reads a row twice and gets different values because T2 committed an update</td></tr><tr><td>Phantom read</td><td>T1 runs the same range query twice and gets new rows inserted by T2</td></tr><tr><td>Lost update</td><td>T1 and T2 read the same value, both write; one update is lost</td></tr><tr><td>Write skew</td><td>Two transactions read overlapping data and write different rows, together violating a rule (two doctors both go off-call)</td></tr></tbody></table></div>
+<div class="table-wrap"><table><thead><tr><th>Level</th><th>Dirty read</th><th>Non-repeatable</th><th>Phantom</th><th>Notes</th></tr></thead><tbody><tr><td>Read Uncommitted</td><td>Possible</td><td>Possible</td><td>Possible</td><td>Rarely used (PostgreSQL treats it as Read Committed)</td></tr><tr><td><strong>Read Committed</strong></td><td>No</td><td>Possible</td><td>Possible</td><td>PostgreSQL/Oracle/SQL Server default</td></tr><tr><td><strong>Repeatable Read</strong></td><td>No</td><td>No</td><td>Possible by standard (InnoDB prevents most phantoms with next-key locks; PostgreSQL RR is snapshot isolation)</td><td>MySQL InnoDB default</td></tr><tr><td><strong>Serializable</strong></td><td>No</td><td>No</td><td>No</td><td>Strongest; PostgreSQL uses SSI (may abort transactions with serialization failures: retry)</td></tr></tbody></table></div>
+<h3 id="223-mvcc-multi-version-concurrency-control">22.3 MVCC (Multi-Version Concurrency Control)<a class="heading-anchor" href="#223-mvcc-multi-version-concurrency-control" aria-label="Link to section">#</a></h3>
+<ul>
+<li>Each write creates a new row version; readers see a <strong>snapshot</strong> consistent with their transaction/statement start, so <strong>readers do not block writers and writers do not block readers</strong>.
+</li>
+<li>PostgreSQL stores old versions in the table (dead tuples) cleaned by <strong>VACUUM</strong>/autovacuum; long-running transactions prevent cleanup (bloat).
+</li>
+<li>InnoDB stores old versions in <strong>undo logs</strong>; long transactions grow the undo history (&quot;history list length&quot;).
+</li></ul>
+<h3 id="224-locks">22.4 Locks<a class="heading-anchor" href="#224-locks" aria-label="Link to section">#</a></h3>
+<ul>
+<li><strong>Row locks:</strong> <code>SELECT ... FOR UPDATE</code> (exclusive), <code>FOR SHARE</code>; updates lock the rows they change until commit.
+</li>
+<li><strong><code>SKIP LOCKED</code></strong>: skip rows locked by others (job queues: workers pick different jobs). <strong><code>NOWAIT</code></strong>: fail immediately if locked.
+</li>
+<li><strong>Gap/next-key locks (InnoDB, Repeatable Read):</strong> lock ranges to prevent phantoms; can surprise you with extra blocking and deadlocks on range updates/inserts.
+</li>
+<li><strong>Table locks:</strong> DDL (<code>ALTER TABLE</code>) may take strong locks; long DDL on big tables blocks traffic (use online migration tools / <code>CREATE INDEX CONCURRENTLY</code>).
+</li>
+<li><strong>Advisory locks (PostgreSQL):</strong> application-defined locks (<code>pg_advisory_xact_lock(key)</code>) for coordinating jobs.
+</li></ul>
+<h3 id="225-deadlocks">22.5 Deadlocks<a class="heading-anchor" href="#225-deadlocks" aria-label="Link to section">#</a></h3>
+<p>Two transactions each hold a lock the other needs; the database detects the cycle and aborts one (<code>deadlock detected</code> / <code>Deadlock found when trying to get lock</code>). <strong>Prevention:</strong> access rows/tables in a consistent order (e.g., sort IDs before locking), keep transactions short, add appropriate indexes (fewer rows locked by scans), retry the aborted transaction with backoff.</p>
+<h3 id="226-preventing-lost-updates-very-common">22.6 Preventing lost updates (very common)<a class="heading-anchor" href="#226-preventing-lost-updates-very-common" aria-label="Link to section">#</a></h3>
+<div class="code-card"><div class="code-header"><span class="code-lang">sql</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-cm">-- 1. Atomic update in one statement</span>
+<span class="tok-kw">UPDATE</span> accounts <span class="tok-kw">SET</span> balance = balance - <span class="tok-num">500</span> <span class="tok-kw">WHERE</span> id = <span class="tok-num">1</span> <span class="tok-kw">AND</span> balance &gt;= <span class="tok-num">500</span>;
+
+<span class="tok-cm">-- 2. Optimistic locking with a version column</span>
+<span class="tok-kw">UPDATE</span> products <span class="tok-kw">SET</span> stock = <span class="tok-num">9</span>, version = version + <span class="tok-num">1</span> <span class="tok-kw">WHERE</span> id = <span class="tok-num">7</span> <span class="tok-kw">AND</span> version = <span class="tok-num">3</span>;   <span class="tok-cm">-- 0 rows → conflict, retry</span>
+
+<span class="tok-cm">-- 3. Pessimistic locking</span>
+<span class="tok-kw">BEGIN</span>; <span class="tok-kw">SELECT</span> * <span class="tok-kw">FROM</span> accounts <span class="tok-kw">WHERE</span> id = <span class="tok-num">1</span> <span class="tok-kw">FOR UPDATE</span>; /* compute */ <span class="tok-kw">UPDATE</span> accounts <span class="tok-kw">SET</span> ...; <span class="tok-kw">COMMIT</span>;</code></pre></div>
+<h3 id="227-transaction-interview-questions">22.7 Transaction interview questions<a class="heading-anchor" href="#227-transaction-interview-questions" aria-label="Link to section">#</a></h3>
+<p><strong>Q1. What isolation level does PostgreSQL/MySQL use by default?</strong> PostgreSQL: Read Committed. MySQL InnoDB: Repeatable Read.</p>
+<p><strong>Q2. What is MVCC and why is it useful?</strong> Multiple row versions give each transaction a consistent snapshot, so reads do not block writes. It requires cleanup of old versions (VACUUM/undo purge).</p>
+<p><strong>Q3. How do you prevent two users from buying the last item?</strong> Atomic conditional update (<code>qty &gt; 0</code> in the WHERE clause, check affected rows), or <code>SELECT ... FOR UPDATE</code>, or optimistic locking with retry.</p>
+<p><strong>Q4. What causes deadlocks and how do you handle them?</strong> Circular lock waits, often from inconsistent ordering. Lock in a fixed order, keep transactions short, index properly, and retry when the DB aborts one.</p>
+<p><strong>Q5. What is write skew?</strong> Two transactions read the same condition, each writes a different row, and together break an invariant. Prevented by Serializable isolation or explicit locking of the rows that define the condition.</p>
+<hr>
+          <footer class="chapter-footer">
+            <div class="complete-row"><span>Finished revising this chapter? Track your progress across the guide.</span><button class="complete-btn" id="complete-chapter-btn" type="button">○ Mark chapter complete</button></div>
+            <div class="prev-next"><a class="pn-card prev" href="21-indexing-optimization.html"><span class="pn-label">← Previous</span><span class="pn-title">Indexing &amp; optimization</span></a><a class="pn-card next" href="23-schema-normalization.html"><span class="pn-label">Next →</span><span class="pn-title">Schema &amp; normalization</span></a></div>
+          </footer>
+        </article><aside class="toc" aria-label="On this page"><div class="toc-title">On this page</div><a href="#221-acid" class="">22.1 ACID</a>
+<a href="#222-anomalies-and-isolation-levels" class="">22.2 Anomalies and isolation levels</a>
+<a href="#223-mvcc-multi-version-concurrency-control" class="">22.3 MVCC (Multi-Version Concurrency Control)</a>
+<a href="#224-locks" class="">22.4 Locks</a>
+<a href="#225-deadlocks" class="">22.5 Deadlocks</a>
+<a href="#226-preventing-lost-updates-very-common" class="">22.6 Preventing lost updates (very common)</a>
+<a href="#227-transaction-interview-questions" class="">22.7 Transaction interview questions</a></aside></main>
+  </div>
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/nav.js"></script>
+  <script src="../assets/diagrams.js"></script>
+</body>
+</html>

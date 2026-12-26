@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>One-page cheat sheet — Java, Spring Boot &amp; DB Guide</title>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <script>
+    (function(){
+      var t = localStorage.getItem('java-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+</head>
+<body data-chapter="30-one-page-cheat-sheet">
+  <div class="reading-progress" id="reading-progress"></div>
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Toggle menu">☰</button>
+    <a class="topbar-brand" href="../index.html">
+      <span class="brand-badge">JVM</span>
+      <span>Java · Spring Boot · DB</span>
+    </a>
+    <div class="topbar-spacer"></div>
+    <button class="search-trigger js-open-search" type="button" aria-label="Search chapters and diagrams">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Search chapters &amp; diagrams...</span>
+      <kbd>/</kbd>
+    </button>
+    <button class="icon-btn" id="theme-toggle" type="button">🌙 Dark</button>
+  </header>
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+  <div class="shell">
+    <nav class="sidebar" id="sidebar" aria-label="Chapters"></nav>
+    <main class="main">
+        <article class="article">
+          <div class="chapter-meta"><span class="pill">Chapter 30 of 30</span><span class="pill pill-muted">Scenarios &amp; Prep</span><span class="pill pill-muted">⏱ 2 min read</span></div>
+          <h1>30. One-page cheat sheet</h1>
+          <p><strong>Java</strong></p>
+<ul>
+<li>Memory and GC:
+<ul>
+<li>Heap holds objects; each thread&#x27;s stack holds its frames; metaspace holds class metadata.
+</li>
+<li>G1 is the default collector; use ZGC when you need low pause times.
+</li>
+<li>Leaks come from objects that stay reachable: caches, statics, ThreadLocals, listeners.
+</li></ul>
+</li>
+<li>Common traps: <code>Integer</code> caches -128..127, so always use <code>equals</code>; unboxing a null throws NPE; <code>String</code> is immutable.
+</li>
+<li><code>HashMap</code>: buckets, load factor 0.75, a bucket becomes a tree above 8 entries. <code>ConcurrentHashMap</code> uses CAS plus per-bin locks and allows no nulls.
+</li>
+<li>Streams are lazy. <code>toMap</code> needs a merge function for duplicate keys. Avoid parallel streams for I/O.
+</li>
+<li>Concurrency:
+<ul>
+<li><code>volatile</code> guarantees visibility, not atomicity.
+</li>
+<li>Use bounded thread pools and name the threads.
+</li>
+<li><code>CompletableFuture</code> needs an explicit executor.
+</li>
+<li>Virtual threads suit I/O-bound work; DB connections are still the limit.
+</li></ul>
+</li></ul>
+<p><strong>Spring</strong></p>
+<ul>
+<li>Prefer constructor injection; beans are singletons, so keep them stateless.
+</li>
+<li>Proxies power <code>@Transactional</code>, <code>@Async</code> and <code>@Cacheable</code>. They do nothing on self-invocation or private/final methods.
+</li>
+<li>Rollback happens only on unchecked exceptions by default. <code>REQUIRES_NEW</code> takes an extra connection.
+</li>
+<li>JPA:
+<ul>
+<li>Make everything LAZY and set OSIV to false.
+</li>
+<li>Fix N+1 with fetch joins, <code>@EntityGraph</code>, batch size, or DTO projections.
+</li>
+<li>Use <code>@Version</code> for optimistic locking and store enums as STRING.
+</li></ul>
+</li>
+<li>Boot: auto-configuration is conditional and backs off when you define your own bean. Use Actuator probes and graceful shutdown.
+</li>
+<li>Errors and security: use <code>@RestControllerAdvice</code> with ProblemDetail. Disable CSRF only for stateless token APIs.
+</li>
+<li>Production: no remote calls inside transactions, timeouts everywhere, Hikari sized and monitored.
+</li></ul>
+<p><strong>Databases</strong></p>
+<ul>
+<li>Execution order: FROM → WHERE → GROUP BY → HAVING → SELECT → ORDER BY → LIMIT.
+</li>
+<li>Joins: a filter on the right table in <code>WHERE</code> turns a LEFT JOIN into an inner join. Prefer <code>NOT EXISTS</code> over <code>NOT IN</code> when NULLs are possible.
+</li>
+<li>Windows: <code>row_number</code> / <code>rank</code> / <code>dense_rank</code>; <code>lag</code>/<code>lead</code> for previous/next rows; running totals with <code>ROWS BETWEEN</code>.
+</li>
+<li>Indexes:
+<ul>
+<li>Composite indexes follow the leftmost-prefix rule: equality columns first, then range and sort columns.
+</li>
+<li>Covering indexes avoid table lookups.
+</li>
+<li>Use keyset pagination instead of large OFFSETs.
+</li></ul>
+</li>
+<li>Defaults and locking:
+<ul>
+<li>Default isolation is Read Committed in PostgreSQL and Repeatable Read in InnoDB.
+</li>
+<li>MVCC means reads don&#x27;t block writes.
+</li>
+<li>Prevent lost updates with atomic <code>UPDATE ... WHERE</code>, a version column, or <code>FOR UPDATE</code>.
+</li>
+<li>Prevent deadlocks by locking in a consistent order, keeping transactions short, and retrying.
+</li></ul>
+</li>
+<li>Migrations: use expand-contract, and create indexes with <code>CONCURRENTLY</code>.
+</li></ul>
+          <footer class="chapter-footer">
+            <div class="complete-row"><span>Finished revising this chapter? Track your progress across the guide.</span><button class="complete-btn" id="complete-chapter-btn" type="button">○ Mark chapter complete</button></div>
+            <div class="prev-next"><a class="pn-card prev" href="29-final-readiness-checklist.html"><span class="pn-label">← Previous</span><span class="pn-title">Final readiness checklist</span></a><a class="pn-card next" href="../index.html"><span class="pn-label">Finished!</span><span class="pn-title">Back to Dashboard</span></a></div>
+          </footer>
+        </article></main>
+  </div>
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/nav.js"></script>
+  <script src="../assets/diagrams.js"></script>
+</body>
+</html>

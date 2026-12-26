@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>17. Observability &amp; monitoring — Frontend System Design Guide</title>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <script>
+    (function(){
+      var t = localStorage.getItem('fe-sd-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+</head>
+<body data-chapter="17-observability-monitoring">
+  <div class="reading-progress" id="reading-progress"></div>
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Toggle menu">☰</button>
+    <a class="topbar-brand" href="../index.html">
+      <span class="brand-badge">FE</span>
+      <span>Frontend System Design · SDE-2</span>
+    </a>
+    <div class="topbar-spacer"></div>
+    <button class="search-trigger js-open-search" type="button" aria-label="Search chapters and diagrams">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Search chapters &amp; diagrams...</span>
+      <kbd>/</kbd>
+    </button>
+    <button class="icon-btn" id="theme-toggle" type="button">🌙 Dark</button>
+  </header>
+
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+  <div class="shell">
+    <nav class="sidebar" id="sidebar" aria-label="Chapters"></nav>
+    <main class="main">
+      
+        <article class="article">
+          <div class="chapter-meta">
+            <span class="pill">Chapter 17 of 29</span>
+            <span class="pill pill-muted">Performance, Security &amp; Quality</span>
+            <span class="pill pill-muted">⏱ 3 min read</span>
+            
+          </div>
+          <h1>17. Observability and monitoring</h1>
+          <ul>
+<li><strong>Error tracking:</strong> Sentry/Datadog RUM/Bugsnag: capture uncaught errors, unhandled promise rejections, React error boundaries, with source maps, release version, user/session context, and breadcrumbs.
+</li>
+<li><strong>Real user monitoring (RUM):</strong> Web Vitals per page/route/device/country, long tasks, resource timing, API latency from the client&#x27;s view.
+</li>
+<li><strong>Logging:</strong> structured client logs for key flows (sampled), sent with <code>navigator.sendBeacon</code> or batched fetch; scrub PII.
+</li>
+<li><strong>Analytics events:</strong> a typed event schema (<code>checkout_started</code>, <code>payment_failed</code>), consistent naming, consent management (GDPR cookie consent).
+</li>
+<li><strong>Session replay</strong> (with privacy masking) for debugging UX issues.
+</li>
+<li><strong>Tracing:</strong> propagate <code>traceparent</code> from frontend requests so backend traces link to user actions.
+</li>
+<li><strong>Alerting:</strong> error rate spikes per release, Web Vitals regressions, JS bundle size increases, API error rates seen by clients.
+</li>
+<li><strong>Dashboards per release</strong> to compare versions during rollout.
+</li></ul>
+<div class="code-card"><div class="code-header"><span class="code-lang">tsx</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">class</span> ErrorBoundary <span class="tok-kw">extends</span> React.Component&lt;{ fallback: React.ReactNode; children: React.ReactNode }, { hasError: boolean }&gt; {
+  state = { hasError: <span class="tok-kw">false</span> };
+  static getDerivedStateFromError() { <span class="tok-kw">return</span> { hasError: <span class="tok-kw">true</span> }; }
+  componentDidCatch(error: Error, info: React.ErrorInfo) {
+    reportError({ error, componentStack: info.componentStack, release: APP_VERSION, route: location.pathname });
+  }
+  render() { <span class="tok-kw">return</span> this.state.hasError ? this.props.fallback : this.props.children; }
+}
+<span class="tok-cm">// Wrap independent sections so one widget failing does not blank the whole page.</span></code></pre></div>
+<p><strong>Q. How do you know a release made the site slower?</strong> RUM Web Vitals segmented by release version, compared with the previous release during canary rollout; alerts on regressions; Lighthouse CI and bundle-size checks before merge.</p>
+<h3 id="171-error-tracking-in-depth">17.1 Error tracking in depth<a class="heading-anchor" href="#171-error-tracking-in-depth" aria-label="Link to section">#</a></h3>
+<ul>
+<li><strong>Source maps:</strong> generate them in CI, upload to the error tracker with the release version, and do not serve them publicly; without them, minified stack traces are unreadable.
+</li>
+<li><strong>Context:</strong> release, route, user ID (hashed), browser, device, feature flags, breadcrumbs (clicks, navigation, network requests), and the last API errors.
+</li>
+<li><strong>Grouping and noise:</strong> filter browser-extension errors, <code>ResizeObserver loop</code> warnings, third-party script errors (<code>Script error.</code> from cross-origin scripts without CORS); set alert thresholds per release.
+</li>
+<li><strong>Sampling:</strong> capture all errors, sample performance traces and replays.
+</li>
+<li><strong>Privacy:</strong> mask inputs and PII in replays; scrub tokens from URLs/headers.
+</li></ul>
+<h3 id="172-analytics-and-event-design">17.2 Analytics and event design<a class="heading-anchor" href="#172-analytics-and-event-design" aria-label="Link to section">#</a></h3>
+<ul>
+<li>A typed <strong>event catalog</strong> (<code>product_viewed {productId, source}</code>, <code>checkout_step_completed {step}</code>) owned by product and engineering; avoid free-form names.
+</li>
+<li>Send events asynchronously and in batches; use <code>sendBeacon</code> on <code>visibilitychange</code>/<code>pagehide</code> so events are not lost on close.
+</li>
+<li><strong>Consent management:</strong> do not load non-essential trackers before consent (GDPR/ePrivacy, India&#x27;s DPDP Act); store consent; respect &quot;Do Not Track&quot;/Global Privacy Control where required.
+</li>
+<li>Dedupe events (client event IDs) because retries and bfcache restores can double-count.
+</li>
+<li>Validate events in CI/dev (schema checks) to keep data trustworthy.
+</li></ul>
+<h3 id="173-frontend-alerting-and-dashboards">17.3 Frontend alerting and dashboards<a class="heading-anchor" href="#173-frontend-alerting-and-dashboards" aria-label="Link to section">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>Signal</th><th>Alert example</th></tr></thead><tbody><tr><td>JS error rate</td><td>Error sessions &gt; 2% for the new release (compared with baseline)</td></tr><tr><td>Web Vitals</td><td>p75 LCP on product page &gt; 3 s for 30 min</td></tr><tr><td>API errors seen by clients</td><td>5xx rate from <code>/checkout</code> &gt; 1%</td></tr><tr><td>Business funnel</td><td>Checkout conversion drops 20% vs same hour last week</td></tr><tr><td>Chunk load errors</td><td>Spike after a deploy</td></tr><tr><td>Bundle size</td><td>Main chunk &gt; budget (CI gate)</td></tr></tbody></table></div>
+<p>Dashboards split by release, route, browser, device class, and country; this turns &quot;the site is slow&quot; into &quot;product page LCP regressed on Android in release 2025.03.12&quot;.</p>
+<hr>
+          <footer class="chapter-footer">
+            <div class="complete-row">
+              <span>Finished revising this chapter? Track your progress across the guide.</span>
+              <button class="complete-btn" id="complete-chapter-btn" type="button">○ Mark chapter complete</button>
+            </div>
+            <div class="prev-next"><a class="pn-card prev" href="16-build-deploy-delivery.html"><span class="pn-label">← Previous</span><span class="pn-title">16. Build, deploy &amp; delivery</span></a><a class="pn-card next" href="18-responsive-mobile-web.html"><span class="pn-label">Next →</span><span class="pn-title">18. Responsive &amp; mobile web</span></a></div>
+          </footer>
+        </article>
+        <aside class="toc" aria-label="On this page"><div class="toc-title">On this page</div><a href="#171-error-tracking-in-depth" class="">17.1 Error tracking in depth</a>
+<a href="#172-analytics-and-event-design" class="">17.2 Analytics and event design</a>
+<a href="#173-frontend-alerting-and-dashboards" class="">17.3 Frontend alerting and dashboards</a></aside>
+        
+    </main>
+  </div>
+
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/nav.js"></script>
+  <script src="../assets/diagrams.js"></script>
+</body>
+</html>

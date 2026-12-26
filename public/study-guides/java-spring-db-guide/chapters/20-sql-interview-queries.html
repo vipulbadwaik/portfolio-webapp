@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SQL interview queries — Java, Spring Boot &amp; DB Guide</title>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <script>
+    (function(){
+      var t = localStorage.getItem('java-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+</head>
+<body data-chapter="20-sql-interview-queries">
+  <div class="reading-progress" id="reading-progress"></div>
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Toggle menu">☰</button>
+    <a class="topbar-brand" href="../index.html">
+      <span class="brand-badge">JVM</span>
+      <span>Java · Spring Boot · DB</span>
+    </a>
+    <div class="topbar-spacer"></div>
+    <button class="search-trigger js-open-search" type="button" aria-label="Search chapters and diagrams">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Search chapters &amp; diagrams...</span>
+      <kbd>/</kbd>
+    </button>
+    <button class="icon-btn" id="theme-toggle" type="button">🌙 Dark</button>
+  </header>
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+  <div class="shell">
+    <nav class="sidebar" id="sidebar" aria-label="Chapters"></nav>
+    <main class="main">
+        <article class="article">
+          <div class="chapter-meta"><span class="pill">Chapter 20 of 30</span><span class="pill pill-muted">Databases &amp; SQL</span><span class="pill pill-muted">⏱ 2 min read</span></div>
+          <h1>20. SQL interview queries</h1>
+          <p><strong>1. Second highest salary (distinct)</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">sql</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">SELECT</span> max(salary) <span class="tok-kw">FROM</span> employees <span class="tok-kw">WHERE</span> salary &lt; (<span class="tok-kw">SELECT</span> max(salary) <span class="tok-kw">FROM</span> employees);
+<span class="tok-cm">-- or Nth highest with dense_rank</span>
+<span class="tok-kw">SELECT</span> <span class="tok-kw">DISTINCT</span> salary <span class="tok-kw">FROM</span> (<span class="tok-kw">SELECT</span> salary, <span class="tok-kw">dense_rank</span>() <span class="tok-kw">OVER</span> (<span class="tok-kw">ORDER BY</span> salary <span class="tok-kw">DESC</span>) <span class="tok-kw">AS</span> r <span class="tok-kw">FROM</span> employees) t <span class="tok-kw">WHERE</span> r = <span class="tok-num">2</span>;</code></pre></div>
+<p><strong>2. Top 3 earners per department</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">sql</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">SELECT</span> * <span class="tok-kw">FROM</span> (
+  <span class="tok-kw">SELECT</span> e.*, <span class="tok-kw">dense_rank</span>() <span class="tok-kw">OVER</span> (<span class="tok-kw">PARTITION BY</span> department_id <span class="tok-kw">ORDER BY</span> salary <span class="tok-kw">DESC</span>) <span class="tok-kw">AS</span> r <span class="tok-kw">FROM</span> employees e
+) t <span class="tok-kw">WHERE</span> r &lt;= <span class="tok-num">3</span>;</code></pre></div>
+<p><strong>3. Employees earning more than their manager</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">sql</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">SELECT</span> e.name <span class="tok-kw">FROM</span> employees e <span class="tok-kw">JOIN</span> employees m <span class="tok-kw">ON</span> e.manager_id = m.id <span class="tok-kw">WHERE</span> e.salary &gt; m.salary;</code></pre></div>
+<p><strong>4. Duplicate emails</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">sql</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">SELECT</span> email, count(*) <span class="tok-kw">FROM</span> customers <span class="tok-kw">GROUP BY</span> email <span class="tok-kw">HAVING</span> count(*) &gt; <span class="tok-num">1</span>;</code></pre></div>
+<p><strong>5. Departments with no employees</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">sql</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">SELECT</span> d.* <span class="tok-kw">FROM</span> departments d <span class="tok-kw">LEFT</span> <span class="tok-kw">JOIN</span> employees e <span class="tok-kw">ON</span> e.department_id = d.id <span class="tok-kw">WHERE</span> e.id IS NULL;</code></pre></div>
+<p><strong>6. Running total of revenue per day</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">sql</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">SELECT</span> day, revenue, sum(revenue) <span class="tok-kw">OVER</span> (<span class="tok-kw">ORDER BY</span> day) <span class="tok-kw">AS</span> cumulative
+<span class="tok-kw">FROM</span> (<span class="tok-kw">SELECT</span> created_at::date <span class="tok-kw">AS</span> day, sum(total_paise) <span class="tok-kw">AS</span> revenue <span class="tok-kw">FROM</span> orders <span class="tok-kw">WHERE</span> status = <span class="tok-str">&#x27;PAID&#x27;</span> <span class="tok-kw">GROUP BY</span> <span class="tok-num">1</span>) d;</code></pre></div>
+<p><strong>7. Customers who ordered in consecutive months / retention</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">sql</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">WITH</span> m <span class="tok-kw">AS</span> (<span class="tok-kw">SELECT</span> <span class="tok-kw">DISTINCT</span> customer_id, date_trunc(<span class="tok-str">&#x27;month&#x27;</span>, created_at) <span class="tok-kw">AS</span> month <span class="tok-kw">FROM</span> orders)
+<span class="tok-kw">SELECT</span> a.customer_id, a.month <span class="tok-kw">FROM</span> m a <span class="tok-kw">JOIN</span> m b <span class="tok-kw">ON</span> a.customer_id = b.customer_id <span class="tok-kw">AND</span> b.month = a.month + interval <span class="tok-str">&#x27;1 month&#x27;</span>;</code></pre></div>
+<p><strong>8. Latest order per customer</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">sql</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">SELECT</span> <span class="tok-kw">DISTINCT</span> <span class="tok-kw">ON</span> (customer_id) * <span class="tok-kw">FROM</span> orders <span class="tok-kw">ORDER BY</span> customer_id, created_at <span class="tok-kw">DESC</span>;   <span class="tok-cm">-- PostgreSQL</span>
+<span class="tok-cm">-- portable:</span>
+<span class="tok-kw">SELECT</span> * <span class="tok-kw">FROM</span> (<span class="tok-kw">SELECT</span> o.*, <span class="tok-kw">row_number</span>() <span class="tok-kw">OVER</span> (<span class="tok-kw">PARTITION BY</span> customer_id <span class="tok-kw">ORDER BY</span> created_at <span class="tok-kw">DESC</span>) rn <span class="tok-kw">FROM</span> orders o) t <span class="tok-kw">WHERE</span> rn = <span class="tok-num">1</span>;</code></pre></div>
+<p><strong>9. Month-over-month growth %</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">sql</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">SELECT</span> month, revenue, round(<span class="tok-num">100.0</span> * (revenue - <span class="tok-kw">lag</span>(revenue) <span class="tok-kw">OVER</span> (<span class="tok-kw">ORDER BY</span> month)) / NULLIF(<span class="tok-kw">lag</span>(revenue) <span class="tok-kw">OVER</span> (<span class="tok-kw">ORDER BY</span> month), <span class="tok-num">0</span>), <span class="tok-num">2</span>) <span class="tok-kw">AS</span> growth_pct
+<span class="tok-kw">FROM</span> (<span class="tok-kw">SELECT</span> date_trunc(<span class="tok-str">&#x27;month&#x27;</span>, created_at) <span class="tok-kw">AS</span> month, sum(total_paise) <span class="tok-kw">AS</span> revenue <span class="tok-kw">FROM</span> orders <span class="tok-kw">GROUP BY</span> <span class="tok-num">1</span>) t;</code></pre></div>
+<p><strong>10. Products never sold</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">sql</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">SELECT</span> p.* <span class="tok-kw">FROM</span> products p <span class="tok-kw">WHERE</span> NOT <span class="tok-kw">EXISTS</span> (<span class="tok-kw">SELECT</span> <span class="tok-num">1</span> <span class="tok-kw">FROM</span> order_items oi <span class="tok-kw">WHERE</span> oi.product_id = p.id);</code></pre></div>
+<p><strong>11. Consecutive login streaks (gaps and islands)</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">sql</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">WITH</span> d <span class="tok-kw">AS</span> (<span class="tok-kw">SELECT</span> <span class="tok-kw">DISTINCT</span> user_id, login_date <span class="tok-kw">FROM</span> logins),
+g <span class="tok-kw">AS</span> (<span class="tok-kw">SELECT</span> user_id, login_date, login_date - (<span class="tok-kw">row_number</span>() <span class="tok-kw">OVER</span> (<span class="tok-kw">PARTITION BY</span> user_id <span class="tok-kw">ORDER BY</span> login_date))::int <span class="tok-kw">AS</span> grp <span class="tok-kw">FROM</span> d)
+<span class="tok-kw">SELECT</span> user_id, min(login_date) <span class="tok-kw">AS</span> start_date, max(login_date) <span class="tok-kw">AS</span> end_date, count(*) <span class="tok-kw">AS</span> days
+<span class="tok-kw">FROM</span> g <span class="tok-kw">GROUP BY</span> user_id, grp <span class="tok-kw">HAVING</span> count(*) &gt;= <span class="tok-num">3</span>;</code></pre></div>
+<p><strong>12. Median salary per department</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">sql</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">SELECT</span> department_id, percentile_cont(<span class="tok-num">0.5</span>) WITHIN GROUP (<span class="tok-kw">ORDER BY</span> salary) <span class="tok-kw">AS</span> median <span class="tok-kw">FROM</span> employees <span class="tok-kw">GROUP BY</span> department_id;</code></pre></div>
+<p><strong>13. Pivot: count of orders by status per month</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">sql</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">SELECT</span> date_trunc(<span class="tok-str">&#x27;month&#x27;</span>, created_at) <span class="tok-kw">AS</span> month,
+       count(*) FILTER (<span class="tok-kw">WHERE</span> status = <span class="tok-str">&#x27;PAID&#x27;</span>) <span class="tok-kw">AS</span> paid,
+       count(*) FILTER (<span class="tok-kw">WHERE</span> status = <span class="tok-str">&#x27;CANCELLED&#x27;</span>) <span class="tok-kw">AS</span> cancelled
+<span class="tok-kw">FROM</span> orders <span class="tok-kw">GROUP BY</span> <span class="tok-num">1</span> <span class="tok-kw">ORDER BY</span> <span class="tok-num">1</span>;</code></pre></div>
+<hr>
+          <footer class="chapter-footer">
+            <div class="complete-row"><span>Finished revising this chapter? Track your progress across the guide.</span><button class="complete-btn" id="complete-chapter-btn" type="button">○ Mark chapter complete</button></div>
+            <div class="prev-next"><a class="pn-card prev" href="19-sql-in-depth.html"><span class="pn-label">← Previous</span><span class="pn-title">SQL in depth</span></a><a class="pn-card next" href="21-indexing-optimization.html"><span class="pn-label">Next →</span><span class="pn-title">Indexing &amp; optimization</span></a></div>
+          </footer>
+        </article></main>
+  </div>
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/nav.js"></script>
+  <script src="../assets/diagrams.js"></script>
+</body>
+</html>

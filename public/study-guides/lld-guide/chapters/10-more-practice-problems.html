@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>10. More practice problems — LLD SDE-2 Study Guide</title>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <script>
+    (function(){
+      var t = localStorage.getItem('lld-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+</head>
+<body data-chapter="10-more-practice-problems">
+  <div class="reading-progress" id="reading-progress"></div>
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Toggle menu">☰</button>
+    <a class="topbar-brand" href="../index.html">
+      <span class="brand-badge">LLD</span>
+      <span>Low-Level Design Guide · SDE-2</span>
+    </a>
+    <div class="topbar-spacer"></div>
+    <button class="search-trigger js-open-search" type="button" aria-label="Search chapters and diagrams">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Search chapters &amp; diagrams...</span>
+      <kbd>/</kbd>
+    </button>
+    <button class="icon-btn" id="theme-toggle" type="button">🌙 Dark</button>
+  </header>
+
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+  <div class="shell">
+    <nav class="sidebar" id="sidebar" aria-label="Chapters"></nav>
+    <main class="main">
+      
+        <article class="article">
+          <div class="chapter-meta">
+            <span class="pill">Chapter 10 of 16</span>
+            <span class="pill pill-muted">Modeling &amp; Worked Problems</span>
+            <span class="pill pill-muted">⏱ 3 min read</span>
+            
+          </div>
+          <h1>10. More practice problems (outlines)</h1>
+          <p>For each, state requirements, list entities, pick patterns, write the core code, and discuss concurrency and extensions.</p>
+<h3 id="101-atm-full-solution-in-99">10.1 ATM (full solution in 9.9)<a class="heading-anchor" href="#101-atm-full-solution-in-99" aria-label="Link to section">#</a></h3>
+<ul>
+<li><strong>Entities:</strong> <code>ATM</code>, <code>Card</code>, <code>Account</code>, <code>Bank</code> (interface), <code>CashDispenser</code>, <code>Transaction</code>.
+</li>
+<li><strong>Patterns:</strong> State (Idle, CardInserted, PinVerified, TransactionSelected), Chain of Responsibility (cash notes), Strategy (transaction types).
+</li>
+<li><strong>Watch:</strong> PIN retries and card block, daily withdrawal limit, atomic debit with bank, receipts.
+</li></ul>
+<h3 id="102-library-management-full-solution-in-914">10.2 Library Management (full solution in 9.14)<a class="heading-anchor" href="#102-library-management-full-solution-in-914" aria-label="Link to section">#</a></h3>
+<ul>
+<li><strong>Entities:</strong> <code>Book</code>, <code>BookItem</code> (physical copy), <code>Member</code>, <code>Loan</code>, <code>Fine</code>, <code>Catalog</code>.
+</li>
+<li><strong>Patterns:</strong> Strategy (fine calculation), Observer (due-date reminders, reservation available).
+</li>
+<li><strong>Watch:</strong> one title has many copies (<code>Book</code> vs <code>BookItem</code>), max loans per member, reservations queue.
+</li></ul>
+<h3 id="103-ride-sharing-uberola">10.3 Ride Sharing (Uber/Ola)<a class="heading-anchor" href="#103-ride-sharing-uberola" aria-label="Link to section">#</a></h3>
+<ul>
+<li><strong>Entities:</strong> <code>Rider</code>, <code>Driver</code>, <code>Vehicle</code>, <code>Trip</code>, <code>Location</code>, <code>Fare</code>.
+</li>
+<li><strong>Patterns:</strong> Strategy (driver matching, pricing, surge), State (Requested, Accepted, InProgress, Completed, Cancelled), Observer (location and status updates).
+</li>
+<li><strong>Watch:</strong> assign one driver to only one trip atomically, nearest-driver search (grid or geohash), cancellation fees.
+</li></ul>
+<h3 id="104-food-delivery-swiggyzomato">10.4 Food Delivery (Swiggy/Zomato)<a class="heading-anchor" href="#104-food-delivery-swiggyzomato" aria-label="Link to section">#</a></h3>
+<ul>
+<li><strong>Entities:</strong> <code>Restaurant</code>, <code>MenuItem</code>, <code>Cart</code>, <code>Order</code>, <code>DeliveryAgent</code>, <code>Payment</code>.
+</li>
+<li><strong>Patterns:</strong> State (order lifecycle), Strategy (agent assignment, pricing, discounts), Observer (status notifications), Decorator (discount layers).
+</li>
+<li><strong>Watch:</strong> menu changes while the cart is open, restaurant rejects the order, agent assignment race.
+</li></ul>
+<h3 id="105-notification-service-full-solution-in-915">10.5 Notification Service (full solution in 9.15)<a class="heading-anchor" href="#105-notification-service-full-solution-in-915" aria-label="Link to section">#</a></h3>
+<ul>
+<li><strong>Entities:</strong> <code>Notification</code>, <code>Channel</code> (interface), <code>Template</code>, <code>UserPreference</code>.
+</li>
+<li><strong>Patterns:</strong> Strategy (channels), Factory (channel creation), Observer (event subscription), Chain (retry/fallback channel), Decorator (rate limit, logging).
+</li>
+<li><strong>Watch:</strong> retries with backoff, idempotency (no duplicates), async delivery through a queue, user opt-outs.
+</li></ul>
+<h3 id="106-logger-framework-full-solution-in-911">10.6 Logger Framework (full solution in 9.11)<a class="heading-anchor" href="#106-logger-framework-full-solution-in-911" aria-label="Link to section">#</a></h3>
+<ul>
+<li><strong>Entities:</strong> <code>Logger</code>, <code>LogLevel</code>, <code>Appender</code> (Console, File), <code>Formatter</code>.
+</li>
+<li><strong>Patterns:</strong> Singleton or per-name registry, Chain of Responsibility (level filters), Strategy (formatter, appender), Observer.
+</li>
+<li><strong>Watch:</strong> thread-safe writes, async logging through a <code>BlockingQueue</code>, log rotation.
+</li></ul>
+<h3 id="107-in-memory-key-value-store-with-ttl-full-solution-in-916">10.7 In-memory Key-Value Store with TTL (full solution in 9.16)<a class="heading-anchor" href="#107-in-memory-key-value-store-with-ttl-full-solution-in-916" aria-label="Link to section">#</a></h3>
+<ul>
+<li><strong>Entities:</strong> <code>Store</code>, <code>Entry</code> (value + expiry), <code>EvictionPolicy</code>.
+</li>
+<li><strong>Patterns:</strong> Strategy (eviction), Proxy (TTL check), Command (transactions: begin/commit/rollback).
+</li>
+<li><strong>Watch:</strong> lazy plus periodic expiry, <code>ConcurrentHashMap</code> and atomic ops, a <code>DelayQueue</code> for expiry.
+</li></ul>
+<h3 id="108-task-scheduler-job-scheduler-full-solution-in-917">10.8 Task Scheduler / Job Scheduler (full solution in 9.17)<a class="heading-anchor" href="#108-task-scheduler-job-scheduler-full-solution-in-917" aria-label="Link to section">#</a></h3>
+<ul>
+<li><strong>Entities:</strong> <code>Task</code>, <code>Scheduler</code>, <code>Worker</code>, <code>Trigger</code> (one-time, recurring, cron).
+</li>
+<li><strong>Patterns:</strong> Command (task), Strategy (priority policy), Observer (completion), Producer-consumer.
+</li>
+<li><strong>Watch:</strong> <code>PriorityBlockingQueue</code> or <code>DelayQueue</code>, retries, cancellation, avoiding missed runs.
+</li></ul>
+<h3 id="109-pubsub-system-full-solution-in-912">10.9 Pub/Sub System (full solution in 9.12)<a class="heading-anchor" href="#109-pubsub-system-full-solution-in-912" aria-label="Link to section">#</a></h3>
+<ul>
+<li><strong>Entities:</strong> <code>Broker</code>, <code>Topic</code>, <code>Publisher</code>, <code>Subscriber</code>, <code>Message</code>.
+</li>
+<li><strong>Patterns:</strong> Observer, Mediator (broker).
+</li>
+<li><strong>Watch:</strong> per-subscriber queue and offset, ordering guarantees, slow consumers, at-least-once delivery.
+</li></ul>
+<h3 id="1010-chess">10.10 Chess<a class="heading-anchor" href="#1010-chess" aria-label="Link to section">#</a></h3>
+<ul>
+<li><strong>Entities:</strong> <code>Board</code>, <code>Cell</code>, <code>Piece</code> (abstract: <code>King</code>, <code>Queen</code>, ...), <code>Move</code>, <code>Player</code>, <code>Game</code>.
+</li>
+<li><strong>Patterns:</strong> Template or Strategy (move rules per piece), Command (move history and undo), State (game status).
+</li>
+<li><strong>Watch:</strong> move validation (blocked path, check), special moves (castling, en passant), checkmate detection.
+</li></ul>
+<h3 id="1011-snake-and-ladder-full-solution-in-910">10.11 Snake and Ladder (full solution in 9.10)<a class="heading-anchor" href="#1011-snake-and-ladder-full-solution-in-910" aria-label="Link to section">#</a></h3>
+<ul>
+<li><strong>Entities:</strong> <code>Board</code>, <code>Cell</code>, <code>Snake</code>, <code>Ladder</code>, <code>Dice</code>, <code>Player</code>, <code>Game</code>.
+</li>
+<li><strong>Patterns:</strong> Strategy (dice: single, double, loaded), Factory.
+</li>
+<li><strong>Watch:</strong> snake and ladder loops (validate input), exact-hit-to-win rule, N players.
+</li></ul>
+<h3 id="1012-stock-exchange-order-matching">10.12 Stock Exchange / Order Matching<a class="heading-anchor" href="#1012-stock-exchange-order-matching" aria-label="Link to section">#</a></h3>
+<ul>
+<li><strong>Entities:</strong> <code>Order</code> (buy/sell, limit/market), <code>OrderBook</code>, <code>Trade</code>.
+</li>
+<li><strong>Patterns:</strong> Strategy (matching), Observer (trade feed).
+</li>
+<li><strong>Watch:</strong> two priority queues (max-heap for bids, min-heap for asks), price-time priority, partial fills, one lock per symbol.
+</li></ul>
+<h3 id="1013-hotel-booking">10.13 Hotel Booking<a class="heading-anchor" href="#1013-hotel-booking" aria-label="Link to section">#</a></h3>
+<ul>
+<li><strong>Entities:</strong> <code>Hotel</code>, <code>Room</code>, <code>RoomType</code>, <code>Booking</code>, <code>Guest</code>.
+</li>
+<li><strong>Patterns:</strong> Strategy (pricing), State (booking lifecycle).
+</li>
+<li><strong>Watch:</strong> date-range overlap check (<code>newStart &lt; existingEnd &amp;&amp; newEnd &gt; existingStart</code>), concurrent booking of the same room.
+</li></ul>
+<h3 id="1014-text-editor-with-undoredo">10.14 Text Editor with Undo/Redo<a class="heading-anchor" href="#1014-text-editor-with-undoredo" aria-label="Link to section">#</a></h3>
+<ul>
+<li><strong>Patterns:</strong> Command (each edit), Memento (snapshots).
+</li>
+<li><strong>Watch:</strong> undo and redo stacks, clear redo on new edit, grouping typing into one command.
+</li></ul>
+<h3 id="1015-file-system">10.15 File System<a class="heading-anchor" href="#1015-file-system" aria-label="Link to section">#</a></h3>
+<ul>
+<li><strong>Patterns:</strong> Composite (File and Directory), Visitor (search, size).
+</li>
+<li><strong>Watch:</strong> path parsing, permissions, recursive operations, symlinks.
+</li></ul>
+<hr>
+          <footer class="chapter-footer">
+            <div class="complete-row">
+              <span>Finished revising this chapter? Track your progress across the guide.</span>
+              <button class="complete-btn" id="complete-chapter-btn" type="button">○ Mark chapter complete</button>
+            </div>
+            <div class="prev-next"><a class="pn-card prev" href="09-worked-problems-20-full-solutions.html"><span class="pn-label">← Previous</span><span class="pn-title">9. Worked problems (20 full solutions)</span></a><a class="pn-card next" href="11-questions-real-life-scenarios.html"><span class="pn-label">Next →</span><span class="pn-title">11. Questions &amp; real-life scenarios</span></a></div>
+          </footer>
+        </article>
+        <aside class="toc" aria-label="On this page"><div class="toc-title">On this page</div><a href="#101-atm-full-solution-in-99" class="">10.1 ATM (full solution in 9.9)</a>
+<a href="#102-library-management-full-solution-in-914" class="">10.2 Library Management (full solution in 9.14)</a>
+<a href="#103-ride-sharing-uberola" class="">10.3 Ride Sharing (Uber/Ola)</a>
+<a href="#104-food-delivery-swiggyzomato" class="">10.4 Food Delivery (Swiggy/Zomato)</a>
+<a href="#105-notification-service-full-solution-in-915" class="">10.5 Notification Service (full solution in 9.15)</a>
+<a href="#106-logger-framework-full-solution-in-911" class="">10.6 Logger Framework (full solution in 9.11)</a>
+<a href="#107-in-memory-key-value-store-with-ttl-full-solution-in-916" class="">10.7 In-memory Key-Value Store with TTL (full solution in 9.16)</a>
+<a href="#108-task-scheduler-job-scheduler-full-solution-in-917" class="">10.8 Task Scheduler / Job Scheduler (full solution in 9.17)</a>
+<a href="#109-pubsub-system-full-solution-in-912" class="">10.9 Pub/Sub System (full solution in 9.12)</a>
+<a href="#1010-chess" class="">10.10 Chess</a>
+<a href="#1011-snake-and-ladder-full-solution-in-910" class="">10.11 Snake and Ladder (full solution in 9.10)</a>
+<a href="#1012-stock-exchange-order-matching" class="">10.12 Stock Exchange / Order Matching</a>
+<a href="#1013-hotel-booking" class="">10.13 Hotel Booking</a>
+<a href="#1014-text-editor-with-undoredo" class="">10.14 Text Editor with Undo/Redo</a>
+<a href="#1015-file-system" class="">10.15 File System</a></aside>
+        
+    </main>
+  </div>
+
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/nav.js"></script>
+  <script src="../assets/diagrams.js"></script>
+</body>
+</html>

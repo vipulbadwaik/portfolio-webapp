@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SQL in depth — Java, Spring Boot &amp; DB Guide</title>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <script>
+    (function(){
+      var t = localStorage.getItem('java-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+</head>
+<body data-chapter="19-sql-in-depth">
+  <div class="reading-progress" id="reading-progress"></div>
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Toggle menu">☰</button>
+    <a class="topbar-brand" href="../index.html">
+      <span class="brand-badge">JVM</span>
+      <span>Java · Spring Boot · DB</span>
+    </a>
+    <div class="topbar-spacer"></div>
+    <button class="search-trigger js-open-search" type="button" aria-label="Search chapters and diagrams">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Search chapters &amp; diagrams...</span>
+      <kbd>/</kbd>
+    </button>
+    <button class="icon-btn" id="theme-toggle" type="button">🌙 Dark</button>
+  </header>
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+  <div class="shell">
+    <nav class="sidebar" id="sidebar" aria-label="Chapters"></nav>
+    <main class="main">
+        <article class="article">
+          <div class="chapter-meta"><span class="pill">Chapter 19 of 30</span><span class="pill pill-muted">Databases &amp; SQL</span><span class="pill pill-muted">⏱ 4 min read</span><span class="pill pill-success">⚡ 1 animated diagram</span></div>
+          <h1>19. SQL in depth</h1>
+          <p>Examples use PostgreSQL syntax; MySQL differences are noted where relevant.</p>
+<h3 id="191-sample-schema-used-below">19.1 Sample schema used below<a class="heading-anchor" href="#191-sample-schema-used-below" aria-label="Link to section">#</a></h3>
+<div class="code-card"><div class="code-header"><span class="code-lang">sql</span><button class="copy-btn" type="button">Copy</button></div><pre><code>employees(id, name, department_id, manager_id, salary, hired_at)
+departments(id, name)
+customers(id, name, city, created_at)
+orders(id, customer_id, status, total_paise, created_at)
+order_items(order_id, product_id, qty, price_paise)
+products(id, name, category)</code></pre></div>
+<h3 id="192-logical-order-of-query-execution">19.2 Logical order of query execution<a class="heading-anchor" href="#192-logical-order-of-query-execution" aria-label="Link to section">#</a></h3>
+<div class="diagram-mount" data-spec="{&quot;type&quot;: &quot;arch&quot;, &quot;title&quot;: &quot;SQL Logical Query Execution Order&quot;, &quot;nodeW&quot;: 144, &quot;colGap&quot;: 34, &quot;rowGap&quot;: 38, &quot;nodes&quot;: [{&quot;id&quot;: &quot;q1&quot;, &quot;label&quot;: &quot;1. FROM / JOIN&quot;, &quot;sub&quot;: &quot;Build table set&quot;, &quot;role&quot;: &quot;db&quot;, &quot;col&quot;: 0, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;q2&quot;, &quot;label&quot;: &quot;2. WHERE&quot;, &quot;sub&quot;: &quot;Filter rows&quot;, &quot;role&quot;: &quot;service&quot;, &quot;col&quot;: 1, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;q3&quot;, &quot;label&quot;: &quot;3. GROUP BY&quot;, &quot;sub&quot;: &quot;Form groups&quot;, &quot;role&quot;: &quot;worker&quot;, &quot;col&quot;: 2, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;q4&quot;, &quot;label&quot;: &quot;4. HAVING&quot;, &quot;sub&quot;: &quot;Filter groups&quot;, &quot;role&quot;: &quot;queue&quot;, &quot;col&quot;: 3, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;q5&quot;, &quot;label&quot;: &quot;5. SELECT&quot;, &quot;sub&quot;: &quot;+ window funcs&quot;, &quot;role&quot;: &quot;edge&quot;, &quot;col&quot;: 3, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;q6&quot;, &quot;label&quot;: &quot;6. DISTINCT&quot;, &quot;sub&quot;: &quot;Dedupe rows&quot;, &quot;role&quot;: &quot;worker&quot;, &quot;col&quot;: 2, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;q7&quot;, &quot;label&quot;: &quot;7. ORDER BY&quot;, &quot;sub&quot;: &quot;Sort output&quot;, &quot;role&quot;: &quot;service&quot;, &quot;col&quot;: 1, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;q8&quot;, &quot;label&quot;: &quot;8. LIMIT / OFFSET&quot;, &quot;sub&quot;: &quot;Slice page&quot;, &quot;role&quot;: &quot;client&quot;, &quot;col&quot;: 0, &quot;row&quot;: 1}], &quot;edges&quot;: [{&quot;from&quot;: &quot;q1&quot;, &quot;to&quot;: &quot;q2&quot;}, {&quot;from&quot;: &quot;q2&quot;, &quot;to&quot;: &quot;q3&quot;}, {&quot;from&quot;: &quot;q3&quot;, &quot;to&quot;: &quot;q4&quot;}, {&quot;from&quot;: &quot;q4&quot;, &quot;to&quot;: &quot;q5&quot;}, {&quot;from&quot;: &quot;q5&quot;, &quot;to&quot;: &quot;q6&quot;}, {&quot;from&quot;: &quot;q6&quot;, &quot;to&quot;: &quot;q7&quot;}, {&quot;from&quot;: &quot;q7&quot;, &quot;to&quot;: &quot;q8&quot;}], &quot;steps&quot;: [{&quot;nodes&quot;: [&quot;q1&quot;, &quot;q2&quot;, &quot;q3&quot;, &quot;q4&quot;], &quot;edges&quot;: [0, 1, 2], &quot;text&quot;: &quot;Rows are joined, filtered (WHERE), grouped (GROUP BY), and group-filtered (HAVING) BEFORE SELECT exists!&quot;}, {&quot;nodes&quot;: [&quot;q5&quot;, &quot;q6&quot;], &quot;edges&quot;: [3, 4], &quot;text&quot;: &quot;SELECT projects expressions/window functions and DISTINCT removes duplicate output rows.&quot;}, {&quot;nodes&quot;: [&quot;q7&quot;, &quot;q8&quot;], &quot;edges&quot;: [5, 6], &quot;text&quot;: &quot;Finally ORDER BY sorts the result (aliases work here!) and LIMIT/OFFSET returns the page.&quot;}]}" data-ascii="FROM / JOIN → WHERE → GROUP BY → HAVING → SELECT (window functions here) → DISTINCT → ORDER BY → LIMIT/OFFSET"></div>
+<p>Consequences: you cannot use a <code>SELECT</code> alias in <code>WHERE</code> (it does not exist yet); use <code>HAVING</code> to filter aggregates; window functions cannot be used in <code>WHERE</code> (wrap in a subquery/CTE).</p>
+<h3 id="193-joins">19.3 Joins<a class="heading-anchor" href="#193-joins" aria-label="Link to section">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>Join</th><th>Returns</th></tr></thead><tbody><tr><td><code>INNER JOIN</code></td><td>Rows matching in both tables</td></tr><tr><td><code>LEFT JOIN</code></td><td>All left rows + matching right rows (NULLs if none)</td></tr><tr><td><code>RIGHT JOIN</code></td><td>All right rows + matching left rows</td></tr><tr><td><code>FULL OUTER JOIN</code></td><td>All rows from both, matched where possible (not in MySQL; emulate with UNION)</td></tr><tr><td><code>CROSS JOIN</code></td><td>Cartesian product</td></tr><tr><td>Self join</td><td>A table joined to itself (employee → manager)</td></tr><tr><td>Semi join (<code>EXISTS</code>/<code>IN</code>)</td><td>Left rows that have a match (no duplicates)</td></tr><tr><td>Anti join (<code>NOT EXISTS</code>/<code>LEFT JOIN ... IS NULL</code>)</td><td>Left rows with no match</td></tr></tbody></table></div>
+<div class="code-card"><div class="code-header"><span class="code-lang">sql</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-cm">-- customers who never ordered (anti join)</span>
+<span class="tok-kw">SELECT</span> c.* <span class="tok-kw">FROM</span> customers c
+<span class="tok-kw">WHERE</span> NOT <span class="tok-kw">EXISTS</span> (<span class="tok-kw">SELECT</span> <span class="tok-num">1</span> <span class="tok-kw">FROM</span> orders o <span class="tok-kw">WHERE</span> o.customer_id = c.id);
+
+<span class="tok-cm">-- employee with manager name (self join)</span>
+<span class="tok-kw">SELECT</span> e.name, m.name <span class="tok-kw">AS</span> manager <span class="tok-kw">FROM</span> employees e <span class="tok-kw">LEFT</span> <span class="tok-kw">JOIN</span> employees m <span class="tok-kw">ON</span> m.id = e.manager_id;</code></pre></div>
+<p><strong>Pitfalls</strong></p>
+<ul>
+<li>A filter on the right table in <code>WHERE</code> turns a <code>LEFT JOIN</code> into an inner join; put it in the <code>ON</code> clause instead:
+</li></ul>
+<div class="code-card"><div class="code-header"><span class="code-lang">sql</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">SELECT</span> c.name, count(o.id) <span class="tok-kw">FROM</span> customers c
+<span class="tok-kw">LEFT</span> <span class="tok-kw">JOIN</span> orders o <span class="tok-kw">ON</span> o.customer_id = c.id <span class="tok-kw">AND</span> o.status = <span class="tok-str">&#x27;PAID&#x27;</span>   <span class="tok-cm">-- keeps customers with 0 paid orders</span>
+<span class="tok-kw">GROUP BY</span> c.name;</code></pre></div>
+<ul>
+<li><code>NOT IN (subquery)</code> returns no rows if the subquery contains a NULL; prefer <code>NOT EXISTS</code>.
+</li>
+<li>Joining two one-to-many tables multiplies rows (fan-out) and inflates sums; aggregate separately first.
+</li></ul>
+<h3 id="194-aggregation">19.4 Aggregation<a class="heading-anchor" href="#194-aggregation" aria-label="Link to section">#</a></h3>
+<div class="code-card"><div class="code-header"><span class="code-lang">sql</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">SELECT</span> department_id, count(*) <span class="tok-kw">AS</span> headcount, avg(salary) <span class="tok-kw">AS</span> avg_salary, max(salary)
+<span class="tok-kw">FROM</span> employees
+<span class="tok-kw">WHERE</span> hired_at &gt;= <span class="tok-str">&#x27;2020-01-01&#x27;</span>
+<span class="tok-kw">GROUP BY</span> department_id
+<span class="tok-kw">HAVING</span> count(*) &gt; <span class="tok-num">5</span>
+<span class="tok-kw">ORDER BY</span> avg_salary <span class="tok-kw">DESC</span>;</code></pre></div>
+<ul>
+<li><code>count(*)</code> counts rows; <code>count(col)</code> counts non-NULL values; <code>count(DISTINCT col)</code>.
+</li>
+<li>Every non-aggregated <code>SELECT</code> column must be in <code>GROUP BY</code> (PostgreSQL strict; MySQL&#x27;s <code>ONLY_FULL_GROUP_BY</code> mode enforces it).
+</li>
+<li>Conditional aggregation: <code>sum(CASE WHEN status = &#x27;PAID&#x27; THEN total_paise ELSE 0 END)</code> or PostgreSQL <code>count(*) FILTER (WHERE status = &#x27;PAID&#x27;)</code>.
+</li></ul>
+<h3 id="195-subqueries-and-ctes">19.5 Subqueries and CTEs<a class="heading-anchor" href="#195-subqueries-and-ctes" aria-label="Link to section">#</a></h3>
+<div class="code-card"><div class="code-header"><span class="code-lang">sql</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">WITH</span> monthly <span class="tok-kw">AS</span> (
+  <span class="tok-kw">SELECT</span> date_trunc(<span class="tok-str">&#x27;month&#x27;</span>, created_at) <span class="tok-kw">AS</span> month, sum(total_paise) <span class="tok-kw">AS</span> revenue
+  <span class="tok-kw">FROM</span> orders <span class="tok-kw">WHERE</span> status = <span class="tok-str">&#x27;PAID&#x27;</span> <span class="tok-kw">GROUP BY</span> <span class="tok-num">1</span>
+)
+<span class="tok-kw">SELECT</span> month, revenue, revenue - <span class="tok-kw">lag</span>(revenue) <span class="tok-kw">OVER</span> (<span class="tok-kw">ORDER BY</span> month) <span class="tok-kw">AS</span> change
+<span class="tok-kw">FROM</span> monthly <span class="tok-kw">ORDER BY</span> month;
+
+<span class="tok-cm">-- Recursive CTE: org chart under a manager</span>
+<span class="tok-kw">WITH</span> RECURSIVE reports <span class="tok-kw">AS</span> (
+  <span class="tok-kw">SELECT</span> id, name, manager_id, <span class="tok-num">1</span> <span class="tok-kw">AS</span> depth <span class="tok-kw">FROM</span> employees <span class="tok-kw">WHERE</span> id = <span class="tok-num">42</span>
+  <span class="tok-kw">UNION</span> <span class="tok-kw">ALL</span>
+  <span class="tok-kw">SELECT</span> e.id, e.name, e.manager_id, r.depth + <span class="tok-num">1</span> <span class="tok-kw">FROM</span> employees e <span class="tok-kw">JOIN</span> reports r <span class="tok-kw">ON</span> e.manager_id = r.id
+)
+<span class="tok-kw">SELECT</span> * <span class="tok-kw">FROM</span> reports;</code></pre></div>
+<p>Correlated subqueries run per outer row (can be slow); the planner may rewrite them as joins.</p>
+<h3 id="196-window-functions">19.6 Window functions<a class="heading-anchor" href="#196-window-functions" aria-label="Link to section">#</a></h3>
+<p>They compute values over a set of rows related to the current row <strong>without collapsing rows</strong>.</p>
+<div class="code-card"><div class="code-header"><span class="code-lang">sql</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">SELECT</span> name, department_id, salary,
+       <span class="tok-kw">row_number</span>() <span class="tok-kw">OVER</span> (<span class="tok-kw">PARTITION BY</span> department_id <span class="tok-kw">ORDER BY</span> salary <span class="tok-kw">DESC</span>) <span class="tok-kw">AS</span> rn,     <span class="tok-cm">-- 1,2,3,4</span>
+       <span class="tok-kw">rank</span>()       <span class="tok-kw">OVER</span> (<span class="tok-kw">PARTITION BY</span> department_id <span class="tok-kw">ORDER BY</span> salary <span class="tok-kw">DESC</span>) <span class="tok-kw">AS</span> rnk,    <span class="tok-cm">-- 1,2,2,4 (gaps)</span>
+       <span class="tok-kw">dense_rank</span>() <span class="tok-kw">OVER</span> (<span class="tok-kw">PARTITION BY</span> department_id <span class="tok-kw">ORDER BY</span> salary <span class="tok-kw">DESC</span>) <span class="tok-kw">AS</span> drnk,   <span class="tok-cm">-- 1,2,2,3 (no gaps)</span>
+       sum(salary)  <span class="tok-kw">OVER</span> (<span class="tok-kw">PARTITION BY</span> department_id) <span class="tok-kw">AS</span> dept_total,
+       salary * <span class="tok-num">100.0</span> / sum(salary) <span class="tok-kw">OVER</span> (<span class="tok-kw">PARTITION BY</span> department_id) <span class="tok-kw">AS</span> pct_of_dept,
+       <span class="tok-kw">lag</span>(salary)  <span class="tok-kw">OVER</span> (<span class="tok-kw">ORDER BY</span> hired_at) <span class="tok-kw">AS</span> prev_hire_salary,
+       sum(salary)  <span class="tok-kw">OVER</span> (<span class="tok-kw">ORDER BY</span> hired_at ROWS <span class="tok-kw">BETWEEN</span> UNBOUNDED PRECEDING <span class="tok-kw">AND</span> CURRENT ROW) <span class="tok-kw">AS</span> running_total,
+       avg(salary)  <span class="tok-kw">OVER</span> (<span class="tok-kw">ORDER BY</span> hired_at ROWS <span class="tok-kw">BETWEEN</span> <span class="tok-num">2</span> PRECEDING <span class="tok-kw">AND</span> CURRENT ROW) <span class="tok-kw">AS</span> moving_avg_3
+<span class="tok-kw">FROM</span> employees;</code></pre></div>
+<h3 id="197-set-operations-case-null-handling">19.7 Set operations, CASE, NULL handling<a class="heading-anchor" href="#197-set-operations-case-null-handling" aria-label="Link to section">#</a></h3>
+<ul>
+<li><code>UNION</code> (removes duplicates, slower) vs <code>UNION ALL</code> (keeps all); <code>INTERSECT</code>, <code>EXCEPT</code>.
+</li>
+<li><code>CASE WHEN ... THEN ... ELSE ... END</code> for conditional logic.
+</li>
+<li><strong>NULL:</strong> <code>NULL = NULL</code> is unknown (not true); use <code>IS NULL</code>; <code>COALESCE(a, b)</code> for defaults; aggregates ignore NULLs; <code>NULLIF(a, 0)</code> to avoid division by zero.
+</li></ul>
+<h3 id="198-upserts-and-dml">19.8 Upserts and DML<a class="heading-anchor" href="#198-upserts-and-dml" aria-label="Link to section">#</a></h3>
+<div class="code-card"><div class="code-header"><span class="code-lang">sql</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-cm">-- PostgreSQL</span>
+<span class="tok-kw">INSERT</span> <span class="tok-kw">INTO</span> inventory (product_id, qty) <span class="tok-kw">VALUES</span> (<span class="tok-num">1</span>, <span class="tok-num">10</span>)
+<span class="tok-kw">ON</span> CONFLICT (product_id) DO <span class="tok-kw">UPDATE</span> <span class="tok-kw">SET</span> qty = inventory.qty + EXCLUDED.qty;
+<span class="tok-cm">-- MySQL</span>
+<span class="tok-kw">INSERT</span> <span class="tok-kw">INTO</span> inventory (product_id, qty) <span class="tok-kw">VALUES</span> (<span class="tok-num">1</span>, <span class="tok-num">10</span>) <span class="tok-kw">ON</span> DUPLICATE KEY <span class="tok-kw">UPDATE</span> qty = qty + <span class="tok-kw">VALUES</span>(qty);
+
+<span class="tok-cm">-- atomic conditional update (prevents overselling)</span>
+<span class="tok-kw">UPDATE</span> inventory <span class="tok-kw">SET</span> qty = qty - <span class="tok-num">1</span> <span class="tok-kw">WHERE</span> product_id = <span class="tok-num">1</span> <span class="tok-kw">AND</span> qty &gt; <span class="tok-num">0</span>;   <span class="tok-cm">-- check affected rows</span>
+
+<span class="tok-cm">-- delete duplicates keeping the lowest id</span>
+<span class="tok-kw">DELETE</span> <span class="tok-kw">FROM</span> customers c USING customers d <span class="tok-kw">WHERE</span> c.email = d.email <span class="tok-kw">AND</span> c.id &gt; d.id;</code></pre></div>
+<p><code>DELETE</code> (row by row, logged, can filter, fires triggers) vs <code>TRUNCATE</code> (removes all rows quickly, resets storage) vs <code>DROP</code> (removes the table).</p>
+<hr>
+          <footer class="chapter-footer">
+            <div class="complete-row"><span>Finished revising this chapter? Track your progress across the guide.</span><button class="complete-btn" id="complete-chapter-btn" type="button">○ Mark chapter complete</button></div>
+            <div class="prev-next"><a class="pn-card prev" href="18-microservices-with-spring.html"><span class="pn-label">← Previous</span><span class="pn-title">Microservices with Spring</span></a><a class="pn-card next" href="20-sql-interview-queries.html"><span class="pn-label">Next →</span><span class="pn-title">SQL interview queries</span></a></div>
+          </footer>
+        </article><aside class="toc" aria-label="On this page"><div class="toc-title">On this page</div><a href="#191-sample-schema-used-below" class="">19.1 Sample schema used below</a>
+<a href="#192-logical-order-of-query-execution" class="">19.2 Logical order of query execution</a>
+<a href="#193-joins" class="">19.3 Joins</a>
+<a href="#194-aggregation" class="">19.4 Aggregation</a>
+<a href="#195-subqueries-and-ctes" class="">19.5 Subqueries and CTEs</a>
+<a href="#196-window-functions" class="">19.6 Window functions</a>
+<a href="#197-set-operations-case-null-handling" class="">19.7 Set operations, CASE, NULL handling</a>
+<a href="#198-upserts-and-dml" class="">19.8 Upserts and DML</a></aside></main>
+  </div>
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/nav.js"></script>
+  <script src="../assets/diagrams.js"></script>
+</body>
+</html>

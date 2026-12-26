@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>26. React production bugs — JavaScript &amp; React Guide</title>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <script>
+    (function(){
+      var t = localStorage.getItem('js-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+</head>
+<body data-chapter="26-react-production-bugs">
+  <div class="reading-progress" id="reading-progress"></div>
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Toggle menu">☰</button>
+    <a class="topbar-brand" href="../index.html">
+      <span class="brand-badge">JS</span>
+      <span>JavaScript &amp; React · SDE-2</span>
+    </a>
+    <div class="topbar-spacer"></div>
+    <button class="search-trigger js-open-search" type="button" aria-label="Search chapters and diagrams">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Search chapters &amp; diagrams...</span>
+      <kbd>/</kbd>
+    </button>
+    <button class="icon-btn" id="theme-toggle" type="button">🌙 Dark</button>
+  </header>
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+  <div class="shell">
+    <nav class="sidebar" id="sidebar" aria-label="Chapters"></nav>
+    <main class="main">
+        <article class="article">
+          <div class="chapter-meta"><span class="pill">Chapter 26 of 31</span><span class="pill pill-muted">React Deep Dive</span><span class="pill pill-muted">⏱ 3 min read</span></div>
+          <h1>26. React production bugs and debugging</h1>
+          <p>Each: <strong>symptom → root cause → fix → prevention.</strong></p>
+<h4 id="bug-1-counter-in-setinterval-stays-at-1">Bug 1: Counter in <code>setInterval</code> stays at 1<a class="heading-anchor" href="#bug-1-counter-in-setinterval-stays-at-1" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Cause:</strong> stale closure: <code>setCount(count + 1)</code> inside an interval created once with <code>[]</code> deps always sees <code>count = 0</code>.
+</li>
+<li><strong>Fix:</strong> <code>setCount(c =&gt; c + 1)</code> or <code>useInterval</code> with a ref to the latest callback.
+</li></ul>
+<h4 id="bug-2-infinite-render-loop-maximum-update-depth-exceeded">Bug 2: Infinite render loop / &quot;Maximum update depth exceeded&quot;<a class="heading-anchor" href="#bug-2-infinite-render-loop-maximum-update-depth-exceeded" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Causes:</strong> <code>setState</code> called during render; <code>useEffect</code> without deps that sets state; effect depending on an object or function created every render; <code>onClick={handle()}</code> (calls immediately) instead of <code>onClick={handle}</code>.
+</li>
+<li><strong>Fix:</strong> move updates to events/effects with stable deps (<code>useMemo</code>/<code>useCallback</code> or primitive deps); derive values instead of syncing state.
+</li></ul>
+<h4 id="bug-3-wrong-input-values-after-deleting-a-list-item">Bug 3: Wrong input values after deleting a list item<a class="heading-anchor" href="#bug-3-wrong-input-values-after-deleting-a-list-item" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Cause:</strong> index used as <code>key</code>; React reused component instances with local state for different items.
+</li>
+<li><strong>Fix:</strong> stable IDs as keys.
+</li></ul>
+<h4 id="bug-4-cant-perform-a-react-state-update-on-an-unmounted-component-data-from-a-previous-page-appears">Bug 4: &quot;Can&#x27;t perform a React state update on an unmounted component&quot; / data from a previous page appears<a class="heading-anchor" href="#bug-4-cant-perform-a-react-state-update-on-an-unmounted-component-data-from-a-previous-page-appears" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Cause:</strong> async fetch resolves after unmount or after the dependency changed (race condition).
+</li>
+<li><strong>Fix:</strong> AbortController or ignore flag in effect cleanup; use React Query.
+</li></ul>
+<h4 id="bug-5-memory-grows-on-a-dashboard-page">Bug 5: Memory grows on a dashboard page<a class="heading-anchor" href="#bug-5-memory-grows-on-a-dashboard-page" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Cause:</strong> listeners, intervals, subscriptions, or chart instances not cleaned up in effects.
+</li>
+<li><strong>Fix:</strong> return cleanup functions; destroy third-party instances; verify with heap snapshots.
+</li></ul>
+<h4 id="bug-6-whole-app-re-renders-on-every-keystroke">Bug 6: Whole app re-renders on every keystroke<a class="heading-anchor" href="#bug-6-whole-app-re-renders-on-every-keystroke" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Cause:</strong> form state in a top-level context provider, or a context <code>value={{...}}</code> object recreated each render.
+</li>
+<li><strong>Fix:</strong> colocate state, memoize context values, split contexts, use selector stores or React Hook Form.
+</li></ul>
+<h4 id="bug-7-hydration-mismatch-in-nextjs">Bug 7: Hydration mismatch in Next.js<a class="heading-anchor" href="#bug-7-hydration-mismatch-in-nextjs" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Cause:</strong> <code>Date.now()</code>, <code>Math.random()</code>, <code>window</code> checks, locale/time zone differences, or invalid HTML nesting (<code>&lt;div&gt;</code> inside <code>&lt;p&gt;</code>) rendered differently on server and client.
+</li>
+<li><strong>Fix:</strong> deterministic render, <code>useId</code>, client-only values in <code>useEffect</code>, fix HTML nesting, <code>suppressHydrationWarning</code> only for unavoidable text like timestamps.
+</li></ul>
+<h4 id="bug-8-effect-runs-twice-and-creates-duplicate-subscriptionsanalytics-events-in-dev">Bug 8: Effect runs twice and creates duplicate subscriptions/analytics events in dev<a class="heading-anchor" href="#bug-8-effect-runs-twice-and-creates-duplicate-subscriptionsanalytics-events-in-dev" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Cause:</strong> Strict Mode double-invoking effects reveals missing cleanup.
+</li>
+<li><strong>Fix:</strong> add cleanup (unsubscribe, abort); make the effect idempotent. Do not &quot;fix&quot; by removing Strict Mode.
+</li></ul>
+<h4 id="bug-9-modal-opens-behind-the-header">Bug 9: Modal opens behind the header<a class="heading-anchor" href="#bug-9-modal-opens-behind-the-header" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Cause:</strong> stacking context from a parent with <code>transform</code>/<code>z-index</code>.
+</li>
+<li><strong>Fix:</strong> render with a portal at <code>document.body</code> or use <code>&lt;dialog&gt;</code>.
+</li></ul>
+<h4 id="bug-10-stale-data-after-a-mutation">Bug 10: Stale data after a mutation<a class="heading-anchor" href="#bug-10-stale-data-after-a-mutation" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Cause:</strong> cache not invalidated or wrong query key.
+</li>
+<li><strong>Fix:</strong> consistent query key factory, invalidate/update cache on success, optimistic update with rollback.
+</li></ul>
+<h4 id="bug-11-itemslength-list-shows-0">Bug 11: <code>{items.length &amp;&amp; &lt;List/&gt;}</code> shows &quot;0&quot;<a class="heading-anchor" href="#bug-11-itemslength-list-shows-0" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Cause:</strong> <code>0 &amp;&amp; ...</code> evaluates to <code>0</code>, which React renders.
+</li>
+<li><strong>Fix:</strong> <code>{items.length &gt; 0 &amp;&amp; &lt;List/&gt;}</code>.
+</li></ul>
+<h4 id="bug-12-useeffect-with-an-async-function-warning-or-missing-cleanup">Bug 12: <code>useEffect</code> with an async function warning or missing cleanup<a class="heading-anchor" href="#bug-12-useeffect-with-an-async-function-warning-or-missing-cleanup" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Cause:</strong> <code>useEffect(async () =&gt; { ... })</code> returns a promise, not a cleanup function.
+</li>
+<li><strong>Fix:</strong> define the async function inside the effect and call it; return a real cleanup.
+</li></ul>
+<h4 id="bug-13-event-handler-sees-stale-props-inside-a-memoized-callback">Bug 13: Event handler sees stale props inside a memoized callback<a class="heading-anchor" href="#bug-13-event-handler-sees-stale-props-inside-a-memoized-callback" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Cause:</strong> <code>useCallback</code> with missing dependencies.
+</li>
+<li><strong>Fix:</strong> correct dependencies (enable <code>react-hooks/exhaustive-deps</code>), or a ref holding the latest value.
+</li></ul>
+<h4 id="bug-14-typing-lags-in-a-large-filtered-list">Bug 14: Typing lags in a large filtered list<a class="heading-anchor" href="#bug-14-typing-lags-in-a-large-filtered-list" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Cause:</strong> filtering and rendering thousands of rows synchronously on each keystroke.
+</li>
+<li><strong>Fix:</strong> <code>useDeferredValue</code>/<code>startTransition</code>, virtualization, memoized rows, debounce.
+</li></ul>
+<h4 id="bug-15-lazy-loaded-route-fails-with-chunkloaderror-after-deploy">Bug 15: Lazy-loaded route fails with &quot;ChunkLoadError&quot; after deploy<a class="heading-anchor" href="#bug-15-lazy-loaded-route-fails-with-chunkloaderror-after-deploy" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Cause:</strong> old client requests deleted chunks.
+</li>
+<li><strong>Fix:</strong> keep old assets, retry/reload on chunk errors, deploy HTML last.
+</li></ul>
+<p><strong>Debugging toolkit:</strong> React DevTools (Components and Profiler, &quot;highlight updates&quot;), <code>why-did-you-render</code>, Chrome DevTools (Performance, Memory, Network), TanStack Query Devtools, Redux DevTools, error tracking with source maps (Sentry), and reproducing with CPU/network throttling.</p>
+<hr>
+          <footer class="chapter-footer">
+            <div class="complete-row"><span>Finished revising this chapter? Track your progress across the guide.</span><button class="complete-btn" id="complete-chapter-btn" type="button">○ Mark chapter complete</button></div>
+            <div class="prev-next"><a class="pn-card prev" href="25-accessibility-security.html"><span class="pn-label">← Previous</span><span class="pn-title">25. Accessibility &amp; security</span></a><a class="pn-card next" href="27-interview-question-bank.html"><span class="pn-label">Next →</span><span class="pn-title">27. Interview question bank</span></a></div>
+          </footer>
+        </article><aside class="toc" aria-label="On this page"><div class="toc-title">On this page</div><a href="#bug-1-counter-in-setinterval-stays-at-1" class="toc-h4">Bug 1: Counter in setInterval stays at 1</a>
+<a href="#bug-2-infinite-render-loop-maximum-update-depth-exceeded" class="toc-h4">Bug 2: Infinite render loop / &quot;Maximum update depth exceeded&quot;</a>
+<a href="#bug-3-wrong-input-values-after-deleting-a-list-item" class="toc-h4">Bug 3: Wrong input values after deleting a list item</a>
+<a href="#bug-4-cant-perform-a-react-state-update-on-an-unmounted-component-data-from-a-previous-page-appears" class="toc-h4">Bug 4: &quot;Can&#x27;t perform a React state update on an unmounted component&quot; / data from a previous page appears</a>
+<a href="#bug-5-memory-grows-on-a-dashboard-page" class="toc-h4">Bug 5: Memory grows on a dashboard page</a>
+<a href="#bug-6-whole-app-re-renders-on-every-keystroke" class="toc-h4">Bug 6: Whole app re-renders on every keystroke</a>
+<a href="#bug-7-hydration-mismatch-in-nextjs" class="toc-h4">Bug 7: Hydration mismatch in Next.js</a>
+<a href="#bug-8-effect-runs-twice-and-creates-duplicate-subscriptionsanalytics-events-in-dev" class="toc-h4">Bug 8: Effect runs twice and creates duplicate subscriptions/analytics events in dev</a>
+<a href="#bug-9-modal-opens-behind-the-header" class="toc-h4">Bug 9: Modal opens behind the header</a>
+<a href="#bug-10-stale-data-after-a-mutation" class="toc-h4">Bug 10: Stale data after a mutation</a>
+<a href="#bug-11-itemslength-list-shows-0" class="toc-h4">Bug 11: {items.length &amp;&amp; &lt;List/&gt;} shows &quot;0&quot;</a>
+<a href="#bug-12-useeffect-with-an-async-function-warning-or-missing-cleanup" class="toc-h4">Bug 12: useEffect with an async function warning or missing cleanup</a>
+<a href="#bug-13-event-handler-sees-stale-props-inside-a-memoized-callback" class="toc-h4">Bug 13: Event handler sees stale props inside a memoized callback</a>
+<a href="#bug-14-typing-lags-in-a-large-filtered-list" class="toc-h4">Bug 14: Typing lags in a large filtered list</a>
+<a href="#bug-15-lazy-loaded-route-fails-with-chunkloaderror-after-deploy" class="toc-h4">Bug 15: Lazy-loaded route fails with &quot;ChunkLoadError&quot; after deploy</a></aside></main>
+  </div>
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/nav.js"></script>
+  <script src="../assets/diagrams.js"></script>
+</body>
+</html>

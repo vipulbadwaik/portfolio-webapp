@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>2. Interview framework — HLD SDE-2 Study Guide</title>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <script>
+    (function(){
+      var t = localStorage.getItem('hld-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+</head>
+<body data-chapter="02-interview-framework">
+  <div class="reading-progress" id="reading-progress"></div>
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Toggle menu">☰</button>
+    <a class="topbar-brand" href="../index.html">
+      <span class="brand-badge">HLD</span>
+      <span>System Design Guide · SDE-2</span>
+    </a>
+    <div class="topbar-spacer"></div>
+    <button class="search-trigger js-open-search" type="button" aria-label="Search chapters and diagrams">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Search chapters &amp; diagrams...</span>
+      <kbd>/</kbd>
+    </button>
+    <button class="icon-btn" id="theme-toggle" type="button">🌙 Dark</button>
+  </header>
+
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+  <div class="shell">
+    <nav class="sidebar" id="sidebar" aria-label="Chapters"></nav>
+    <main class="main">
+      
+        <article class="article">
+          <div class="chapter-meta">
+            <span class="pill">Chapter 2 of 30</span>
+            <span class="pill pill-muted">Foundations</span>
+            <span class="pill pill-muted">⏱ 8 min read</span>
+            
+          </div>
+          <h1>2. Interview framework</h1>
+          <div class="table-wrap"><table><thead><tr><th>Step</th><th>Time</th><th>What to do</th></tr></thead><tbody><tr><td>1. Requirements</td><td>5 min</td><td>Functional (features), non-functional (scale, latency, availability, consistency), out of scope</td></tr><tr><td>2. Estimation</td><td>5 min</td><td>DAU, QPS (read/write), storage, bandwidth. Read/write ratio</td></tr><tr><td>3. API design</td><td>5 min</td><td>Main endpoints with request and response</td></tr><tr><td>4. Data model</td><td>5 min</td><td>Entities, keys, choice of database</td></tr><tr><td>5. High-level design</td><td>10 min</td><td>Boxes and arrows for the main flows</td></tr><tr><td>6. Deep dive</td><td>10-15 min</td><td>The hardest component: scaling, consistency, hot spots</td></tr><tr><td>7. Wrap-up</td><td>5 min</td><td>Bottlenecks, failures, monitoring, future improvements</td></tr></tbody></table></div>
+<h3 id="21-requirement-questions-to-always-ask">2.1 Requirement questions to always ask<a class="heading-anchor" href="#21-requirement-questions-to-always-ask" aria-label="Link to section">#</a></h3>
+<ul>
+<li>Who are the users? How many daily active users (DAU)?
+</li>
+<li>What are the top 3 features? What is out of scope?
+</li>
+<li>Read-heavy or write-heavy?
+</li>
+<li>What latency is acceptable (p99)?
+</li>
+<li>Strong consistency needed, or is eventual consistency fine?
+</li>
+<li>Availability target (99.9%? 99.99%)?
+</li>
+<li>Global or single region?
+</li>
+<li>Data retention period?
+</li>
+<li>Mobile, web, or both?
+</li></ul>
+<h3 id="22-sentences-to-say-out-loud">2.2 Sentences to say out loud<a class="heading-anchor" href="#22-sentences-to-say-out-loud" aria-label="Link to section">#</a></h3>
+<p>For how to choose and justify each technology (Kafka vs RabbitMQ, SQL vs NoSQL, Redis vs Memcached, and more), see section 29.</p>
+<ul>
+<li>&quot;Let me first confirm scope. I will focus on X and Y, and leave Z out.&quot;
+</li>
+<li>&quot;Reads are 100x writes, so I will optimize the read path with a cache.&quot;
+</li>
+<li>&quot;This needs strong consistency because it involves money, so I will use a relational DB with transactions.&quot;
+</li>
+<li>&quot;The single point of failure here is X. I will add a replica and failover.&quot;
+</li>
+<li>&quot;The trade-off is higher write latency in exchange for faster reads.&quot;
+</li></ul>
+<h3 id="23-how-you-are-evaluated-interviewer-signals">2.3 How you are evaluated (interviewer signals)<a class="heading-anchor" href="#23-how-you-are-evaluated-interviewer-signals" aria-label="Link to section">#</a></h3>
+<p>Most product companies score system design on similar dimensions. Know what earns a &quot;hire&quot; signal.</p>
+<div class="table-wrap"><table><thead><tr><th>Dimension</th><th>Strong signal (hire)</th><th>Weak signal (no hire)</th></tr></thead><tbody><tr><td><strong>Requirements and scoping</strong></td><td>Asks focused questions, states assumptions, separates functional and non-functional, cuts scope deliberately</td><td>Starts drawing immediately; designs features nobody asked for</td></tr><tr><td><strong>Estimation</strong></td><td>Quick, rounded numbers that are <strong>used</strong> to make decisions</td><td>Skips it, or computes numbers and never refers to them</td></tr><tr><td><strong>High-level design</strong></td><td>Clear end-to-end flow for the main use cases; every box has a purpose</td><td>Box soup with no data flow; missing core components</td></tr><tr><td><strong>Data model and APIs</strong></td><td>Entities, keys, access patterns, and a DB choice justified by them</td><td>&quot;We&#x27;ll store it in a database&quot;</td></tr><tr><td><strong>Deep dive</strong></td><td>Goes deep on the hard part (fan-out, consistency, hot keys, ordering) with trade-offs</td><td>Stays shallow everywhere</td></tr><tr><td><strong>Trade-offs</strong></td><td>Names alternatives and why one was chosen</td><td>One option presented as the only answer</td></tr><tr><td><strong>Scalability and reliability</strong></td><td>Identifies bottlenecks and single points of failure, handles failures</td><td>Ignores failure modes</td></tr><tr><td><strong>Communication</strong></td><td>Structured, checks in, adapts to hints, manages time</td><td>Monologue, defensive, runs out of time</td></tr><tr><td><strong>Level fit (SDE-2)</strong></td><td>Drives the discussion; needs few hints; production awareness (monitoring, rollout)</td><td>Needs the interviewer to lead every step</td></tr></tbody></table></div>
+<p><strong>Things that quietly fail candidates</strong></p>
+<ul>
+<li>Not asking about scale or consistency, then choosing technology at random.
+</li>
+<li>Spending 20 minutes on requirements or on drawing a perfect diagram.
+</li>
+<li>Arguing with the interviewer&#x27;s hints instead of exploring them.
+</li>
+<li>Name-dropping (Kafka, Kubernetes, Cassandra) without a reason tied to a requirement.
+</li>
+<li>Never mentioning failure handling, monitoring, or how the design evolves.
+</li></ul>
+<h3 id="24-full-mock-interview-walkthrough-design-a-news-feed-like-twitterinstagram">2.4 Full mock interview walkthrough: &quot;Design a news feed (like Twitter/Instagram)&quot;<a class="heading-anchor" href="#24-full-mock-interview-walkthrough-design-a-news-feed-like-twitterinstagram" aria-label="Link to section">#</a></h3>
+<p>This shows how a strong SDE-2 candidate runs a 45-minute round. <strong>I</strong> = interviewer, <strong>C</strong> = candidate.</p>
+<p><strong>Minute 0-5: Requirements</strong></p>
+<blockquote><p><strong>I:</strong> Design a news feed system.<br><strong>C:</strong> Let me confirm scope first. Core features I&#x27;m assuming: users can post (text + optional image), follow other users, and see a home feed of posts from people they follow. Should I include likes and comments, search, or ranking with ML?<br><strong>I:</strong> Posts, follow, and home feed. Likes as a count is fine. Keep ranking simple.<br><strong>C:</strong> Great. Non-functional: how many users, and what latency for the feed?<br><strong>I:</strong> 300M daily active users. Feed should load fast.<br><strong>C:</strong> I&#x27;ll target p99 under 200 ms for loading the feed, high availability, and eventual consistency for the feed: a new post can take a few seconds to appear for followers. Posting must not lose data. Read-heavy system. Global users. Is that right?<br><strong>I:</strong> Yes.<br><strong>C:</strong> Out of scope: messaging, notifications, search, ads.</p></blockquote>
+<p><strong>Minute 5-10: Estimation</strong></p>
+<blockquote><p><strong>C:</strong> 300M DAU. Say each posts 1 per day on average → 300M posts/day ≈ 3,500 writes/s, peak ~10k/s. Each user opens the feed ~10 times/day → 3B feed reads/day ≈ 35k/s, peak ~100k/s. Read:write ≈ 10:1, and each feed read fetches ~20 posts, so post reads are much higher.<br>Storage: a post&#x27;s text and metadata ≈ 1 KB → 300 GB/day → ~110 TB/year for text. Media goes to object storage and the CDN, so it doesn&#x27;t count against the DB.<br>These numbers mean: one DB can&#x27;t serve 100k feed reads/s, so feeds must be precomputed and cached, and post storage must be sharded.</p></blockquote>
+<p><strong>Minute 10-15: APIs and data model</strong></p>
+<blockquote><p><strong>C:</strong><br>- <code>POST /v1/posts {text, mediaIds}</code> → <code>201 {postId}</code><br>- <code>POST /v1/users/{id}/follow</code>, <code>DELETE /v1/users/{id}/follow</code><br>- <code>GET /v1/feed?cursor=...&amp;limit=20</code> → posts + next cursor (cursor pagination, because new posts keep arriving at the top)<br>Data:<br>- <code>users(user_id, name, ...)</code> in a relational DB.<br>- <code>posts(post_id, author_id, text, media_urls, created_at)</code>. Post IDs are Snowflake IDs so they sort by time. Sharded by <code>post_id</code> (or by <code>author_id</code> so a profile&#x27;s posts sit together. I&#x27;ll use author_id since profile pages read all posts by one author).<br>- <code>follows(follower_id, followee_id)</code>, stored twice: indexed by follower (&quot;whom do I follow&quot;) and by followee (&quot;who follows me&quot;), sharded by the first column.<br>- Feed cache: Redis list <code>feed:{user_id}</code> → latest ~500 post IDs.</p></blockquote>
+<p><strong>Minute 15-25: High-level design</strong></p>
+<blockquote><p><strong>C:</strong> (draws)</p><div class="schema-card" style="margin:10px 0;"><pre><code>Client → CDN (media) 
+       → LB → API gateway → Post Service → Posts DB (sharded) + S3 for media
+                                        → Kafka &quot;post_created&quot;
+                                             → Fan-out workers → Follow Service (followers list)
+                                                               → Redis feed:{follower} LPUSH + LTRIM
+       → LB → API gateway → Feed Service → Redis feed:{me} → post IDs
+                                        → Post cache (Redis) / Posts DB → hydrate → return</code></pre></div><p>Write path: the post is stored durably first, then an event goes to Kafka. Fan-out workers push the post ID into each follower&#x27;s feed list. Read path: read post IDs from Redis, fetch post bodies from the post cache in one batch (<code>MGET</code>), and return them with a cursor.</p></blockquote>
+<p><strong>Minute 25-38: Deep dive (interviewer picks)</strong></p>
+<blockquote><p><strong>I:</strong> What happens when someone with 50M followers posts?<br><strong>C:</strong> Fan-out on write would mean 50M Redis writes for a single post. That takes minutes and wastes work for inactive followers. So I&#x27;d use a hybrid. For normal users (under ~10k followers), fan out on write. For celebrities, skip fan-out. At read time, the Feed Service merges my precomputed feed with recent posts from the celebrities I follow. Those posts are cached because many users read them. The trade-off is extra read-time work, but only for a small set of accounts.<br><strong>I:</strong> How do you handle inactive users?<br><strong>C:</strong> Don&#x27;t fan out to users inactive for 30+ days. When they come back, build their feed on demand by pulling from the people they follow, then resume fan-out.<br><strong>I:</strong> What if Redis loses a user&#x27;s feed?<br><strong>C:</strong> The feed is a derived cache, so it can be rebuilt from the follow list plus recent posts. I&#x27;d keep Redis replicated, and on a miss, rebuild in the background while returning a pull-based feed.<br><strong>I:</strong> How do likes work at this scale?<br><strong>C:</strong> Likes go to a likes table keyed by <code>(post_id, user_id)</code> for &quot;did I like this&quot;. Counts are incremented in Redis and flushed to the DB in batches, because viral posts would make a single counter row a hot spot. Counts are eventually consistent.</p></blockquote>
+<p><strong>Minute 38-43: Bottlenecks, failures, operations</strong></p>
+<blockquote><p><strong>C:</strong><br>- Single points of failure: every service is stateless behind LBs, Redis and DBs are replicated across zones, and Kafka has replication factor 3.<br>- If fan-out workers lag, feeds are delayed but posting still works. I&#x27;d autoscale workers on Kafka lag.<br>- Hot posts are covered by the post cache plus a CDN for media.<br>- I&#x27;d monitor feed p99 latency, fan-out lag, cache hit ratio, and Kafka consumer lag, and alert on SLO burn rate.<br>- Rollout would be behind feature flags with canary deploys.</p></blockquote>
+<p><strong>Minute 43-45: Wrap-up</strong></p>
+<blockquote><p><strong>C:</strong> To summarize: precomputed feeds in Redis via async fan-out, a hybrid model for celebrities, sharded post storage, cursor pagination, and eventual consistency for feeds and counts. With more time I&#x27;d add ranking (candidate generation plus a scoring service) and multi-region deployment.</p></blockquote>
+<p><strong>Why this works:</strong> scope was set early, the numbers drove the design, the core flow came first, the deep dive tackled the actual hard problem (celebrity fan-out), and failures and operations were covered at the end.</p>
+<h3 id="25-time-management-and-diagram-tips">2.5 Time management and diagram tips<a class="heading-anchor" href="#25-time-management-and-diagram-tips" aria-label="Link to section">#</a></h3>
+<ul>
+<li>Put a clock on the side of the board. If you are at minute 15 and have no diagram yet, move on.
+</li>
+<li>Draw <strong>left to right</strong>: clients → edge → services → data stores → async pipelines.
+</li>
+<li>Number the arrows for the main flows (1, 2, 3…) and walk through them.
+</li>
+<li>Write key numbers (QPS, storage) in a corner and point at them when making choices.
+</li>
+<li>Keep a &quot;parking lot&quot; list of topics to revisit if time allows (analytics, multi-region).
+</li>
+<li>Ask: &quot;Is there a component you&#x27;d like me to go deeper on?&quot; around minute 25.
+</li>
+<li>If you get stuck, say what you are thinking: &quot;The tricky part is X; the two options are A and B…&quot;.
+</li></ul>
+<hr>
+          <footer class="chapter-footer">
+            <div class="complete-row">
+              <span>Finished revising this chapter? Track your progress across the guide.</span>
+              <button class="complete-btn" id="complete-chapter-btn" type="button">○ Mark chapter complete</button>
+            </div>
+            <div class="prev-next"><a class="pn-card prev" href="01-what-interviewers-expect.html"><span class="pn-label">← Previous</span><span class="pn-title">1. What interviewers expect</span></a><a class="pn-card next" href="03-back-of-the-envelope-math.html"><span class="pn-label">Next →</span><span class="pn-title">3. Back-of-the-envelope math</span></a></div>
+          </footer>
+        </article>
+        <aside class="toc" aria-label="On this page"><div class="toc-title">On this page</div><a href="#21-requirement-questions-to-always-ask" class="">2.1 Requirement questions to always ask</a>
+<a href="#22-sentences-to-say-out-loud" class="">2.2 Sentences to say out loud</a>
+<a href="#23-how-you-are-evaluated-interviewer-signals" class="">2.3 How you are evaluated (interviewer signals)</a>
+<a href="#24-full-mock-interview-walkthrough-design-a-news-feed-like-twitterinstagram" class="">2.4 Full mock interview walkthrough: &quot;Design a news feed (like Twitter/Instagram)&quot;</a>
+<a href="#25-time-management-and-diagram-tips" class="">2.5 Time management and diagram tips</a></aside>
+        
+    </main>
+  </div>
+
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/nav.js"></script>
+  <script src="../assets/diagrams.js"></script>
+</body>
+</html>

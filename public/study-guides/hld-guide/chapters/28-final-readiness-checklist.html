@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>28. Final readiness checklist — HLD SDE-2 Study Guide</title>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <script>
+    (function(){
+      var t = localStorage.getItem('hld-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+</head>
+<body data-chapter="28-final-readiness-checklist">
+  <div class="reading-progress" id="reading-progress"></div>
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Toggle menu">☰</button>
+    <a class="topbar-brand" href="../index.html">
+      <span class="brand-badge">HLD</span>
+      <span>System Design Guide · SDE-2</span>
+    </a>
+    <div class="topbar-spacer"></div>
+    <button class="search-trigger js-open-search" type="button" aria-label="Search chapters and diagrams">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Search chapters &amp; diagrams...</span>
+      <kbd>/</kbd>
+    </button>
+    <button class="icon-btn" id="theme-toggle" type="button">🌙 Dark</button>
+  </header>
+
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+  <div class="shell">
+    <nav class="sidebar" id="sidebar" aria-label="Chapters"></nav>
+    <main class="main">
+      
+        <article class="article">
+          <div class="chapter-meta">
+            <span class="pill">Chapter 28 of 30</span>
+            <span class="pill pill-muted">Prep, Scenarios &amp; Reference</span>
+            <span class="pill pill-muted">⏱ 3 min read</span>
+            
+          </div>
+          <h1>28. Final readiness checklist</h1>
+          <ul>
+<li class="checklist-item"><input type="checkbox" data-check-id="28-final-readiness-checklist-c1"><span>I can run the 7-step framework without notes and manage time.</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="28-final-readiness-checklist-c2"><span>I can explain HTTP methods, status codes, caching headers, HTTP/1.1 vs 2 vs 3, and choose between polling, SSE, WebSocket, and WebRTC.</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="28-final-readiness-checklist-c3"><span>I can estimate QPS, storage, and bandwidth in under 5 minutes.</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="28-final-readiness-checklist-c4"><span>I can explain SQL vs NoSQL, and pick one with reasons for a given problem.</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="28-final-readiness-checklist-c5"><span>I can explain replication, sharding, and consistent hashing with diagrams.</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="28-final-readiness-checklist-c6"><span>I can explain CAP and choose consistency per feature.</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="28-final-readiness-checklist-c7"><span>I can explain L4 vs L7 load balancing, LB algorithms, health checks, and write a basic Nginx reverse proxy config.</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="28-final-readiness-checklist-c8"><span>I can explain cache layers, cache-aside race conditions, invalidation options, and CDN cache keys, origin shield, purging, and signed URLs.</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="28-final-readiness-checklist-c9"><span>I know caching strategies and fixes for stampede, penetration, avalanche, and hot keys.</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="28-final-readiness-checklist-c10"><span>I can explain Kafka partitions, consumer groups, rebalancing, durability settings, and delivery semantics.</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="28-final-readiness-checklist-c11"><span>I can explain Redis data types, eviction, persistence, Cluster hash slots, and safe distributed locks.</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="28-final-readiness-checklist-c12"><span>I can explain idempotency, outbox, saga, circuit breaker, and retries with jitter.</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="28-final-readiness-checklist-c13"><span>I have designed all 12 worked problems in section 19 from memory.</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="28-final-readiness-checklist-c14"><span>I can handle &quot;what if X fails?&quot; and &quot;what if traffic grows 10x?&quot; for any design.</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="28-final-readiness-checklist-c15"><span>I have done at least 4 timed mock interviews.</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="28-final-readiness-checklist-c16"><span>I can explain expand-contract migrations, webhook delivery, retry budgets, and multi-region trade-offs (section 21).</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="28-final-readiness-checklist-c17"><span>I can design a rate limiter end to end and answer &quot;a user is hitting my API 100 times a minute&quot; and &quot;my server crashes under load&quot; (19.5, 22.5).</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="28-final-readiness-checklist-c18"><span>I can answer &quot;users grew 10× and DB latency went from 20 ms to 2 s&quot; with diagnosis, mitigation, fixes, and the scaling ladder (22.6).</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="28-final-readiness-checklist-c19"><span>I can walk through at least 10 production scenarios in section 22 (symptoms, mitigation, long-term fix).</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="28-final-readiness-checklist-c20"><span>I have designed at least 10 of the deep-dive problems in section 23 from memory.</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="28-final-readiness-checklist-c21"><span>For every component in my design, I can say why I chose it over the main alternative (section 29).</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="28-final-readiness-checklist-c22"><span>I can run a full 45-minute mock (2.4) and know the hire/no-hire signals (2.3).</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="28-final-readiness-checklist-c23"><span>I can finish any estimation drill in 3.5 in under 5 minutes.</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="28-final-readiness-checklist-c24"><span>I can model data query-first for Cassandra and DynamoDB (6.8) and solve cross-shard uniqueness, indexes, and transactions (7.5).</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="28-final-readiness-checklist-c25"><span>I can design a RAG chatbot and an LLM serving system (23.21, 23.22).</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="28-final-readiness-checklist-c26"><span>I can explain authentication vs authorization, the request flow from login to resource check, RBAC/ABAC/ReBAC, and handle auth production scenarios (17.8-17.9).</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="28-final-readiness-checklist-c27"><span>I can answer the 25 rapid-fire questions in 24.1 without notes.</span>
+</li></ul>
+<hr>
+          <footer class="chapter-footer">
+            <div class="complete-row">
+              <span>Finished revising this chapter? Track your progress across the guide.</span>
+              <button class="complete-btn" id="complete-chapter-btn" type="button">○ Mark chapter complete</button>
+            </div>
+            <div class="prev-next"><a class="pn-card prev" href="27-resources.html"><span class="pn-label">← Previous</span><span class="pn-title">27. Resources</span></a><a class="pn-card next" href="29-technology-decision-guide.html"><span class="pn-label">Next →</span><span class="pn-title">29. Technology decision guide</span></a></div>
+          </footer>
+        </article>
+        
+        
+    </main>
+  </div>
+
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/nav.js"></script>
+  <script src="../assets/diagrams.js"></script>
+</body>
+</html>

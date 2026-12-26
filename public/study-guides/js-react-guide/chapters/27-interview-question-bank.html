@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>27. Interview question bank — JavaScript &amp; React Guide</title>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <script>
+    (function(){
+      var t = localStorage.getItem('js-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+</head>
+<body data-chapter="27-interview-question-bank">
+  <div class="reading-progress" id="reading-progress"></div>
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Toggle menu">☰</button>
+    <a class="topbar-brand" href="../index.html">
+      <span class="brand-badge">JS</span>
+      <span>JavaScript &amp; React · SDE-2</span>
+    </a>
+    <div class="topbar-spacer"></div>
+    <button class="search-trigger js-open-search" type="button" aria-label="Search chapters and diagrams">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Search chapters &amp; diagrams...</span>
+      <kbd>/</kbd>
+    </button>
+    <button class="icon-btn" id="theme-toggle" type="button">🌙 Dark</button>
+  </header>
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+  <div class="shell">
+    <nav class="sidebar" id="sidebar" aria-label="Chapters"></nav>
+    <main class="main">
+        <article class="article">
+          <div class="chapter-meta"><span class="pill">Chapter 27 of 31</span><span class="pill pill-muted">Interview Prep</span><span class="pill pill-muted">⏱ 3 min read</span></div>
+          <h1>27. Interview question bank</h1>
+          <h3 id="271-javascript-rapid-fire">27.1 JavaScript rapid-fire<a class="heading-anchor" href="#271-javascript-rapid-fire" aria-label="Link to section">#</a></h3>
+<ol>
+<li><strong>What is a closure?</strong> A function that remembers variables from its lexical scope.
+</li>
+<li><strong>Event loop order?</strong> Sync code → all microtasks → render → next macrotask.
+</li>
+<li><strong><code>var</code> vs <code>let</code> vs <code>const</code>?</strong> Function vs block scope; TDZ; const cannot be reassigned.
+</li>
+<li><strong>What is hoisting?</strong> Declarations processed before execution.
+</li>
+<li><strong><code>==</code> vs <code>===</code>?</strong> Coercion vs strict.
+</li>
+<li><strong><code>this</code> in arrow functions?</strong> Lexically inherited.
+</li>
+<li><strong>call/apply/bind?</strong> Invoke with this (args list/array) vs return bound function.
+</li>
+<li><strong>Prototype chain?</strong> Property lookup delegation through prototypes.
+</li>
+<li><strong>Promise states?</strong> Pending, fulfilled, rejected.
+</li>
+<li><strong><code>Promise.all</code> vs <code>allSettled</code> vs <code>race</code> vs <code>any</code>?</strong> All succeed / all settle / first settle / first success.
+</li>
+<li><strong>Debounce vs throttle?</strong> After pause vs at most once per interval.
+</li>
+<li><strong>Shallow vs deep copy?</strong> Nested references shared vs fully copied (<code>structuredClone</code>).
+</li>
+<li><strong><code>map</code> vs <code>forEach</code>?</strong> <code>map</code> returns a new array; <code>forEach</code> returns undefined.
+</li>
+<li><strong>What is event delegation?</strong> One parent listener handles child events via bubbling.
+</li>
+<li><strong>What is currying?</strong> Transform a multi-argument function into a chain of single-argument functions.
+</li>
+<li><strong>What are generators?</strong> Functions that can pause (<code>yield</code>) and resume, producing iterators.
+</li>
+<li><strong><code>null</code> vs <code>undefined</code>?</strong> Intentional empty vs not assigned.
+</li>
+<li><strong>What is the TDZ?</strong> Period where <code>let</code>/<code>const</code> exist but cannot be accessed.
+</li>
+<li><strong>ESM vs CommonJS?</strong> Static imports (tree shakeable) vs dynamic <code>require</code>.
+</li>
+<li><strong>What is a pure function?</strong> Same input → same output, no side effects.
+</li>
+<li><strong>What causes memory leaks in JS?</strong> Lingering references: listeners, timers, caches, closures, detached DOM.
+</li>
+<li><strong>WeakMap use case?</strong> Attach metadata to objects without preventing GC.
+</li>
+<li><strong>What does <code>async</code> return?</strong> A promise.
+</li>
+<li><strong>How to cancel a fetch?</strong> AbortController.
+</li>
+<li><strong><code>Object.freeze</code> deep?</strong> No, shallow.
+</li></ol>
+<h3 id="272-react-rapid-fire">27.2 React rapid-fire<a class="heading-anchor" href="#272-react-rapid-fire" aria-label="Link to section">#</a></h3>
+<ol>
+<li><strong>What triggers a re-render?</strong> State change, parent render, context change.
+</li>
+<li><strong>Why keys?</strong> Identity of list items across renders.
+</li>
+<li><strong>Virtual DOM?</strong> JS tree used to compute minimal DOM updates.
+</li>
+<li><strong>Fiber?</strong> Incremental, interruptible rendering architecture.
+</li>
+<li><strong>Render vs commit?</strong> Compute elements (pure) vs apply DOM changes and run effects.
+</li>
+<li><strong>Rules of hooks?</strong> Top level only, only in components/hooks.
+</li>
+<li><strong>useEffect vs useLayoutEffect?</strong> After paint vs before paint.
+</li>
+<li><strong>useMemo vs useCallback?</strong> Memoized value vs memoized function.
+</li>
+<li><strong>React.memo?</strong> Skip re-render if props are shallow-equal.
+</li>
+<li><strong>Controlled vs uncontrolled?</strong> State in React vs in the DOM.
+</li>
+<li><strong>Lifting state up?</strong> Move shared state to the common ancestor.
+</li>
+<li><strong>Prop drilling and fixes?</strong> Passing props through many layers; use composition or context.
+</li>
+<li><strong>Context performance issue?</strong> All consumers re-render on value change.
+</li>
+<li><strong>Error boundaries catch what?</strong> Render/lifecycle errors in children, not events or async.
+</li>
+<li><strong>What is reconciliation?</strong> Diffing old and new element trees.
+</li>
+<li><strong>Why Strict Mode double renders?</strong> To detect impure renders and missing cleanups (dev only).
+</li>
+<li><strong>Batching?</strong> Multiple state updates → one render (automatic since 18).
+</li>
+<li><strong>useTransition?</strong> Mark non-urgent updates to keep the UI responsive.
+</li>
+<li><strong>Suspense?</strong> Declarative loading boundary for lazy code and data.
+</li>
+<li><strong>Server Components?</strong> Run on the server, no client JS, can fetch data directly.
+</li>
+<li><strong>Hydration?</strong> Attaching React to server HTML.
+</li>
+<li><strong>Portals?</strong> Render into another DOM node while keeping React tree behavior.
+</li>
+<li><strong>How to share logic?</strong> Custom hooks.
+</li>
+<li><strong>When not to use useEffect?</strong> Derived data, event logic, resetting state (use key), data fetching (prefer libraries).
+</li>
+<li><strong>How do you avoid unnecessary renders?</strong> Colocate state, memoization, stable props, split contexts, selectors.
+</li></ol>
+<h3 id="273-deeper-discussion-questions">27.3 Deeper discussion questions<a class="heading-anchor" href="#273-deeper-discussion-questions" aria-label="Link to section">#</a></h3>
+<ul>
+<li>Walk me through what happens when you call <code>setState</code> in a click handler.
+</li>
+<li>Design a <code>useFetch</code> hook. What would you add for production?
+</li>
+<li>How would you debug a component that re-renders 50 times per keystroke?
+</li>
+<li>How do you structure global state for a large app?
+</li>
+<li>Explain how Server Components and Client Components work together.
+</li>
+<li>How would you migrate a large class-component codebase to hooks safely?
+</li>
+<li>Tell me about a production bug in React you fixed.
+</li></ul>
+<hr>
+          <footer class="chapter-footer">
+            <div class="complete-row"><span>Finished revising this chapter? Track your progress across the guide.</span><button class="complete-btn" id="complete-chapter-btn" type="button">○ Mark chapter complete</button></div>
+            <div class="prev-next"><a class="pn-card prev" href="26-react-production-bugs.html"><span class="pn-label">← Previous</span><span class="pn-title">26. React production bugs</span></a><a class="pn-card next" href="28-4-week-study-schedule.html"><span class="pn-label">Next →</span><span class="pn-title">28. 4-week study schedule</span></a></div>
+          </footer>
+        </article><aside class="toc" aria-label="On this page"><div class="toc-title">On this page</div><a href="#271-javascript-rapid-fire" class="">27.1 JavaScript rapid-fire</a>
+<a href="#272-react-rapid-fire" class="">27.2 React rapid-fire</a>
+<a href="#273-deeper-discussion-questions" class="">27.3 Deeper discussion questions</a></aside></main>
+  </div>
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/nav.js"></script>
+  <script src="../assets/diagrams.js"></script>
+</body>
+</html>

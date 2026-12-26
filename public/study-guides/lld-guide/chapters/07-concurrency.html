@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>7. Concurrency — LLD SDE-2 Study Guide</title>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <script>
+    (function(){
+      var t = localStorage.getItem('lld-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+</head>
+<body data-chapter="07-concurrency">
+  <div class="reading-progress" id="reading-progress"></div>
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Toggle menu">☰</button>
+    <a class="topbar-brand" href="../index.html">
+      <span class="brand-badge">LLD</span>
+      <span>Low-Level Design Guide · SDE-2</span>
+    </a>
+    <div class="topbar-spacer"></div>
+    <button class="search-trigger js-open-search" type="button" aria-label="Search chapters and diagrams">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Search chapters &amp; diagrams...</span>
+      <kbd>/</kbd>
+    </button>
+    <button class="icon-btn" id="theme-toggle" type="button">🌙 Dark</button>
+  </header>
+
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+  <div class="shell">
+    <nav class="sidebar" id="sidebar" aria-label="Chapters"></nav>
+    <main class="main">
+      
+        <article class="article">
+          <div class="chapter-meta">
+            <span class="pill">Chapter 7 of 16</span>
+            <span class="pill pill-muted">Patterns &amp; Concurrency</span>
+            <span class="pill pill-muted">⏱ 9 min read</span>
+            <span class="pill pill-success">⚡ 3 animated diagrams</span>
+          </div>
+          <h1>7. Concurrency</h1>
+          <p>SDE-2 LLD rounds often add: &quot;now multiple users do this at the same time.&quot;</p>
+<h3 id="71-core-concepts">7.1 Core concepts<a class="heading-anchor" href="#71-core-concepts" aria-label="Link to section">#</a></h3>
+<ul>
+<li><strong>Race condition:</strong> result depends on timing of threads.
+</li>
+<li><strong>Critical section:</strong> code that touches shared mutable state.
+</li>
+<li><strong>Atomicity:</strong> an operation happens fully or not at all.
+</li>
+<li><strong>Visibility:</strong> one thread&#x27;s write becomes visible to others (<code>volatile</code>, locks).
+</li>
+<li><strong>Ordering:</strong> the JVM and CPU may reorder instructions without synchronization.
+</li></ul>
+<p><strong>Race example:</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">class</span> Counter {
+    <span class="tok-kw">private</span> <span class="tok-kw">int</span> count;
+    <span class="tok-kw">void</span> inc() { count++; }   <span class="tok-cm">// read-modify-write, not atomic</span>
+}</code></pre></div>
+<p>Two threads can both read 5 and write 6, losing one increment.</p>
+<p><strong>Fixes:</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-cm">// 1. synchronized</span>
+<span class="tok-kw">synchronized</span> <span class="tok-kw">void</span> inc() { count++; }
+
+<span class="tok-cm">// 2. AtomicInteger (lock-free, CAS)</span>
+<span class="tok-kw">private</span> <span class="tok-kw">final</span> AtomicInteger count = <span class="tok-kw">new</span> AtomicInteger();
+<span class="tok-kw">void</span> inc() { count.incrementAndGet(); }
+
+<span class="tok-cm">// 3. ReentrantLock</span>
+<span class="tok-kw">private</span> <span class="tok-kw">final</span> ReentrantLock lock = <span class="tok-kw">new</span> ReentrantLock();
+<span class="tok-kw">void</span> inc() { lock.lock(); <span class="tok-kw">try</span> { count++; } <span class="tok-kw">finally</span> { lock.unlock(); } }</code></pre></div>
+<h3 id="72-locks">7.2 Locks<a class="heading-anchor" href="#72-locks" aria-label="Link to section">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>Tool</th><th>Notes</th></tr></thead><tbody><tr><td><code>synchronized</code></td><td>Simple, automatic release, no timeout, not interruptible</td></tr><tr><td><code>ReentrantLock</code></td><td><code>tryLock(timeout)</code>, interruptible, fair option, multiple <code>Condition</code>s</td></tr><tr><td><code>ReadWriteLock</code></td><td>Many readers or one writer. Good for read-heavy data</td></tr><tr><td><code>StampedLock</code></td><td>Optimistic reads, even faster for read-heavy</td></tr><tr><td><code>Semaphore</code></td><td>Limit concurrent access to N permits</td></tr></tbody></table></div>
+<h3 id="73-volatile">7.3 <code>volatile</code><a class="heading-anchor" href="#73-volatile" aria-label="Link to section">#</a></h3>
+<p>Guarantees visibility and ordering for a variable, but <strong>not atomicity</strong> of compound actions. <code>volatile int x; x++</code> is still racy.</p>
+<h3 id="74-concurrent-collections">7.4 Concurrent collections<a class="heading-anchor" href="#74-concurrent-collections" aria-label="Link to section">#</a></h3>
+<ul>
+<li><code>ConcurrentHashMap</code>: segmented/CAS-based. Use <code>computeIfAbsent</code>, <code>merge</code>, <code>putIfAbsent</code> for atomic compound operations.
+</li>
+<li><code>CopyOnWriteArrayList</code>: great for read-mostly lists like listeners.
+</li>
+<li><code>BlockingQueue</code> (<code>ArrayBlockingQueue</code>, <code>LinkedBlockingQueue</code>): producer-consumer.
+</li>
+<li><code>ConcurrentLinkedQueue</code>: non-blocking queue.
+</li></ul>
+<p><strong>Pitfall:</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-cm">// check-then-act is NOT atomic even on ConcurrentHashMap</span>
+<span class="tok-kw">if</span> (!map.containsKey(k)) map.put(k, v);       <span class="tok-cm">// race</span>
+map.putIfAbsent(k, v);                        <span class="tok-cm">// correct</span></code></pre></div>
+<h3 id="75-thread-pools">7.5 Thread pools<a class="heading-anchor" href="#75-thread-pools" aria-label="Link to section">#</a></h3>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code>ExecutorService pool = Executors.newFixedThreadPool(<span class="tok-num">4</span>);
+Future&lt;Integer&gt; f = pool.submit(() -&gt; compute());
+pool.shutdown();</code></pre></div>
+<p>Know: <code>newFixedThreadPool</code>, <code>newCachedThreadPool</code>, <code>ScheduledExecutorService</code>, and why unbounded queues can cause out-of-memory (prefer <code>ThreadPoolExecutor</code> with a bounded queue).</p>
+<h3 id="76-producer-consumer">7.6 Producer-consumer<a class="heading-anchor" href="#76-producer-consumer" aria-label="Link to section">#</a></h3>
+<div class="diagram-mount" data-spec="{&quot;type&quot;: &quot;arch&quot;, &quot;title&quot;: &quot;Producer-Consumer with BlockingQueue&quot;, &quot;nodeW&quot;: 182, &quot;nodes&quot;: [{&quot;id&quot;: &quot;p1&quot;, &quot;label&quot;: &quot;Producer Thread 1&quot;, &quot;sub&quot;: &quot;queue.put(task)&quot;, &quot;role&quot;: &quot;client&quot;, &quot;col&quot;: 0, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;p2&quot;, &quot;label&quot;: &quot;Producer Thread 2&quot;, &quot;sub&quot;: &quot;Blocks if full&quot;, &quot;role&quot;: &quot;client&quot;, &quot;col&quot;: 0, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;q&quot;, &quot;label&quot;: &quot;Bounded BlockingQueue&quot;, &quot;sub&quot;: &quot;Thread-safe backpressure buffer&quot;, &quot;role&quot;: &quot;queue&quot;, &quot;col&quot;: 1, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;c1&quot;, &quot;label&quot;: &quot;Consumer Worker 1&quot;, &quot;sub&quot;: &quot;queue.take()&quot;, &quot;role&quot;: &quot;worker&quot;, &quot;col&quot;: 2, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;c2&quot;, &quot;label&quot;: &quot;Consumer Worker 2&quot;, &quot;sub&quot;: &quot;Blocks if empty&quot;, &quot;role&quot;: &quot;worker&quot;, &quot;col&quot;: 2, &quot;row&quot;: 1}], &quot;edges&quot;: [{&quot;from&quot;: &quot;p1&quot;, &quot;to&quot;: &quot;q&quot;}, {&quot;from&quot;: &quot;p2&quot;, &quot;to&quot;: &quot;q&quot;}, {&quot;from&quot;: &quot;q&quot;, &quot;to&quot;: &quot;c1&quot;}, {&quot;from&quot;: &quot;q&quot;, &quot;to&quot;: &quot;c2&quot;}], &quot;steps&quot;: [{&quot;nodes&quot;: [&quot;p1&quot;, &quot;p2&quot;, &quot;q&quot;], &quot;edges&quot;: [0, 1], &quot;text&quot;: &quot;Producers push work via put(); a bounded queue applies backpressure when full.&quot;}, {&quot;nodes&quot;: [&quot;q&quot;, &quot;c1&quot;, &quot;c2&quot;], &quot;edges&quot;: [2, 3], &quot;text&quot;: &quot;Consumers safely pull work via take() and sleep efficiently when the queue is empty.&quot;}]}" data-ascii=""></div>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code>BlockingQueue&lt;Task&gt; queue = <span class="tok-kw">new</span> LinkedBlockingQueue&lt;&gt;(<span class="tok-num">100</span>);
+
+<span class="tok-cm">// producer</span>
+queue.put(task);          <span class="tok-cm">// blocks if full</span>
+
+<span class="tok-cm">// consumer</span>
+Task t = queue.take();    <span class="tok-cm">// blocks if empty</span></code></pre></div>
+<h3 id="77-deadlock">7.7 Deadlock<a class="heading-anchor" href="#77-deadlock" aria-label="Link to section">#</a></h3>
+<div class="diagram-mount" data-spec="{&quot;type&quot;: &quot;arch&quot;, &quot;title&quot;: &quot;Deadlock Cycle (and Lock-Ordering Fix)&quot;, &quot;nodeW&quot;: 186, &quot;colGap&quot;: 80, &quot;nodes&quot;: [{&quot;id&quot;: &quot;t1&quot;, &quot;label&quot;: &quot;Thread 1&quot;, &quot;sub&quot;: &quot;Holds Lock A, waits for B&quot;, &quot;role&quot;: &quot;cache&quot;, &quot;col&quot;: 0, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;la&quot;, &quot;label&quot;: &quot;Lock A&quot;, &quot;role&quot;: &quot;queue&quot;, &quot;col&quot;: 1, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;lb&quot;, &quot;label&quot;: &quot;Lock B&quot;, &quot;role&quot;: &quot;queue&quot;, &quot;col&quot;: 0, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;t2&quot;, &quot;label&quot;: &quot;Thread 2&quot;, &quot;sub&quot;: &quot;Holds Lock B, waits for A&quot;, &quot;role&quot;: &quot;cache&quot;, &quot;col&quot;: 1, &quot;row&quot;: 1}], &quot;edges&quot;: [{&quot;from&quot;: &quot;t1&quot;, &quot;to&quot;: &quot;la&quot;, &quot;label&quot;: &quot;holds&quot;}, {&quot;from&quot;: &quot;t1&quot;, &quot;to&quot;: &quot;lb&quot;, &quot;dashed&quot;: true, &quot;label&quot;: &quot;waits&quot;}, {&quot;from&quot;: &quot;t2&quot;, &quot;to&quot;: &quot;lb&quot;, &quot;label&quot;: &quot;holds&quot;}, {&quot;from&quot;: &quot;t2&quot;, &quot;to&quot;: &quot;la&quot;, &quot;dashed&quot;: true, &quot;label&quot;: &quot;waits&quot;}], &quot;notes&quot;: [&quot;Fix: always acquire locks in a consistent global order (e.g. Lock A → Lock B, or sort by account ID).&quot;], &quot;steps&quot;: [{&quot;nodes&quot;: [&quot;t1&quot;, &quot;la&quot;, &quot;t2&quot;, &quot;lb&quot;], &quot;edges&quot;: [0, 2], &quot;text&quot;: &quot;Thread 1 acquires Lock A while Thread 2 acquires Lock B.&quot;}, {&quot;nodes&quot;: [&quot;t1&quot;, &quot;lb&quot;, &quot;t2&quot;, &quot;la&quot;], &quot;edges&quot;: [1, 3], &quot;text&quot;: &quot;Both block waiting for each other forever — circular wait deadlock!&quot;}]}" data-ascii=""></div>
+<p>Four conditions: mutual exclusion, hold and wait, no preemption, circular wait. Break any one.</p>
+<p><strong>Example:</strong> Thread A locks <code>acc1</code> then <code>acc2</code>. Thread B locks <code>acc2</code> then <code>acc1</code>.</p>
+<p><strong>Fix: consistent lock ordering:</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">void</span> transfer(Account from, Account to, <span class="tok-kw">double</span> amt) {
+    Account first  = from.id &lt; to.id ? from : to;
+    Account second = from.id &lt; to.id ? to : from;
+    <span class="tok-kw">synchronized</span> (first) {
+        <span class="tok-kw">synchronized</span> (second) {
+            from.debit(amt);
+            to.credit(amt);
+        }
+    }
+}</code></pre></div>
+<p>Other fixes: <code>tryLock</code> with timeout, lock a single coarser resource.</p>
+<h3 id="78-optimistic-vs-pessimistic">7.8 Optimistic vs pessimistic<a class="heading-anchor" href="#78-optimistic-vs-pessimistic" aria-label="Link to section">#</a></h3>
+<div class="diagram-mount" data-spec="{&quot;type&quot;: &quot;sequence&quot;, &quot;title&quot;: &quot;Optimistic Locking (Version Check) Flow&quot;, &quot;actors&quot;: [{&quot;id&quot;: &quot;u1&quot;, &quot;label&quot;: &quot;User A&quot;, &quot;role&quot;: &quot;client&quot;}, {&quot;id&quot;: &quot;db&quot;, &quot;label&quot;: &quot;Row (version=1)&quot;, &quot;role&quot;: &quot;db&quot;}, {&quot;id&quot;: &quot;u2&quot;, &quot;label&quot;: &quot;User B&quot;, &quot;role&quot;: &quot;client&quot;}], &quot;messages&quot;: [{&quot;tag&quot;: &quot;1&quot;, &quot;from&quot;: &quot;u1&quot;, &quot;to&quot;: &quot;db&quot;, &quot;label&quot;: &quot;SELECT (sees v=1)&quot;}, {&quot;tag&quot;: &quot;2&quot;, &quot;from&quot;: &quot;u2&quot;, &quot;to&quot;: &quot;db&quot;, &quot;label&quot;: &quot;SELECT (sees v=1)&quot;}, {&quot;tag&quot;: &quot;3&quot;, &quot;from&quot;: &quot;u1&quot;, &quot;to&quot;: &quot;db&quot;, &quot;label&quot;: &quot;UPDATE SET v=2 WHERE v=1  → 1 row ✓&quot;}, {&quot;tag&quot;: &quot;4&quot;, &quot;from&quot;: &quot;u2&quot;, &quot;to&quot;: &quot;db&quot;, &quot;label&quot;: &quot;UPDATE SET v=2 WHERE v=1  → 0 rows ✗&quot;, &quot;dashed&quot;: true}, {&quot;tag&quot;: &quot;5&quot;, &quot;note&quot;: true, &quot;label&quot;: &quot;User B catches conflict, retries or shows error&quot;, &quot;kind&quot;: &quot;warn&quot;}], &quot;steps&quot;: [{&quot;nodes&quot;: [&quot;u1&quot;, &quot;u2&quot;, &quot;db&quot;], &quot;edges&quot;: [0, 1], &quot;text&quot;: &quot;Both users read the same record at version 1 with no lock held.&quot;}, {&quot;nodes&quot;: [&quot;u1&quot;, &quot;db&quot;], &quot;edges&quot;: [2], &quot;text&quot;: &quot;User A commits first and atomically bumps version from 1 to 2.&quot;}, {&quot;nodes&quot;: [&quot;u2&quot;, &quot;db&quot;], &quot;edges&quot;: [3, 4], &quot;text&quot;: &quot;User B&#x27;s update matches 0 rows — conflict detected without blocking reads.&quot;}]}" data-ascii=""></div>
+<ul>
+<li><strong>Pessimistic:</strong> lock first, then work. Safe, lower throughput. Good for high contention.
+</li>
+<li><strong>Optimistic:</strong> work, then verify nothing changed (version number or CAS), retry on conflict. Good for low contention.
+</li></ul>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-cm">// optimistic via version</span>
+<span class="tok-kw">boolean</span> update(Item item, <span class="tok-kw">int</span> expectedVersion, <span class="tok-kw">int</span> newQty) {
+    <span class="tok-kw">synchronized</span> (item) {
+        <span class="tok-kw">if</span> (item.version != expectedVersion) <span class="tok-kw">return</span> <span class="tok-kw">false</span>;   <span class="tok-cm">// someone else changed it</span>
+        item.qty = newQty; item.version++;
+        <span class="tok-kw">return</span> <span class="tok-kw">true</span>;
+    }
+}</code></pre></div>
+<h3 id="79-temporary-holds-with-ttl-seat-booking">7.9 Temporary holds with TTL (seat booking)<a class="heading-anchor" href="#79-temporary-holds-with-ttl-seat-booking" aria-label="Link to section">#</a></h3>
+<p>Pattern: <code>AVAILABLE -&gt; HELD (with expiry) -&gt; BOOKED</code>.</p>
+<ul>
+<li>On hold, atomically set <code>heldBy</code> and <code>expiresAt</code> if the seat is <code>AVAILABLE</code> or its hold has expired.
+</li>
+<li>On payment success, convert <code>HELD</code> to <code>BOOKED</code> only if <code>heldBy</code> matches and the hold has not expired.
+</li>
+<li>A background job (or lazy check on read) releases expired holds.
+</li></ul>
+<h3 id="710-idempotency">7.10 Idempotency<a class="heading-anchor" href="#710-idempotency" aria-label="Link to section">#</a></h3>
+<p>A retried request must not cause a duplicate effect (double charge). Use an idempotency key, store the result per key, and return the stored result on repeat.</p>
+<h3 id="711-immutability-as-a-safety-tool">7.11 Immutability as a safety tool<a class="heading-anchor" href="#711-immutability-as-a-safety-tool" aria-label="Link to section">#</a></h3>
+<p>Immutable objects need no locks. Prefer them for messages, events, and value objects.</p>
+<h3 id="712-concurrency-interview-questions">7.12 Concurrency interview questions<a class="heading-anchor" href="#712-concurrency-interview-questions" aria-label="Link to section">#</a></h3>
+<p><strong>Q1. <code>synchronized</code> vs <code>ReentrantLock</code>?</strong> <code>ReentrantLock</code> adds <code>tryLock</code>, timeouts, interruptible waits, fairness, and multiple conditions. <code>synchronized</code> is simpler and releases automatically.</p>
+<p><strong>Q2. Is <code>ConcurrentHashMap</code> fully thread safe for compound operations?</strong> Individual operations are atomic, but check-then-act sequences are not. Use atomic methods like <code>computeIfAbsent</code>.</p>
+<p><strong>Q3. How do you prevent two users from booking the same seat?</strong> Make the state change atomic: <code>synchronized</code> on the seat or a CAS on its state (<code>AVAILABLE -&gt; HELD</code>). In a database, use a conditional update (<code>UPDATE ... WHERE status=&#x27;AVAILABLE&#x27;</code>) or a row lock.</p>
+<p><strong>Q4. What is the difference between <code>wait()</code> and <code>sleep()</code>?</strong> <code>wait()</code> releases the monitor and waits for <code>notify</code>. <code>sleep()</code> pauses the thread and keeps any locks.</p>
+<p><strong>Q5. What causes deadlock and how do you avoid it?</strong> Circular wait on locks. Avoid with a global lock order, <code>tryLock</code> with timeout, or fewer locks.</p>
+<p><strong>Q6. Fine-grained vs coarse-grained locking?</strong> Coarse (one lock for the whole structure) is simple but limits parallelism. Fine (per entity) allows parallelism but raises deadlock and complexity risk.</p>
+<p><strong>Q7. How would you make an LRU cache thread safe?</strong> Simplest: guard <code>get</code> and <code>put</code> with one lock (note <code>get</code> mutates order). Better: segment the cache by key hash with a lock per segment.</p>
+<p><strong>Q8. What is a thread-safe lazy singleton?</strong> Holder idiom or double-checked locking with <code>volatile</code>.</p>
+<p><strong>Q9. What is false sharing / starvation / livelock?</strong> False sharing: threads on different variables slow each other because they share a CPU cache line. Starvation: a thread never gets the resource. Livelock: threads keep reacting to each other and make no progress.</p>
+<h3 id="713-more-java-concurrency-tools">7.13 More Java concurrency tools<a class="heading-anchor" href="#713-more-java-concurrency-tools" aria-label="Link to section">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>Tool</th><th>What it does</th><th>Example use</th></tr></thead><tbody><tr><td><code>CountDownLatch</code></td><td>Threads wait until a count reaches zero (one-time)</td><td>Start a test after N workers are ready; wait for N tasks to finish</td></tr><tr><td><code>CyclicBarrier</code></td><td>N threads wait for each other, then all continue (reusable)</td><td>Phased simulations, parallel computations in rounds</td></tr><tr><td><code>Semaphore</code></td><td>Limit concurrent access to N permits</td><td>Connection pool size, limit concurrent calls to a slow API</td></tr><tr><td><code>ReadWriteLock</code></td><td>Many readers or one writer</td><td>Read-heavy caches, config</td></tr><tr><td><code>Condition</code></td><td><code>await</code>/<code>signal</code> tied to a <code>Lock</code> (like wait/notify, but multiple conditions)</td><td>Bounded buffer with &quot;notFull&quot; and &quot;notEmpty&quot;</td></tr><tr><td><code>CompletableFuture</code></td><td>Compose async tasks (<code>thenApply</code>, <code>thenCompose</code>, <code>allOf</code>, <code>exceptionally</code>)</td><td>Call 3 services in parallel and combine results</td></tr><tr><td><code>ThreadLocal</code></td><td>Per-thread value</td><td>Request context, <code>SimpleDateFormat</code> per thread. <strong>Must</strong> <code>remove()</code> in thread pools, or values leak to the next request</td></tr><tr><td><code>ExecutorService</code></td><td>Thread pool</td><td>Run tasks without creating threads per task</td></tr><tr><td><code>ScheduledExecutorService</code></td><td>Delayed/periodic tasks</td><td>Expiry cleanup, heartbeats</td></tr><tr><td><code>ForkJoinPool</code></td><td>Work-stealing pool for divide-and-conquer</td><td>Parallel streams, recursive tasks</td></tr><tr><td>Virtual threads (Java 21)</td><td>Cheap threads managed by the JVM</td><td>Many blocking I/O tasks (one virtual thread per request)</td></tr></tbody></table></div>
+<p><strong>CompletableFuture example: parallel calls with a timeout</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code>ExecutorService io = Executors.newFixedThreadPool(<span class="tok-num">16</span>);
+CompletableFuture&lt;User&gt; user   = CompletableFuture.supplyAsync(() -&gt; userClient.get(id), io);
+CompletableFuture&lt;List&lt;Order&gt;&gt; orders = CompletableFuture.supplyAsync(() -&gt; orderClient.list(id), io);
+CompletableFuture&lt;Recs&gt; recs = CompletableFuture.supplyAsync(() -&gt; recClient.get(id), io)
+        .completeOnTimeout(Recs.empty(), <span class="tok-num">200</span>, TimeUnit.MILLISECONDS)     <span class="tok-cm">// fallback if slow</span>
+        .exceptionally(ex -&gt; Recs.empty());                               <span class="tok-cm">// fallback on error</span>
+
+Profile p = CompletableFuture.allOf(user, orders, recs)
+        .thenApply(v -&gt; <span class="tok-kw">new</span> Profile(user.join(), orders.join(), recs.join()))
+        .get(<span class="tok-num">1</span>, TimeUnit.SECONDS);</code></pre></div>
+<p>Use a dedicated executor for blocking I/O (not the common pool).</p>
+<h3 id="714-classic-concurrency-coding-problems-asked-in-lldmachine-coding-rounds">7.14 Classic concurrency coding problems (asked in LLD/machine coding rounds)<a class="heading-anchor" href="#714-classic-concurrency-coding-problems-asked-in-lldmachine-coding-rounds" aria-label="Link to section">#</a></h3>
+<h4 id="7141-print-odd-and-even-numbers-with-two-threads-in-order">7.14.1 Print odd and even numbers with two threads in order<a class="heading-anchor" href="#7141-print-odd-and-even-numbers-with-two-threads-in-order" aria-label="Link to section">#</a></h4>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">class</span> OddEvenPrinter {
+    <span class="tok-kw">private</span> <span class="tok-kw">int</span> n = <span class="tok-num">1</span>;
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> <span class="tok-kw">int</span> max;
+    OddEvenPrinter(<span class="tok-kw">int</span> max) { <span class="tok-kw">this</span>.max = max; }
+
+    <span class="tok-kw">synchronized</span> <span class="tok-kw">void</span> print(<span class="tok-kw">boolean</span> odd) <span class="tok-kw">throws</span> InterruptedException {
+        <span class="tok-kw">while</span> (n &lt;= max) {
+            <span class="tok-kw">while</span> (n &lt;= max &amp;&amp; (n % <span class="tok-num">2</span> == <span class="tok-num">1</span>) != odd) wait();   <span class="tok-cm">// not my turn</span>
+            <span class="tok-kw">if</span> (n &lt;= max) { System.out.println(Thread.currentThread().getName() + <span class="tok-str">&quot;: &quot;</span> + n++); }
+            notifyAll();
+        }
+    }
+    <span class="tok-kw">public</span> <span class="tok-kw">static</span> <span class="tok-kw">void</span> main(String[] a) {
+        OddEvenPrinter p = <span class="tok-kw">new</span> OddEvenPrinter(<span class="tok-num">10</span>);
+        <span class="tok-kw">new</span> Thread(() -&gt; { <span class="tok-kw">try</span> { p.print(<span class="tok-kw">true</span>);  } <span class="tok-kw">catch</span> (InterruptedException e) { } }, <span class="tok-str">&quot;odd&quot;</span>).start();
+        <span class="tok-kw">new</span> Thread(() -&gt; { <span class="tok-kw">try</span> { p.print(<span class="tok-kw">false</span>); } <span class="tok-kw">catch</span> (InterruptedException e) { } }, <span class="tok-str">&quot;even&quot;</span>).start();
+    }
+}</code></pre></div>
+<p>Key points: always <code>wait()</code> inside a <code>while</code> loop (spurious wakeups), use <code>notifyAll()</code> when several conditions share a monitor.</p>
+<h4 id="7142-bounded-blocking-queue-implement-arrayblockingqueue">7.14.2 Bounded blocking queue (implement <code>ArrayBlockingQueue</code>)<a class="heading-anchor" href="#7142-bounded-blocking-queue-implement-arrayblockingqueue" aria-label="Link to section">#</a></h4>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">class</span> BoundedBlockingQueue&lt;T&gt; {
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> Object[] items;
+    <span class="tok-kw">private</span> <span class="tok-kw">int</span> head, tail, count;
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> ReentrantLock lock = <span class="tok-kw">new</span> ReentrantLock();
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> Condition notFull = lock.newCondition();
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> Condition notEmpty = lock.newCondition();
+
+    BoundedBlockingQueue(<span class="tok-kw">int</span> capacity) { items = <span class="tok-kw">new</span> Object[capacity]; }
+
+    <span class="tok-kw">void</span> put(T item) <span class="tok-kw">throws</span> InterruptedException {
+        lock.lock();
+        <span class="tok-kw">try</span> {
+            <span class="tok-kw">while</span> (count == items.length) notFull.await();
+            items[tail] = item; tail = (tail + <span class="tok-num">1</span>) % items.length; count++;
+            notEmpty.signal();
+        } <span class="tok-kw">finally</span> { lock.unlock(); }
+    }
+
+    @SuppressWarnings(<span class="tok-str">&quot;unchecked&quot;</span>)
+    T take() <span class="tok-kw">throws</span> InterruptedException {
+        lock.lock();
+        <span class="tok-kw">try</span> {
+            <span class="tok-kw">while</span> (count == <span class="tok-num">0</span>) notEmpty.await();
+            T item = (T) items[head]; items[head] = <span class="tok-kw">null</span>; head = (head + <span class="tok-num">1</span>) % items.length; count--;
+            notFull.signal();
+            <span class="tok-kw">return</span> item;
+        } <span class="tok-kw">finally</span> { lock.unlock(); }
+    }
+}</code></pre></div>
+<p>Follow-ups: add <code>offer(item, timeout)</code> using <code>notFull.awaitNanos</code>, and explain why two conditions beat one <code>notifyAll</code>.</p>
+<h4 id="7143-thread-safe-connection-pool-with-a-semaphore">7.14.3 Thread-safe connection pool with a Semaphore<a class="heading-anchor" href="#7143-thread-safe-connection-pool-with-a-semaphore" aria-label="Link to section">#</a></h4>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">class</span> ConnectionPool {
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> BlockingQueue&lt;Connection&gt; idle;
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> Semaphore permits;
+
+    ConnectionPool(List&lt;Connection&gt; conns) {
+        idle = <span class="tok-kw">new</span> LinkedBlockingQueue&lt;&gt;(conns);
+        permits = <span class="tok-kw">new</span> Semaphore(conns.size(), <span class="tok-kw">true</span>);       <span class="tok-cm">// fair</span>
+    }
+    Connection acquire(<span class="tok-kw">long</span> timeoutMs) <span class="tok-kw">throws</span> InterruptedException {
+        <span class="tok-kw">if</span> (!permits.tryAcquire(timeoutMs, TimeUnit.MILLISECONDS)) <span class="tok-kw">throw</span> <span class="tok-kw">new</span> IllegalStateException(<span class="tok-str">&quot;pool exhausted&quot;</span>);
+        <span class="tok-kw">return</span> idle.poll();                                 <span class="tok-cm">// guaranteed available after permit</span>
+    }
+    <span class="tok-kw">void</span> release(Connection c) {
+        <span class="tok-kw">if</span> (c == <span class="tok-kw">null</span>) <span class="tok-kw">return</span>;
+        idle.offer(c);
+        permits.release();
+    }
+}
+<span class="tok-cm">// usage: Connection c = pool.acquire(500); try { ... } finally { pool.release(c); }</span></code></pre></div>
+<p>Real-life note: forgetting <code>release</code> in an error path leaks connections until the pool is exhausted (see production scenarios in the HLD guide).</p>
+<h4 id="7144-custom-read-write-lock-to-explain-the-idea">7.14.4 Custom read-write lock (to explain the idea)<a class="heading-anchor" href="#7144-custom-read-write-lock-to-explain-the-idea" aria-label="Link to section">#</a></h4>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">class</span> SimpleReadWriteLock {
+    <span class="tok-kw">private</span> <span class="tok-kw">int</span> readers = <span class="tok-num">0</span>, writers = <span class="tok-num">0</span>, writeRequests = <span class="tok-num">0</span>;
+    <span class="tok-kw">synchronized</span> <span class="tok-kw">void</span> lockRead() <span class="tok-kw">throws</span> InterruptedException {
+        <span class="tok-kw">while</span> (writers &gt; <span class="tok-num">0</span> || writeRequests &gt; <span class="tok-num">0</span>) wait();     <span class="tok-cm">// writer preference avoids writer starvation</span>
+        readers++;
+    }
+    <span class="tok-kw">synchronized</span> <span class="tok-kw">void</span> unlockRead() { readers--; notifyAll(); }
+    <span class="tok-kw">synchronized</span> <span class="tok-kw">void</span> lockWrite() <span class="tok-kw">throws</span> InterruptedException {
+        writeRequests++;
+        <span class="tok-kw">while</span> (readers &gt; <span class="tok-num">0</span> || writers &gt; <span class="tok-num">0</span>) wait();
+        writeRequests--; writers++;
+    }
+    <span class="tok-kw">synchronized</span> <span class="tok-kw">void</span> unlockWrite() { writers--; notifyAll(); }
+}</code></pre></div>
+<p>In real code use <code>ReentrantReadWriteLock</code>.</p>
+<h4 id="7145-dining-philosophers-deadlock-avoidance">7.14.5 Dining philosophers (deadlock avoidance)<a class="heading-anchor" href="#7145-dining-philosophers-deadlock-avoidance" aria-label="Link to section">#</a></h4>
+<p>Five philosophers, five forks; each needs both neighbors&#x27; forks. If everyone picks the left fork first, everyone waits forever (deadlock).</p>
+<ul>
+<li>Fix 1: <strong>lock ordering</strong>, always pick the lower-numbered fork first (one philosopher effectively picks right first).
+</li>
+<li>Fix 2: allow at most N-1 philosophers to try at once (<code>Semaphore(4)</code>).
+</li>
+<li>Fix 3: <code>tryLock</code> with timeout and back off.
+</li></ul>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">void</span> eat(<span class="tok-kw">int</span> i) {
+    ReentrantLock first = forks[Math.min(i, (i + <span class="tok-num">1</span>) % <span class="tok-num">5</span>)];
+    ReentrantLock second = forks[Math.max(i, (i + <span class="tok-num">1</span>) % <span class="tok-num">5</span>)];
+    first.lock(); <span class="tok-kw">try</span> { second.lock(); <span class="tok-kw">try</span> { <span class="tok-cm">/* eat */</span> } <span class="tok-kw">finally</span> { second.unlock(); } } <span class="tok-kw">finally</span> { first.unlock(); }
+}</code></pre></div>
+<h4 id="7146-thread-safe-counter-per-key-word-counts-from-many-threads">7.14.6 Thread-safe counter per key (word counts from many threads)<a class="heading-anchor" href="#7146-thread-safe-counter-per-key-word-counts-from-many-threads" aria-label="Link to section">#</a></h4>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code>ConcurrentHashMap&lt;String, LongAdder&gt; counts = <span class="tok-kw">new</span> ConcurrentHashMap&lt;&gt;();
+<span class="tok-kw">void</span> <span class="tok-kw">record</span>(String word) { counts.computeIfAbsent(word, k -&gt; <span class="tok-kw">new</span> LongAdder()).increment(); }</code></pre></div>
+<p><code>LongAdder</code> spreads contention across cells and is faster than <code>AtomicLong</code> under heavy writes.</p>
+<h4 id="7147-common-concurrency-bugs-spot-them-in-code-reviews">7.14.7 Common concurrency bugs (spot them in code reviews)<a class="heading-anchor" href="#7147-common-concurrency-bugs-spot-them-in-code-reviews" aria-label="Link to section">#</a></h4>
+<div class="table-wrap"><table><thead><tr><th>Bug</th><th>Example</th><th>Fix</th></tr></thead><tbody><tr><td>Check-then-act race</td><td><code>if (!map.containsKey(k)) map.put(k, v);</code></td><td><code>putIfAbsent</code> / <code>computeIfAbsent</code></td></tr><tr><td>Read-modify-write race</td><td><code>count++</code> on a shared field</td><td><code>AtomicInteger</code>, lock, or <code>LongAdder</code></td></tr><tr><td>Non-thread-safe shared object</td><td>Static <code>SimpleDateFormat</code> used by many threads gives wrong dates</td><td><code>DateTimeFormatter</code> (immutable) or ThreadLocal</td></tr><tr><td>Lazy init race</td><td><code>if (instance == null) instance = new X();</code></td><td>Holder idiom, <code>volatile</code> + double-checked locking</td></tr><tr><td>Deadlock</td><td>Two locks acquired in different orders</td><td>Global lock order, <code>tryLock</code> with timeout</td></tr><tr><td>Holding a lock during I/O</td><td>Network call inside <code>synchronized</code></td><td>Do I/O outside the lock; lock only the state change</td></tr><tr><td>Leaking ThreadLocal</td><td>Request data left in a pooled thread</td><td><code>try { ... } finally { threadLocal.remove(); }</code></td></tr><tr><td>Swallowed exceptions in executors</td><td><code>submit()</code> task throws; nobody calls <code>get()</code></td><td>Check futures, or wrap tasks with logging, use <code>execute</code> + <code>UncaughtExceptionHandler</code></td></tr><tr><td>Unbounded thread creation</td><td><code>new Thread()</code> per request</td><td>Bounded thread pool with a bounded queue and rejection policy</td></tr></tbody></table></div>
+<hr>
+          <footer class="chapter-footer">
+            <div class="complete-row">
+              <span>Finished revising this chapter? Track your progress across the guide.</span>
+              <button class="complete-btn" id="complete-chapter-btn" type="button">○ Mark chapter complete</button>
+            </div>
+            <div class="prev-next"><a class="pn-card prev" href="06-design-patterns.html"><span class="pn-label">← Previous</span><span class="pn-title">6. Design patterns</span></a><a class="pn-card next" href="08-modeling-machine-coding.html"><span class="pn-label">Next →</span><span class="pn-title">8. Modeling &amp; machine coding</span></a></div>
+          </footer>
+        </article>
+        <aside class="toc" aria-label="On this page"><div class="toc-title">On this page</div><a href="#71-core-concepts" class="">7.1 Core concepts</a>
+<a href="#72-locks" class="">7.2 Locks</a>
+<a href="#73-volatile" class="">7.3 volatile</a>
+<a href="#74-concurrent-collections" class="">7.4 Concurrent collections</a>
+<a href="#75-thread-pools" class="">7.5 Thread pools</a>
+<a href="#76-producer-consumer" class="">7.6 Producer-consumer</a>
+<a href="#77-deadlock" class="">7.7 Deadlock</a>
+<a href="#78-optimistic-vs-pessimistic" class="">7.8 Optimistic vs pessimistic</a>
+<a href="#79-temporary-holds-with-ttl-seat-booking" class="">7.9 Temporary holds with TTL (seat booking)</a>
+<a href="#710-idempotency" class="">7.10 Idempotency</a>
+<a href="#711-immutability-as-a-safety-tool" class="">7.11 Immutability as a safety tool</a>
+<a href="#712-concurrency-interview-questions" class="">7.12 Concurrency interview questions</a>
+<a href="#713-more-java-concurrency-tools" class="">7.13 More Java concurrency tools</a>
+<a href="#714-classic-concurrency-coding-problems-asked-in-lldmachine-coding-rounds" class="">7.14 Classic concurrency coding problems (asked in LLD/machine coding rounds)</a>
+<a href="#7141-print-odd-and-even-numbers-with-two-threads-in-order" class="toc-h4">7.14.1 Print odd and even numbers with two threads in order</a>
+<a href="#7142-bounded-blocking-queue-implement-arrayblockingqueue" class="toc-h4">7.14.2 Bounded blocking queue (implement ArrayBlockingQueue)</a>
+<a href="#7143-thread-safe-connection-pool-with-a-semaphore" class="toc-h4">7.14.3 Thread-safe connection pool with a Semaphore</a>
+<a href="#7144-custom-read-write-lock-to-explain-the-idea" class="toc-h4">7.14.4 Custom read-write lock (to explain the idea)</a>
+<a href="#7145-dining-philosophers-deadlock-avoidance" class="toc-h4">7.14.5 Dining philosophers (deadlock avoidance)</a>
+<a href="#7146-thread-safe-counter-per-key-word-counts-from-many-threads" class="toc-h4">7.14.6 Thread-safe counter per key (word counts from many threads)</a>
+<a href="#7147-common-concurrency-bugs-spot-them-in-code-reviews" class="toc-h4">7.14.7 Common concurrency bugs (spot them in code reviews)</a></aside>
+        
+    </main>
+  </div>
+
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/nav.js"></script>
+  <script src="../assets/diagrams.js"></script>
+</body>
+</html>

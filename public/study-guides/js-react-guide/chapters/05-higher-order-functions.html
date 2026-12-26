@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>5. Higher-order functions — JavaScript &amp; React Guide</title>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <script>
+    (function(){
+      var t = localStorage.getItem('js-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+</head>
+<body data-chapter="05-higher-order-functions">
+  <div class="reading-progress" id="reading-progress"></div>
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Toggle menu">☰</button>
+    <a class="topbar-brand" href="../index.html">
+      <span class="brand-badge">JS</span>
+      <span>JavaScript &amp; React · SDE-2</span>
+    </a>
+    <div class="topbar-spacer"></div>
+    <button class="search-trigger js-open-search" type="button" aria-label="Search chapters and diagrams">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Search chapters &amp; diagrams...</span>
+      <kbd>/</kbd>
+    </button>
+    <button class="icon-btn" id="theme-toggle" type="button">🌙 Dark</button>
+  </header>
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+  <div class="shell">
+    <nav class="sidebar" id="sidebar" aria-label="Chapters"></nav>
+    <main class="main">
+        <article class="article">
+          <div class="chapter-meta"><span class="pill">Chapter 5 of 31</span><span class="pill pill-muted">JavaScript Core</span><span class="pill pill-muted">⏱ 2 min read</span></div>
+          <h1>5. Functions: higher-order, currying, composition, memoization</h1>
+          <h3 id="51-functions-are-values">5.1 Functions are values<a class="heading-anchor" href="#51-functions-are-values" aria-label="Link to section">#</a></h3>
+<p>Functions can be stored, passed as arguments, and returned. A <strong>higher-order function</strong> takes or returns a function (<code>map</code>, <code>filter</code>, <code>debounce</code>, <code>withAuth(Component)</code>).</p>
+<h3 id="52-pure-functions-and-side-effects">5.2 Pure functions and side effects<a class="heading-anchor" href="#52-pure-functions-and-side-effects" aria-label="Link to section">#</a></h3>
+<ul>
+<li><strong>Pure:</strong> same input → same output, no side effects (no mutation, no I/O). Easy to test and memoize. Reducers and React render functions should be pure.
+</li>
+<li><strong>Side effects:</strong> network calls, DOM changes, timers, logging, mutating arguments. Put them in event handlers or effects.
+</li></ul>
+<h3 id="53-currying-implement-it">5.3 Currying (implement it)<a class="heading-anchor" href="#53-currying-implement-it" aria-label="Link to section">#</a></h3>
+<p>Transforming <code>f(a, b, c)</code> into <code>f(a)(b)(c)</code> (or any grouping).</p>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">function</span> curry(fn) {
+  <span class="tok-kw">return</span> <span class="tok-kw">function</span> curried(...args) {
+    <span class="tok-kw">if</span> (args.length &gt;= fn.length) <span class="tok-kw">return</span> fn.apply(<span class="tok-kw">this</span>, args);
+    <span class="tok-kw">return</span> (...next) =&gt; curried.apply(<span class="tok-kw">this</span>, [...args, ...next]);
+  };
+}
+<span class="tok-kw">const</span> add3 = curry((a, b, c) =&gt; a + b + c);
+add3(<span class="tok-num">1</span>)(<span class="tok-num">2</span>)(<span class="tok-num">3</span>); add3(<span class="tok-num">1</span>, <span class="tok-num">2</span>)(<span class="tok-num">3</span>); add3(<span class="tok-num">1</span>)(<span class="tok-num">2</span>, <span class="tok-num">3</span>);   <span class="tok-cm">// all 6</span></code></pre></div>
+<p><strong>Infinite currying</strong> (<code>sum(1)(2)(3)()</code>):</p>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">const</span> sum = a =&gt; b =&gt; b === <span class="tok-kw">undefined</span> ? a : sum(a + b);
+sum(<span class="tok-num">1</span>)(<span class="tok-num">2</span>)(<span class="tok-num">3</span>)();   <span class="tok-cm">// 6</span></code></pre></div>
+<p><strong>Uses:</strong> configuration (<code>const logError = log(&#x27;error&#x27;)</code>), building reusable selectors and event handlers.</p>
+<h3 id="54-composition-and-pipe">5.4 Composition and pipe<a class="heading-anchor" href="#54-composition-and-pipe" aria-label="Link to section">#</a></h3>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">const</span> compose = (...fns) =&gt; x =&gt; fns.reduceRight((v, f) =&gt; f(v), x);   <span class="tok-cm">// right to left</span>
+<span class="tok-kw">const</span> pipe = (...fns) =&gt; x =&gt; fns.reduce((v, f) =&gt; f(v), x);            <span class="tok-cm">// left to right</span>
+<span class="tok-kw">const</span> slug = pipe(s =&gt; s.trim(), s =&gt; s.toLowerCase(), s =&gt; s.replace(/\s+/g, <span class="tok-str">&#x27;-&#x27;</span>));
+slug(<span class="tok-str">&#x27;  Hello World &#x27;</span>);   <span class="tok-cm">// &#x27;hello-world&#x27;</span></code></pre></div>
+<h3 id="55-memoization">5.5 Memoization<a class="heading-anchor" href="#55-memoization" aria-label="Link to section">#</a></h3>
+<p>Cache results of pure functions by arguments.</p>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">function</span> memoize(fn, keyFn = (...a) =&gt; JSON.stringify(a)) {
+  <span class="tok-kw">const</span> cache = <span class="tok-kw">new</span> Map();
+  <span class="tok-kw">return</span> <span class="tok-kw">function</span> (...args) {
+    <span class="tok-kw">const</span> k = keyFn(...args);
+    <span class="tok-kw">if</span> (!cache.has(k)) cache.set(k, fn.apply(<span class="tok-kw">this</span>, args));
+    <span class="tok-kw">return</span> cache.get(k);
+  };
+}
+<span class="tok-kw">const</span> slowSquare = n =&gt; { <span class="tok-kw">for</span> (<span class="tok-kw">let</span> i = <span class="tok-num">0</span>; i &lt; 1e7; i++); <span class="tok-kw">return</span> n * n; };
+<span class="tok-kw">const</span> fastSquare = memoize(slowSquare);</code></pre></div>
+<p>Watch out: unbounded caches leak memory (add a size limit / LRU), <code>JSON.stringify</code> keys fail for functions and circular objects, and memoizing impure functions gives wrong results.</p>
+<h3 id="56-once">5.6 <code>once</code><a class="heading-anchor" href="#56-once" aria-label="Link to section">#</a></h3>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">function</span> once(fn) {
+  <span class="tok-kw">let</span> called = <span class="tok-kw">false</span>, result;
+  <span class="tok-kw">return</span> <span class="tok-kw">function</span> (...args) {
+    <span class="tok-kw">if</span> (!called) { called = <span class="tok-kw">true</span>; result = fn.apply(<span class="tok-kw">this</span>, args); }
+    <span class="tok-kw">return</span> result;
+  };
+}
+<span class="tok-kw">const</span> init = once(() =&gt; console.log(<span class="tok-str">&#x27;initialized&#x27;</span>));
+init(); init();   <span class="tok-cm">// logs once</span></code></pre></div>
+<hr>
+          <footer class="chapter-footer">
+            <div class="complete-row"><span>Finished revising this chapter? Track your progress across the guide.</span><button class="complete-btn" id="complete-chapter-btn" type="button">○ Mark chapter complete</button></div>
+            <div class="prev-next"><a class="pn-card prev" href="04-this-prototypes-classes.html"><span class="pn-label">← Previous</span><span class="pn-title">4. this, prototypes &amp; classes</span></a><a class="pn-card next" href="06-async-javascript-in-depth.html"><span class="pn-label">Next →</span><span class="pn-title">6. Async JavaScript in depth</span></a></div>
+          </footer>
+        </article><aside class="toc" aria-label="On this page"><div class="toc-title">On this page</div><a href="#51-functions-are-values" class="">5.1 Functions are values</a>
+<a href="#52-pure-functions-and-side-effects" class="">5.2 Pure functions and side effects</a>
+<a href="#53-currying-implement-it" class="">5.3 Currying (implement it)</a>
+<a href="#54-composition-and-pipe" class="">5.4 Composition and pipe</a>
+<a href="#55-memoization" class="">5.5 Memoization</a>
+<a href="#56-once" class="">5.6 once</a></aside></main>
+  </div>
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/nav.js"></script>
+  <script src="../assets/diagrams.js"></script>
+</body>
+</html>

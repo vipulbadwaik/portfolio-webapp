@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>16. Hooks in depth — JavaScript &amp; React Guide</title>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <script>
+    (function(){
+      var t = localStorage.getItem('js-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+</head>
+<body data-chapter="16-hooks-in-depth">
+  <div class="reading-progress" id="reading-progress"></div>
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Toggle menu">☰</button>
+    <a class="topbar-brand" href="../index.html">
+      <span class="brand-badge">JS</span>
+      <span>JavaScript &amp; React · SDE-2</span>
+    </a>
+    <div class="topbar-spacer"></div>
+    <button class="search-trigger js-open-search" type="button" aria-label="Search chapters and diagrams">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Search chapters &amp; diagrams...</span>
+      <kbd>/</kbd>
+    </button>
+    <button class="icon-btn" id="theme-toggle" type="button">🌙 Dark</button>
+  </header>
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+  <div class="shell">
+    <nav class="sidebar" id="sidebar" aria-label="Chapters"></nav>
+    <main class="main">
+        <article class="article">
+          <div class="chapter-meta"><span class="pill">Chapter 16 of 31</span><span class="pill pill-muted">React Deep Dive</span><span class="pill pill-muted">⏱ 6 min read</span><span class="pill pill-success">⚡ 1 animated diagram</span></div>
+          <h1>16. Hooks in depth</h1>
+          <h3 id="161-rules-of-hooks-and-why">16.1 Rules of hooks (and why)<a class="heading-anchor" href="#161-rules-of-hooks-and-why" aria-label="Link to section">#</a></h3>
+<ol>
+<li>Call hooks only at the <strong>top level</strong> (not in loops, conditions, or nested functions).
+</li>
+<li>Call hooks only from <strong>React function components or custom hooks</strong>.
+</li></ol>
+<p><strong>Why:</strong> React identifies each hook by its <strong>call order</strong> during render (stored as a list on the fiber). Conditional calls would shift the order and mix up state between hooks.</p>
+<h3 id="162-usestate">16.2 <code>useState</code><a class="heading-anchor" href="#162-usestate" aria-label="Link to section">#</a></h3>
+<div class="code-card"><div class="code-header"><span class="code-lang">jsx</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">const</span> [items, setItems] = useState(() =&gt; loadFromStorage());   <span class="tok-cm">// lazy initializer: runs only on mount</span>
+setItems(prev =&gt; [...prev, item]);                             <span class="tok-cm">// functional update: uses latest state</span></code></pre></div>
+<ul>
+<li>Setting the <strong>same value</strong> (by <code>Object.is</code>) bails out of re-rendering.
+</li>
+<li>Updating objects/arrays requires new references (no mutation).
+</li>
+<li><strong>Stale closure fix:</strong> in intervals and async callbacks, use functional updates or a ref.
+</li></ul>
+<div class="code-card"><div class="code-header"><span class="code-lang">jsx</span><button class="copy-btn" type="button">Copy</button></div><pre><code>useEffect(() =&gt; {
+  <span class="tok-kw">const</span> id = setInterval(() =&gt; setSeconds(s =&gt; s + <span class="tok-num">1</span>), <span class="tok-num">1000</span>);   <span class="tok-cm">// not setSeconds(seconds + 1)</span>
+  <span class="tok-kw">return</span> () =&gt; clearInterval(id);
+}, []);</code></pre></div>
+<h3 id="163-useeffect-synchronizing-with-external-systems">16.3 <code>useEffect</code> (synchronizing with external systems)<a class="heading-anchor" href="#163-useeffect-synchronizing-with-external-systems" aria-label="Link to section">#</a></h3>
+<div class="diagram-mount" data-spec="{&quot;type&quot;: &quot;arch&quot;, &quot;title&quot;: &quot;useEffect Lifecycle &amp; Cleanup Flow&quot;, &quot;nodeW&quot;: 176, &quot;colGap&quot;: 56, &quot;rowGap&quot;: 44, &quot;nodes&quot;: [{&quot;id&quot;: &quot;m&quot;, &quot;label&quot;: &quot;1. Mount &amp; Paint&quot;, &quot;sub&quot;: &quot;Initial UI visible&quot;, &quot;role&quot;: &quot;client&quot;, &quot;col&quot;: 0, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;fx&quot;, &quot;label&quot;: &quot;2. Run Effect&quot;, &quot;sub&quot;: &quot;Subscribe / fetch / timer&quot;, &quot;role&quot;: &quot;service&quot;, &quot;col&quot;: 1, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;dep&quot;, &quot;label&quot;: &quot;3. Dep Changed&quot;, &quot;sub&quot;: &quot;Object.is check failed&quot;, &quot;role&quot;: &quot;queue&quot;, &quot;col&quot;: 2, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;cl&quot;, &quot;label&quot;: &quot;4. Run Cleanup&quot;, &quot;sub&quot;: &quot;Abort / unsubscribe old&quot;, &quot;role&quot;: &quot;cache&quot;, &quot;col&quot;: 1, &quot;row&quot;: 1}], &quot;edges&quot;: [{&quot;from&quot;: &quot;m&quot;, &quot;to&quot;: &quot;fx&quot;}, {&quot;from&quot;: &quot;fx&quot;, &quot;to&quot;: &quot;dep&quot;}, {&quot;from&quot;: &quot;dep&quot;, &quot;to&quot;: &quot;cl&quot;}, {&quot;from&quot;: &quot;cl&quot;, &quot;to&quot;: &quot;fx&quot;, &quot;dashed&quot;: true, &quot;label&quot;: &quot;re-run&quot;}], &quot;steps&quot;: [{&quot;nodes&quot;: [&quot;m&quot;, &quot;fx&quot;], &quot;edges&quot;: [0], &quot;text&quot;: &quot;Effect runs after the browser paints so it never blocks the initial render.&quot;}, {&quot;nodes&quot;: [&quot;dep&quot;, &quot;cl&quot;], &quot;edges&quot;: [1, 2], &quot;text&quot;: &quot;Before re-running on dependency change (or on unmount), React calls your cleanup function first.&quot;}, {&quot;nodes&quot;: [&quot;cl&quot;, &quot;fx&quot;], &quot;edges&quot;: [3], &quot;text&quot;: &quot;Then the effect runs again with fresh closure values.&quot;}]}" data-ascii=""></div>
+<div class="code-card"><div class="code-header"><span class="code-lang">jsx</span><button class="copy-btn" type="button">Copy</button></div><pre><code>useEffect(() =&gt; {
+  <span class="tok-kw">const</span> conn = createConnection(roomId);       <span class="tok-cm">// setup</span>
+  conn.connect();
+  <span class="tok-kw">return</span> () =&gt; conn.disconnect();              <span class="tok-cm">// cleanup: before next run and on unmount</span>
+}, [roomId]);                                  <span class="tok-cm">// re-run when roomId changes</span></code></pre></div>
+<div class="table-wrap"><table><thead><tr><th>Dependency array</th><th>Runs</th></tr></thead><tbody><tr><td>Omitted</td><td>After every render</td></tr><tr><td><code>[]</code></td><td>After mount (cleanup on unmount)</td></tr><tr><td><code>[a, b]</code></td><td>After mount and whenever <code>a</code> or <code>b</code> changes (<code>Object.is</code> comparison)</td></tr></tbody></table></div>
+<p><strong>When you do NOT need an effect (very common interview topic)</strong></p>
+<div class="table-wrap"><table><thead><tr><th>Instead of an effect for...</th><th>Do this</th></tr></thead><tbody><tr><td>Computing derived data from props/state</td><td>Compute during render (<code>useMemo</code> if expensive)</td></tr><tr><td>Resetting state when a prop changes</td><td>Use a <code>key</code> on the component</td></tr><tr><td>Responding to a user event (submit, click)</td><td>Put the logic in the event handler</td></tr><tr><td>Notifying the parent of a change</td><td>Call the parent callback in the same event handler</td></tr><tr><td>Fetching data</td><td>A data library (React Query) or framework loader; effects are a last resort</td></tr><tr><td>Subscribing to an external store</td><td><code>useSyncExternalStore</code></td></tr></tbody></table></div>
+<p><strong>Effect pitfalls</strong></p>
+<ul>
+<li><strong>Missing dependencies</strong> → stale values; <strong>object/function dependencies</strong> recreated every render → effect runs every render (infinite loops if it sets state).
+</li>
+<li><strong>Race conditions</strong> in fetch effects → use an <code>ignore</code> flag or AbortController:
+</li></ul>
+<div class="code-card"><div class="code-header"><span class="code-lang">jsx</span><button class="copy-btn" type="button">Copy</button></div><pre><code>useEffect(() =&gt; {
+  <span class="tok-kw">let</span> ignore = <span class="tok-kw">false</span>;
+  fetchUser(id).then(u =&gt; { <span class="tok-kw">if</span> (!ignore) setUser(u); });
+  <span class="tok-kw">return</span> () =&gt; { ignore = <span class="tok-kw">true</span>; };
+}, [id]);</code></pre></div>
+<ul>
+<li><strong>Strict Mode (dev)</strong> mounts → unmounts → mounts each component to reveal missing cleanup. If your effect breaks when run twice, it lacks cleanup.
+</li></ul>
+<h3 id="164-uselayouteffect">16.4 <code>useLayoutEffect</code><a class="heading-anchor" href="#164-uselayouteffect" aria-label="Link to section">#</a></h3>
+<p>Runs synchronously after DOM mutations, <strong>before</strong> the browser paints. Use it to measure layout and synchronously adjust (tooltip positioning) to avoid flicker. It blocks painting, so keep it short. Prefer <code>useEffect</code> otherwise. On the server it warns (no layout); use <code>useEffect</code> or <code>useIsomorphicLayoutEffect</code>.</p>
+<h3 id="165-useref">16.5 <code>useRef</code><a class="heading-anchor" href="#165-useref" aria-label="Link to section">#</a></h3>
+<ul>
+<li>A mutable box <code>{ current }</code> that persists across renders and <strong>does not trigger re-renders</strong> when changed.
+</li>
+<li>Uses: DOM references (<code>ref={inputRef}</code> → <code>inputRef.current.focus()</code>), storing timer IDs, previous values, latest callback, instance-like variables.
+</li></ul>
+<div class="code-card"><div class="code-header"><span class="code-lang">jsx</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">const</span> latest = useRef(onChange);
+useEffect(() =&gt; { latest.current = onChange; });     <span class="tok-cm">// always holds the latest callback</span></code></pre></div>
+<ul>
+<li>Do not read/write <code>ref.current</code> during render for values that affect output (it breaks purity).
+</li></ul>
+<h3 id="166-usememo-and-usecallback">16.6 <code>useMemo</code> and <code>useCallback</code><a class="heading-anchor" href="#166-usememo-and-usecallback" aria-label="Link to section">#</a></h3>
+<div class="code-card"><div class="code-header"><span class="code-lang">jsx</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">const</span> visible = useMemo(() =&gt; todos.filter(t =&gt; matches(t, filter)), [todos, filter]);   <span class="tok-cm">// memoize a value</span>
+<span class="tok-kw">const</span> handleSelect = useCallback((id) =&gt; setSelected(id), []);                           <span class="tok-cm">// memoize a function</span></code></pre></div>
+<p><strong>When they help</strong></p>
+<ul>
+<li>Expensive computations (filtering/sorting thousands of items).
+</li>
+<li>Passing values/functions to <code>React.memo</code> children (so props stay referentially equal).
+</li>
+<li>Values used as dependencies of other hooks (to avoid effects re-running).
+</li></ul>
+<p><strong>When they do not help:</strong> cheap calculations, children that are not memoized, or values that change every render anyway. Memoization costs memory and comparison time. (The <strong>React Compiler</strong> can auto-memoize, reducing manual use.)</p>
+<h3 id="167-usereducer">16.7 <code>useReducer</code><a class="heading-anchor" href="#167-usereducer" aria-label="Link to section">#</a></h3>
+<p>For complex state transitions or when the next state depends on the previous in many ways.</p>
+<div class="code-card"><div class="code-header"><span class="code-lang">jsx</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">function</span> reducer(state, action) {
+  <span class="tok-kw">switch</span> (action.<span class="tok-kw">type</span>) {
+    <span class="tok-kw">case</span> <span class="tok-str">&#x27;added&#x27;</span>:   <span class="tok-kw">return</span> { ...state, items: [...state.items, action.item] };
+    <span class="tok-kw">case</span> <span class="tok-str">&#x27;removed&#x27;</span>: <span class="tok-kw">return</span> { ...state, items: state.items.filter(i =&gt; i.id !== action.id) };
+    <span class="tok-kw">case</span> <span class="tok-str">&#x27;loading&#x27;</span>: <span class="tok-kw">return</span> { ...state, status: <span class="tok-str">&#x27;loading&#x27;</span> };
+    <span class="tok-kw">default</span>: <span class="tok-kw">throw</span> <span class="tok-kw">new</span> Error(<span class="tok-str">&#x27;Unknown action &#x27;</span> + action.<span class="tok-kw">type</span>);
+  }
+}
+<span class="tok-kw">const</span> [state, dispatch] = useReducer(reducer, { items: [], status: <span class="tok-str">&#x27;idle&#x27;</span> });
+dispatch({ <span class="tok-kw">type</span>: <span class="tok-str">&#x27;added&#x27;</span>, item });</code></pre></div>
+<p>Benefits: logic in one pure function (easy to test), <code>dispatch</code> identity is stable (safe to pass down).</p>
+<h3 id="168-usecontext">16.8 <code>useContext</code><a class="heading-anchor" href="#168-usecontext" aria-label="Link to section">#</a></h3>
+<div class="code-card"><div class="code-header"><span class="code-lang">jsx</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">const</span> ThemeContext = createContext(<span class="tok-str">&#x27;light&#x27;</span>);
+&lt;ThemeContext.Provider value={theme}&gt;&lt;App /&gt;&lt;/ThemeContext.Provider&gt;
+<span class="tok-kw">const</span> theme = useContext(ThemeContext);</code></pre></div>
+<ul>
+<li>All consumers re-render when the provider&#x27;s <code>value</code> changes (by reference). Memoize the value object (<code>useMemo</code>) and split contexts by concern (state vs dispatch, theme vs user).
+</li>
+<li>Context is dependency injection, not a full state manager; for high-frequency updates use a store with selectors.
+</li></ul>
+<h3 id="169-other-hooks">16.9 Other hooks<a class="heading-anchor" href="#169-other-hooks" aria-label="Link to section">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>Hook</th><th>Purpose</th></tr></thead><tbody><tr><td><code>useId</code></td><td>Stable unique IDs that match between server and client (for <code>htmlFor</code>, ARIA attributes)</td></tr><tr><td><code>useTransition</code></td><td>Mark updates as non-urgent: <code>startTransition(() =&gt; setFilter(v))</code>; <code>isPending</code> for UI</td></tr><tr><td><code>useDeferredValue</code></td><td>Defer re-rendering of a value-heavy subtree (<code>const deferred = useDeferredValue(query)</code>)</td></tr><tr><td><code>useSyncExternalStore</code></td><td>Subscribe to external stores safely in concurrent rendering (used by Redux, Zustand)</td></tr><tr><td><code>useImperativeHandle</code></td><td>Customize the instance value exposed to parent refs (<code>focus()</code>, <code>scrollToTop()</code>)</td></tr><tr><td><code>useDebugValue</code></td><td>Label custom hooks in DevTools</td></tr><tr><td><code>useOptimistic</code> (19)</td><td>Show optimistic state while an action is pending</td></tr><tr><td><code>useActionState</code> (19)</td><td>State + pending + result for form actions</td></tr><tr><td><code>useFormStatus</code> (19)</td><td>Pending status of the parent form</td></tr><tr><td><code>use</code> (19)</td><td>Read a promise (with Suspense) or context conditionally</td></tr></tbody></table></div>
+<h3 id="1610-hooks-interview-questions">16.10 Hooks interview questions<a class="heading-anchor" href="#1610-hooks-interview-questions" aria-label="Link to section">#</a></h3>
+<p><strong>Q1. Why can&#x27;t hooks be called conditionally?</strong> React tracks hooks by call order per component; changing the order between renders mismatches stored state.</p>
+<p><strong>Q2. useEffect vs useLayoutEffect?</strong> Both run after DOM updates; useLayoutEffect runs before paint synchronously (for measurements to avoid flicker), useEffect after paint (most side effects).</p>
+<p><strong>Q3. What is a stale closure in hooks and how do you fix it?</strong> A callback captures state from an earlier render and uses outdated values later (intervals, listeners). Fix with functional updates, correct dependencies, or a ref holding the latest value.</p>
+<p><strong>Q4. useMemo vs useCallback?</strong> <code>useMemo(() =&gt; value, deps)</code> caches a computed value; <code>useCallback(fn, deps)</code> caches a function (equivalent to <code>useMemo(() =&gt; fn, deps)</code>).</p>
+<p><strong>Q5. Why does my effect run twice in development?</strong> React Strict Mode intentionally mounts, unmounts, and remounts to surface missing cleanups. It does not happen in production.</p>
+<p><strong>Q6. useRef vs useState?</strong> Changing state re-renders; changing a ref does not. Use refs for values that do not affect rendering (timers, DOM nodes, previous values).</p>
+<p><strong>Q7. How do you avoid unnecessary context re-renders?</strong> Memoize the provider value, split contexts, keep frequently changing values out of broad contexts, or use a selector-based store.</p>
+<hr>
+          <footer class="chapter-footer">
+            <div class="complete-row"><span>Finished revising this chapter? Track your progress across the guide.</span><button class="complete-btn" id="complete-chapter-btn" type="button">○ Mark chapter complete</button></div>
+            <div class="prev-next"><a class="pn-card prev" href="15-react-rendering-model.html"><span class="pn-label">← Previous</span><span class="pn-title">15. React rendering model</span></a><a class="pn-card next" href="17-custom-hooks.html"><span class="pn-label">Next →</span><span class="pn-title">17. Custom hooks</span></a></div>
+          </footer>
+        </article><aside class="toc" aria-label="On this page"><div class="toc-title">On this page</div><a href="#161-rules-of-hooks-and-why" class="">16.1 Rules of hooks (and why)</a>
+<a href="#162-usestate" class="">16.2 useState</a>
+<a href="#163-useeffect-synchronizing-with-external-systems" class="">16.3 useEffect (synchronizing with external systems)</a>
+<a href="#164-uselayouteffect" class="">16.4 useLayoutEffect</a>
+<a href="#165-useref" class="">16.5 useRef</a>
+<a href="#166-usememo-and-usecallback" class="">16.6 useMemo and useCallback</a>
+<a href="#167-usereducer" class="">16.7 useReducer</a>
+<a href="#168-usecontext" class="">16.8 useContext</a>
+<a href="#169-other-hooks" class="">16.9 Other hooks</a>
+<a href="#1610-hooks-interview-questions" class="">16.10 Hooks interview questions</a></aside></main>
+  </div>
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/nav.js"></script>
+  <script src="../assets/diagrams.js"></script>
+</body>
+</html>

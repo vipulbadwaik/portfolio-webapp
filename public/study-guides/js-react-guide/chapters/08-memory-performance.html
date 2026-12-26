@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>8. Memory &amp; performance — JavaScript &amp; React Guide</title>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <script>
+    (function(){
+      var t = localStorage.getItem('js-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+</head>
+<body data-chapter="08-memory-performance">
+  <div class="reading-progress" id="reading-progress"></div>
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Toggle menu">☰</button>
+    <a class="topbar-brand" href="../index.html">
+      <span class="brand-badge">JS</span>
+      <span>JavaScript &amp; React · SDE-2</span>
+    </a>
+    <div class="topbar-spacer"></div>
+    <button class="search-trigger js-open-search" type="button" aria-label="Search chapters and diagrams">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Search chapters &amp; diagrams...</span>
+      <kbd>/</kbd>
+    </button>
+    <button class="icon-btn" id="theme-toggle" type="button">🌙 Dark</button>
+  </header>
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+  <div class="shell">
+    <nav class="sidebar" id="sidebar" aria-label="Chapters"></nav>
+    <main class="main">
+        <article class="article">
+          <div class="chapter-meta"><span class="pill">Chapter 8 of 31</span><span class="pill pill-muted">JavaScript Core</span><span class="pill pill-muted">⏱ 2 min read</span></div>
+          <h1>8. Memory management and performance</h1>
+          <h3 id="81-garbage-collection">8.1 Garbage collection<a class="heading-anchor" href="#81-garbage-collection" aria-label="Link to section">#</a></h3>
+<ul>
+<li>JS engines use <strong>mark-and-sweep</strong>: starting from roots (global object, current call stack, active closures), mark everything reachable; unreachable objects are freed.
+</li>
+<li><strong>Generational GC:</strong> most objects die young; V8 collects the young generation often and cheaply, old generation less often.
+</li>
+<li>Memory leaks happen when objects stay <strong>reachable</strong> unintentionally.
+</li></ul>
+<h3 id="82-common-leaks-in-frontend-apps">8.2 Common leaks in frontend apps<a class="heading-anchor" href="#82-common-leaks-in-frontend-apps" aria-label="Link to section">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>Leak</th><th>Example</th><th>Fix</th></tr></thead><tbody><tr><td>Forgotten listeners</td><td><code>window.addEventListener(&#x27;resize&#x27;, h)</code> never removed</td><td>Remove in cleanup / <code>AbortController</code></td></tr><tr><td>Timers</td><td><code>setInterval</code> running after component unmount</td><td><code>clearInterval</code> in cleanup</td></tr><tr><td>Detached DOM nodes</td><td>JS array holds removed elements</td><td>Drop references; use <code>WeakMap</code> for per-node data</td></tr><tr><td>Closures holding big data</td><td>Callback stored globally closes over a large array</td><td>Avoid capturing big objects; null them out</td></tr><tr><td>Unbounded caches</td><td>Global <code>Map</code> cache grows forever</td><td>LRU limit, TTL, <code>WeakMap</code></td></tr><tr><td>Subscriptions</td><td>WebSocket/store subscriptions not unsubscribed</td><td>Unsubscribe in cleanup</td></tr><tr><td>Object URLs</td><td><code>URL.createObjectURL(file)</code> never revoked</td><td><code>URL.revokeObjectURL(url)</code></td></tr><tr><td>Third-party widgets</td><td>Charts/maps not destroyed</td><td>Call <code>destroy()</code>/<code>remove()</code> on unmount</td></tr></tbody></table></div>
+<p><strong>Finding leaks:</strong> DevTools Memory → take heap snapshot, perform action several times, take another, compare (look for growing counts and &quot;Detached&quot; nodes); Performance monitor for JS heap and DOM node trends.</p>
+<h3 id="83-weakref-and-finalizationregistry">8.3 <code>WeakRef</code> and <code>FinalizationRegistry</code><a class="heading-anchor" href="#83-weakref-and-finalizationregistry" aria-label="Link to section">#</a></h3>
+<p>Advanced: hold an object without preventing GC, and get notified after it is collected. Rarely needed; timing is unpredictable. Prefer explicit cleanup.</p>
+<h3 id="84-performance-tips-at-the-js-level">8.4 Performance tips at the JS level<a class="heading-anchor" href="#84-performance-tips-at-the-js-level" aria-label="Link to section">#</a></h3>
+<ul>
+<li>Avoid layout thrashing (batch DOM reads/writes).
+</li>
+<li>Use <code>Map</code>/<code>Set</code> for frequent lookups (O(1)) instead of <code>array.find</code> in loops (O(n²)).
+</li>
+<li>Reuse expensive objects (<code>Intl.NumberFormat</code> instances, regexes).
+</li>
+<li>Debounce/throttle high-frequency events.
+</li>
+<li>Move heavy computation to Web Workers.
+</li>
+<li>Break long tasks into chunks (yield to the main thread).
+</li></ul>
+<hr>
+          <footer class="chapter-footer">
+            <div class="complete-row"><span>Finished revising this chapter? Track your progress across the guide.</span><button class="complete-btn" id="complete-chapter-btn" type="button">○ Mark chapter complete</button></div>
+            <div class="prev-next"><a class="pn-card prev" href="07-objects-arrays-immutability.html"><span class="pn-label">← Previous</span><span class="pn-title">7. Objects, arrays &amp; immutability</span></a><a class="pn-card next" href="09-dom-events-browser-apis.html"><span class="pn-label">Next →</span><span class="pn-title">9. DOM, events &amp; browser APIs</span></a></div>
+          </footer>
+        </article><aside class="toc" aria-label="On this page"><div class="toc-title">On this page</div><a href="#81-garbage-collection" class="">8.1 Garbage collection</a>
+<a href="#82-common-leaks-in-frontend-apps" class="">8.2 Common leaks in frontend apps</a>
+<a href="#83-weakref-and-finalizationregistry" class="">8.3 WeakRef and FinalizationRegistry</a>
+<a href="#84-performance-tips-at-the-js-level" class="">8.4 Performance tips at the JS level</a></aside></main>
+  </div>
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/nav.js"></script>
+  <script src="../assets/diagrams.js"></script>
+</body>
+</html>

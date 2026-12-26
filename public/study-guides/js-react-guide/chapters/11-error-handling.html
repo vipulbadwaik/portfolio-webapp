@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>11. Error handling — JavaScript &amp; React Guide</title>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <script>
+    (function(){
+      var t = localStorage.getItem('js-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+</head>
+<body data-chapter="11-error-handling">
+  <div class="reading-progress" id="reading-progress"></div>
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Toggle menu">☰</button>
+    <a class="topbar-brand" href="../index.html">
+      <span class="brand-badge">JS</span>
+      <span>JavaScript &amp; React · SDE-2</span>
+    </a>
+    <div class="topbar-spacer"></div>
+    <button class="search-trigger js-open-search" type="button" aria-label="Search chapters and diagrams">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Search chapters &amp; diagrams...</span>
+      <kbd>/</kbd>
+    </button>
+    <button class="icon-btn" id="theme-toggle" type="button">🌙 Dark</button>
+  </header>
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+  <div class="shell">
+    <nav class="sidebar" id="sidebar" aria-label="Chapters"></nav>
+    <main class="main">
+        <article class="article">
+          <div class="chapter-meta"><span class="pill">Chapter 11 of 31</span><span class="pill pill-muted">JavaScript Core</span><span class="pill pill-muted">⏱ 1 min read</span></div>
+          <h1>11. Error handling</h1>
+          <ul>
+<li><code>try/catch/finally</code> for sync code and <code>await</code>; <code>.catch</code> for promise chains.
+</li>
+<li>Throw <code>Error</code> objects (they have <code>stack</code>), not strings. Custom errors:
+</li></ul>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">class</span> ApiError <span class="tok-kw">extends</span> Error {
+  constructor(message, { status, code, retryable } = {}) {
+    <span class="tok-kw">super</span>(message); <span class="tok-kw">this</span>.name = <span class="tok-str">&#x27;ApiError&#x27;</span>; <span class="tok-kw">this</span>.status = status; <span class="tok-kw">this</span>.code = code; <span class="tok-kw">this</span>.retryable = retryable;
+  }
+}</code></pre></div>
+<ul>
+<li>Use <code>cause</code> to keep the original error: <code>throw new Error(&#x27;Could not load profile&#x27;, { cause: err })</code>.
+</li>
+<li>Global handlers: <code>window.addEventListener(&#x27;error&#x27;, ...)</code> and <code>&#x27;unhandledrejection&#x27;</code> for reporting.
+</li>
+<li>In React: error boundaries for render errors (event handler and async errors are not caught by boundaries; handle them in code).
+</li></ul>
+<hr>
+          <footer class="chapter-footer">
+            <div class="complete-row"><span>Finished revising this chapter? Track your progress across the guide.</span><button class="complete-btn" id="complete-chapter-btn" type="button">○ Mark chapter complete</button></div>
+            <div class="prev-next"><a class="pn-card prev" href="10-modules-tooling.html"><span class="pn-label">← Previous</span><span class="pn-title">10. Modules &amp; tooling</span></a><a class="pn-card next" href="12-typescript-for-react.html"><span class="pn-label">Next →</span><span class="pn-title">12. TypeScript for React</span></a></div>
+          </footer>
+        </article></main>
+  </div>
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/nav.js"></script>
+  <script src="../assets/diagrams.js"></script>
+</body>
+</html>

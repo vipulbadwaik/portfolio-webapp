@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>20. More practice problems — HLD SDE-2 Study Guide</title>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <script>
+    (function(){
+      var t = localStorage.getItem('hld-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+</head>
+<body data-chapter="20-more-practice-problems">
+  <div class="reading-progress" id="reading-progress"></div>
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Toggle menu">☰</button>
+    <a class="topbar-brand" href="../index.html">
+      <span class="brand-badge">HLD</span>
+      <span>System Design Guide · SDE-2</span>
+    </a>
+    <div class="topbar-spacer"></div>
+    <button class="search-trigger js-open-search" type="button" aria-label="Search chapters and diagrams">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Search chapters &amp; diagrams...</span>
+      <kbd>/</kbd>
+    </button>
+    <button class="icon-btn" id="theme-toggle" type="button">🌙 Dark</button>
+  </header>
+
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+  <div class="shell">
+    <nav class="sidebar" id="sidebar" aria-label="Chapters"></nav>
+    <main class="main">
+      
+        <article class="article">
+          <div class="chapter-meta">
+            <span class="pill">Chapter 20 of 30</span>
+            <span class="pill pill-muted">Worked Designs &amp; Deep Dives</span>
+            <span class="pill pill-muted">⏱ 2 min read</span>
+            
+          </div>
+          <h1>20. More practice problems (outlines)</h1>
+          <p>Many of these are covered in full in section 23.</p>
+<p>For each: requirements, estimation, API, data model, architecture, and the main deep dive.</p>
+<div class="table-wrap"><table><thead><tr><th>Problem</th><th>Main deep dive</th></tr></thead><tbody><tr><td>Instagram</td><td>Media upload via S3 + CDN, feed fan-out, likes counters</td></tr><tr><td>Dropbox / Google Drive</td><td>Chunking files, dedupe by chunk hash, sync conflicts, metadata DB, delta sync</td></tr><tr><td>Google Docs</td><td>Real-time collaboration: Operational Transformation or CRDTs, WebSockets, versioning</td></tr><tr><td>Yelp / Nearby places</td><td>Geospatial index (geohash/quadtree), read-heavy caching</td></tr><tr><td>Amazon e-commerce</td><td>Catalog (read-heavy, search), cart, inventory reservation, order saga, payments</td></tr><tr><td>Swiggy / Zomato</td><td>Restaurant search by location, order state machine, delivery partner matching, ETA</td></tr><tr><td>Ticketmaster flash sale</td><td>Waiting room, inventory holds, high contention on hot events</td></tr><tr><td>Leaderboard (gaming)</td><td>Redis sorted sets, sharding top-K, real-time updates</td></tr><tr><td>Metrics / monitoring system</td><td>Time-series DB, write-heavy ingestion, downsampling, alerting</td></tr><tr><td>Distributed message queue (Kafka)</td><td>Partitions, replication, offsets, retention</td></tr><tr><td>Distributed job scheduler</td><td>Leases, at-least-once execution, cron parsing, sharded workers</td></tr><tr><td>Ad click aggregator</td><td>Stream processing (Flink), windowed aggregation, exactly-once, reconciliation</td></tr><tr><td>Top-K trending (Twitter trends)</td><td>Count-Min Sketch, sliding windows, stream processing</td></tr><tr><td>Pastebin</td><td>Like URL shortener + blob storage + expiry</td></tr><tr><td>Zoom / video conferencing</td><td>WebRTC, SFU media servers, UDP, signaling</td></tr><tr><td>Stock exchange</td><td>Matching engine (single-threaded per symbol), low latency, sequencer, replication</td></tr><tr><td>Hotel booking (Airbnb)</td><td>Availability calendar, date-range locking, search with filters</td></tr><tr><td>Spotify</td><td>Audio streaming via CDN, playlists, recommendations</td></tr><tr><td>Google Maps</td><td>Graph partitioning, shortest path with precomputation (contraction hierarchies), tile serving</td></tr><tr><td>Email service (Gmail)</td><td>Storage per mailbox, search index, spam filtering pipeline</td></tr></tbody></table></div>
+<hr>
+          <footer class="chapter-footer">
+            <div class="complete-row">
+              <span>Finished revising this chapter? Track your progress across the guide.</span>
+              <button class="complete-btn" id="complete-chapter-btn" type="button">○ Mark chapter complete</button>
+            </div>
+            <div class="prev-next"><a class="pn-card prev" href="19-worked-designs-full-solutions.html"><span class="pn-label">← Previous</span><span class="pn-title">19. Worked designs (full solutions)</span></a><a class="pn-card next" href="21-advanced-sde-2-topics.html"><span class="pn-label">Next →</span><span class="pn-title">21. Advanced SDE-2 topics</span></a></div>
+          </footer>
+        </article>
+        
+        
+    </main>
+  </div>
+
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/nav.js"></script>
+  <script src="../assets/diagrams.js"></script>
+</body>
+</html>

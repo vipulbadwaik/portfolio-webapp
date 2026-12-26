@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>20. State management in React — JavaScript &amp; React Guide</title>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <script>
+    (function(){
+      var t = localStorage.getItem('js-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+</head>
+<body data-chapter="20-state-management-in-react">
+  <div class="reading-progress" id="reading-progress"></div>
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Toggle menu">☰</button>
+    <a class="topbar-brand" href="../index.html">
+      <span class="brand-badge">JS</span>
+      <span>JavaScript &amp; React · SDE-2</span>
+    </a>
+    <div class="topbar-spacer"></div>
+    <button class="search-trigger js-open-search" type="button" aria-label="Search chapters and diagrams">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Search chapters &amp; diagrams...</span>
+      <kbd>/</kbd>
+    </button>
+    <button class="icon-btn" id="theme-toggle" type="button">🌙 Dark</button>
+  </header>
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+  <div class="shell">
+    <nav class="sidebar" id="sidebar" aria-label="Chapters"></nav>
+    <main class="main">
+        <article class="article">
+          <div class="chapter-meta"><span class="pill">Chapter 20 of 31</span><span class="pill pill-muted">React Deep Dive</span><span class="pill pill-muted">⏱ 2 min read</span><span class="pill pill-success">⚡ 1 animated diagram</span></div>
+          <h1>20. State management in React</h1>
+          <h3 id="201-where-state-should-live">20.1 Where state should live<a class="heading-anchor" href="#201-where-state-should-live" aria-label="Link to section">#</a></h3>
+<div class="diagram-mount" data-spec="{&quot;type&quot;: &quot;decision&quot;, &quot;title&quot;: &quot;Interactive React State Management Picker&quot;, &quot;items&quot;: [{&quot;q&quot;: &quot;Used by only a single component (toggle, input draft, modal open)?&quot;, &quot;answer&quot;: &quot;useState / useReducer (local state)&quot;}, {&quot;q&quot;: &quot;Comes from a backend API (caching, refetching, pagination, mutations)?&quot;, &quot;answer&quot;: &quot;TanStack Query / SWR / RTK Query (server state)&quot;}, {&quot;q&quot;: &quot;Should survive refresh or be shareable as a link (filters, search, tab)?&quot;, &quot;answer&quot;: &quot;URL search params (router state)&quot;}, {&quot;q&quot;: &quot;Shared by a few nearby components?&quot;, &quot;answer&quot;: &quot;Lift state up to the closest common parent&quot;}, {&quot;q&quot;: &quot;Low-frequency app-wide value (theme, locale, current user)?&quot;, &quot;answer&quot;: &quot;React Context&quot;}, {&quot;q&quot;: &quot;High-frequency complex client state across many components?&quot;, &quot;answer&quot;: &quot;Zustand (lightweight) or Redux Toolkit (large teams / strict flows)&quot;}], &quot;defaultAnswer&quot;: &quot;Keep state as local as possible — move it up only when two distant parts genuinely need it.&quot;}" data-ascii=""></div>
+<div class="table-wrap"><table><thead><tr><th>State</th><th>Tool</th></tr></thead><tbody><tr><td>Local UI (open/closed, input text)</td><td><code>useState</code>/<code>useReducer</code> in the component</td></tr><tr><td>Shared between siblings</td><td>Lift to the closest common parent</td></tr><tr><td>App-wide, rarely changing (theme, locale, auth user)</td><td>Context</td></tr><tr><td>App-wide, frequently changing client state</td><td>Zustand / Redux Toolkit / Jotai with selectors</td></tr><tr><td>Server data (lists, details)</td><td>TanStack Query / SWR / RTK Query / Apollo</td></tr><tr><td>URL-driven (filters, page, tab)</td><td>Router search params</td></tr><tr><td>Forms</td><td>React Hook Form (+ Zod)</td></tr></tbody></table></div>
+<p><strong>Lifting state up:</strong> move state to the nearest common ancestor and pass it down with callbacks; <strong>colocate</strong> state as low as possible otherwise (fewer re-renders, easier reasoning).</p>
+<h3 id="202-redux-toolkit-example">20.2 Redux Toolkit example<a class="heading-anchor" href="#202-redux-toolkit-example" aria-label="Link to section">#</a></h3>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">const</span> cartSlice = createSlice({
+  name: <span class="tok-str">&#x27;cart&#x27;</span>,
+  initialState: { items: [] },
+  reducers: {
+    added(state, action) { state.items.push(action.payload); },      <span class="tok-cm">// Immer makes this immutable</span>
+    removed(state, action) { state.items = state.items.filter(i =&gt; i.id !== action.payload); },
+  },
+});
+<span class="tok-kw">export</span> <span class="tok-kw">const</span> { added, removed } = cartSlice.actions;
+<span class="tok-kw">const</span> store = configureStore({ reducer: { cart: cartSlice.reducer } });
+<span class="tok-cm">// component</span>
+<span class="tok-kw">const</span> count = useSelector(s =&gt; s.cart.items.length);    <span class="tok-cm">// re-renders only when this value changes</span>
+<span class="tok-kw">const</span> dispatch = useDispatch();</code></pre></div>
+<ul>
+<li><strong>Selectors</strong> pick minimal state; memoized selectors (<code>createSelector</code>) compute derived data efficiently.
+</li>
+<li><strong>Middleware/thunks</strong> for async logic; <strong>RTK Query</strong> for server data with caching.
+</li></ul>
+<h3 id="203-zustand-example">20.3 Zustand example<a class="heading-anchor" href="#203-zustand-example" aria-label="Link to section">#</a></h3>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">const</span> useCart = create((set) =&gt; ({
+  items: [],
+  add: (item) =&gt; set((s) =&gt; ({ items: [...s.items, item] })),
+  remove: (id) =&gt; set((s) =&gt; ({ items: s.items.filter(i =&gt; i.id !== id) })),
+}));
+<span class="tok-kw">const</span> count = useCart((s) =&gt; s.items.length);     <span class="tok-cm">// selector-based subscription</span></code></pre></div>
+<h3 id="204-comparison">20.4 Comparison<a class="heading-anchor" href="#204-comparison" aria-label="Link to section">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th></th><th>Context</th><th>Redux Toolkit</th><th>Zustand</th><th>Jotai</th><th>TanStack Query</th></tr></thead><tbody><tr><td>Best for</td><td>DI, rare updates</td><td>Large apps, strict patterns, devtools</td><td>Simple global state</td><td>Fine-grained atoms</td><td>Server state</td></tr><tr><td>Boilerplate</td><td>Low</td><td>Medium</td><td>Very low</td><td>Low</td><td>Low</td></tr><tr><td>Re-render control</td><td>Poor (all consumers)</td><td>Selectors</td><td>Selectors</td><td>Per atom</td><td>Per query</td></tr><tr><td>Devtools</td><td>React DevTools</td><td>Excellent (time travel)</td><td>Yes</td><td>Yes</td><td>Yes</td></tr></tbody></table></div>
+<hr>
+          <footer class="chapter-footer">
+            <div class="complete-row"><span>Finished revising this chapter? Track your progress across the guide.</span><button class="complete-btn" id="complete-chapter-btn" type="button">○ Mark chapter complete</button></div>
+            <div class="prev-next"><a class="pn-card prev" href="19-react-patterns.html"><span class="pn-label">← Previous</span><span class="pn-title">19. React patterns</span></a><a class="pn-card next" href="21-data-fetching-in-react.html"><span class="pn-label">Next →</span><span class="pn-title">21. Data fetching in React</span></a></div>
+          </footer>
+        </article><aside class="toc" aria-label="On this page"><div class="toc-title">On this page</div><a href="#201-where-state-should-live" class="">20.1 Where state should live</a>
+<a href="#202-redux-toolkit-example" class="">20.2 Redux Toolkit example</a>
+<a href="#203-zustand-example" class="">20.3 Zustand example</a>
+<a href="#204-comparison" class="">20.4 Comparison</a></aside></main>
+  </div>
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/nav.js"></script>
+  <script src="../assets/diagrams.js"></script>
+</body>
+</html>

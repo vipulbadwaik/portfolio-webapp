@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Testing Spring apps — Java, Spring Boot &amp; DB Guide</title>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <script>
+    (function(){
+      var t = localStorage.getItem('java-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+</head>
+<body data-chapter="16-testing-spring-apps">
+  <div class="reading-progress" id="reading-progress"></div>
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Toggle menu">☰</button>
+    <a class="topbar-brand" href="../index.html">
+      <span class="brand-badge">JVM</span>
+      <span>Java · Spring Boot · DB</span>
+    </a>
+    <div class="topbar-spacer"></div>
+    <button class="search-trigger js-open-search" type="button" aria-label="Search chapters and diagrams">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Search chapters &amp; diagrams...</span>
+      <kbd>/</kbd>
+    </button>
+    <button class="icon-btn" id="theme-toggle" type="button">🌙 Dark</button>
+  </header>
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+  <div class="shell">
+    <nav class="sidebar" id="sidebar" aria-label="Chapters"></nav>
+    <main class="main">
+        <article class="article">
+          <div class="chapter-meta"><span class="pill">Chapter 16 of 30</span><span class="pill pill-muted">Spring &amp; Spring Boot</span><span class="pill pill-muted">⏱ 1 min read</span></div>
+          <h1>16. Testing Spring applications</h1>
+          <div class="table-wrap"><table><thead><tr><th>Test type</th><th>Annotation/tool</th><th>What it loads</th><th>Use</th></tr></thead><tbody><tr><td>Unit</td><td>JUnit 5 + Mockito</td><td>Nothing (plain objects)</td><td>Business logic in services/domain</td></tr><tr><td>Web slice</td><td><code>@WebMvcTest(OrderController.class)</code> + <code>MockMvc</code> + <code>@MockitoBean</code></td><td>MVC layer only</td><td>Controllers: validation, status codes, JSON</td></tr><tr><td>JPA slice</td><td><code>@DataJpaTest</code> (+ Testcontainers)</td><td>JPA, repositories, DB</td><td>Queries, mappings, constraints</td></tr><tr><td>Full integration</td><td><code>@SpringBootTest</code> + Testcontainers</td><td>Whole context</td><td>End-to-end flows inside the service</td></tr><tr><td>Contract</td><td>Spring Cloud Contract / Pact</td><td></td><td>API compatibility between services</td></tr></tbody></table></div>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code>@WebMvcTest(OrderController.<span class="tok-kw">class</span>)
+<span class="tok-kw">class</span> OrderControllerTest {
+    @Autowired MockMvc mvc;
+    @MockitoBean OrderService service;          <span class="tok-cm">// Spring Boot 3.4+ (older: @MockBean)</span>
+
+    @Test <span class="tok-kw">void</span> rejectsInvalidQuantity() <span class="tok-kw">throws</span> Exception {
+        mvc.perform(post(<span class="tok-str">&quot;/api/v1/orders&quot;</span>).contentType(MediaType.APPLICATION_JSON)
+                .header(<span class="tok-str">&quot;Idempotency-Key&quot;</span>, <span class="tok-str">&quot;k1&quot;</span>)
+                .content(<span class="tok-str">&quot;&quot;</span><span class="tok-str">&quot;
+                    {&quot;</span>customerId<span class="tok-str">&quot;:&quot;</span>6f1c2b9e-<span class="tok-num">0000</span>-<span class="tok-num">0000</span>-<span class="tok-num">0000</span>-<span class="tok-num">000000000001</span><span class="tok-str">&quot;,
+                     &quot;</span>lines<span class="tok-str">&quot;:[{&quot;</span>productId<span class="tok-str">&quot;:&quot;</span>9a2b7c1d-<span class="tok-num">0000</span>-<span class="tok-num">0000</span>-<span class="tok-num">0000</span>-<span class="tok-num">000000000002</span><span class="tok-str">&quot;,&quot;</span>quantity<span class="tok-str">&quot;:0}]}
+                    &quot;</span><span class="tok-str">&quot;&quot;</span>))
+           .andExpect(status().isBadRequest())
+           .andExpect(jsonPath(<span class="tok-str">&quot;$.errors[0].field&quot;</span>).value(<span class="tok-str">&quot;lines[0].quantity&quot;</span>));
+    }
+}
+
+@SpringBootTest
+@Testcontainers
+<span class="tok-kw">class</span> OrderRepositoryIT {
+    @Container @ServiceConnection
+    <span class="tok-kw">static</span> PostgreSQLContainer&lt;?&gt; pg = <span class="tok-kw">new</span> PostgreSQLContainer&lt;&gt;(<span class="tok-str">&quot;postgres:16&quot;</span>);
+    @Autowired OrderRepository repo;
+    @Test <span class="tok-kw">void</span> findsByStatus() { ... }
+}</code></pre></div>
+<ul>
+<li>Use <strong>Testcontainers</strong> with the real database engine instead of H2 (H2 differs in SQL dialect, locking, and constraints).
+</li>
+<li>Keep the number of distinct Spring contexts small (context caching speeds up test suites).
+</li>
+<li>Test transactions and concurrency explicitly (optimistic locking conflicts, unique constraint races).
+</li></ul>
+<hr>
+          <footer class="chapter-footer">
+            <div class="complete-row"><span>Finished revising this chapter? Track your progress across the guide.</span><button class="complete-btn" id="complete-chapter-btn" type="button">○ Mark chapter complete</button></div>
+            <div class="prev-next"><a class="pn-card prev" href="15-caching-async-resilience.html"><span class="pn-label">← Previous</span><span class="pn-title">Caching, async &amp; resilience</span></a><a class="pn-card next" href="17-observability-readiness.html"><span class="pn-label">Next →</span><span class="pn-title">Observability &amp; readiness</span></a></div>
+          </footer>
+        </article></main>
+  </div>
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/nav.js"></script>
+  <script src="../assets/diagrams.js"></script>
+</body>
+</html>

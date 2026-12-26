@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>REST APIs with Spring — Java, Spring Boot &amp; DB Guide</title>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <script>
+    (function(){
+      var t = localStorage.getItem('java-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+</head>
+<body data-chapter="11-rest-apis-with-spring">
+  <div class="reading-progress" id="reading-progress"></div>
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Toggle menu">☰</button>
+    <a class="topbar-brand" href="../index.html">
+      <span class="brand-badge">JVM</span>
+      <span>Java · Spring Boot · DB</span>
+    </a>
+    <div class="topbar-spacer"></div>
+    <button class="search-trigger js-open-search" type="button" aria-label="Search chapters and diagrams">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Search chapters &amp; diagrams...</span>
+      <kbd>/</kbd>
+    </button>
+    <button class="icon-btn" id="theme-toggle" type="button">🌙 Dark</button>
+  </header>
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+  <div class="shell">
+    <nav class="sidebar" id="sidebar" aria-label="Chapters"></nav>
+    <main class="main">
+        <article class="article">
+          <div class="chapter-meta"><span class="pill">Chapter 11 of 30</span><span class="pill pill-muted">Spring &amp; Spring Boot</span><span class="pill pill-muted">⏱ 3 min read</span><span class="pill pill-success">⚡ 1 animated diagram</span></div>
+          <h1>11. Building REST APIs with Spring</h1>
+          <h3 id="111-controller-example-with-validation-and-dtos">11.1 Controller example with validation and DTOs<a class="heading-anchor" href="#111-controller-example-with-validation-and-dtos" aria-label="Link to section">#</a></h3>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code>@RestController
+@RequestMapping(<span class="tok-str">&quot;/api/v1/orders&quot;</span>)
+@RequiredArgsConstructor           <span class="tok-cm">// Lombok: constructor for final fields</span>
+<span class="tok-kw">public</span> <span class="tok-kw">class</span> OrderController {
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> OrderService service;
+
+    @PostMapping
+    <span class="tok-kw">public</span> ResponseEntity&lt;OrderResponse&gt; create(@Valid @RequestBody CreateOrderRequest req,
+                                                @RequestHeader(<span class="tok-str">&quot;Idempotency-Key&quot;</span>) String idemKey,
+                                                UriComponentsBuilder uri) {
+        OrderResponse created = service.create(req, idemKey);
+        <span class="tok-kw">return</span> ResponseEntity.created(uri.path(<span class="tok-str">&quot;/api/v1/orders/{id}&quot;</span>).build(created.id())).body(created);
+    }
+
+    @GetMapping(<span class="tok-str">&quot;/{id}&quot;</span>)
+    <span class="tok-kw">public</span> OrderResponse get(@PathVariable UUID id) { <span class="tok-kw">return</span> service.get(id); }
+
+    @GetMapping
+    <span class="tok-kw">public</span> Page&lt;OrderSummary&gt; list(@RequestParam(required = <span class="tok-kw">false</span>) OrderStatus status,
+                                   @PageableDefault(size = <span class="tok-num">20</span>, sort = <span class="tok-str">&quot;createdAt&quot;</span>, direction = Sort.Direction.DESC) Pageable pageable) {
+        <span class="tok-kw">return</span> service.list(status, pageable);
+    }
+}
+
+<span class="tok-kw">public</span> <span class="tok-kw">record</span> CreateOrderRequest(
+    @NotNull UUID customerId,
+    @NotEmpty List&lt;@Valid Line&gt; lines) {
+    <span class="tok-kw">public</span> <span class="tok-kw">record</span> Line(@NotNull UUID productId, @Min(<span class="tok-num">1</span>) @Max(<span class="tok-num">100</span>) <span class="tok-kw">int</span> quantity) {}
+}</code></pre></div>
+<p><strong>Why DTOs instead of entities in APIs:</strong> avoid exposing internal fields, avoid lazy-loading serialization problems and infinite recursion on bidirectional relations, version the API independently, control validation.</p>
+<h3 id="112-global-exception-handling-problemdetail-rfc-9457">11.2 Global exception handling (ProblemDetail, RFC 9457)<a class="heading-anchor" href="#112-global-exception-handling-problemdetail-rfc-9457" aria-label="Link to section">#</a></h3>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code>@RestControllerAdvice
+<span class="tok-kw">class</span> ApiExceptionHandler {
+    @ExceptionHandler(OrderNotFoundException.<span class="tok-kw">class</span>)
+    ProblemDetail notFound(OrderNotFoundException ex) {
+        ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, ex.getMessage());
+        pd.setTitle(<span class="tok-str">&quot;Order not found&quot;</span>);
+        pd.setProperty(<span class="tok-str">&quot;code&quot;</span>, <span class="tok-str">&quot;ORDER_NOT_FOUND&quot;</span>);
+        <span class="tok-kw">return</span> pd;
+    }
+
+    @ExceptionHandler(MethodArgumentNotValidException.<span class="tok-kw">class</span>)
+    ProblemDetail validation(MethodArgumentNotValidException ex) {
+        ProblemDetail pd = ProblemDetail.forStatus(HttpStatus.BAD_REQUEST);
+        pd.setTitle(<span class="tok-str">&quot;Validation failed&quot;</span>);
+        pd.setProperty(<span class="tok-str">&quot;errors&quot;</span>, ex.getBindingResult().getFieldErrors().stream()
+            .map(f -&gt; Map.of(<span class="tok-str">&quot;field&quot;</span>, f.getField(), <span class="tok-str">&quot;message&quot;</span>, f.getDefaultMessage())).toList());
+        <span class="tok-kw">return</span> pd;
+    }
+
+    @ExceptionHandler(ObjectOptimisticLockingFailureException.<span class="tok-kw">class</span>)
+    ProblemDetail conflict() { <span class="tok-kw">return</span> ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, <span class="tok-str">&quot;Resource was modified, retry&quot;</span>); }
+
+    @ExceptionHandler(Exception.<span class="tok-kw">class</span>)
+    ProblemDetail unexpected(Exception ex) {
+        log.error(<span class="tok-str">&quot;Unhandled error&quot;</span>, ex);                               <span class="tok-cm">// log full details server-side</span>
+        <span class="tok-kw">return</span> ProblemDetail.forStatusAndDetail(HttpStatus.INTERNAL_SERVER_ERROR, <span class="tok-str">&quot;Unexpected error&quot;</span>);   <span class="tok-cm">// no stack traces to clients</span>
+    }
+}</code></pre></div>
+<h3 id="113-other-rest-concerns">11.3 Other REST concerns<a class="heading-anchor" href="#113-other-rest-concerns" aria-label="Link to section">#</a></h3>
+<ul>
+<li><strong>Status codes:</strong> 201 + <code>Location</code> on create, 204 on delete, 400 validation, 401/403 auth, 404, 409 conflict, 422 business rule, 429 rate limit.
+</li>
+<li><strong>Pagination:</strong> <code>Pageable</code> (offset) for admin tables; <strong>keyset/cursor</strong> for large or infinite lists (<code>WHERE created_at &lt; :cursor ORDER BY created_at DESC LIMIT 20</code>); avoid <code>count(*)</code> on huge tables (<code>Slice</code> instead of <code>Page</code>).
+</li>
+<li><strong>Versioning:</strong> URL (<code>/v1</code>), headers, or media types; keep backward compatibility.
+</li>
+<li><strong>Idempotency:</strong> idempotency keys for POSTs that create money/orders (store key → response with a unique constraint).
+</li>
+<li><strong>API docs:</strong> springdoc-openapi generates OpenAPI and Swagger UI from controllers.
+</li>
+<li><strong>HTTP clients:</strong> <code>RestClient</code> (Spring 6.1+, synchronous, fluent), <code>WebClient</code> (reactive), declarative HTTP interfaces (<code>@HttpExchange</code>), OpenFeign (Spring Cloud). Always set <strong>connect and read timeouts</strong>.
+</li></ul>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code>@Bean
+RestClient inventoryClient(RestClient.Builder b) {
+    <span class="tok-kw">var</span> factory = <span class="tok-kw">new</span> SimpleClientHttpRequestFactory();
+    factory.setConnectTimeout(Duration.ofMillis(<span class="tok-num">500</span>));
+    factory.setReadTimeout(Duration.ofSeconds(<span class="tok-num">2</span>));
+    <span class="tok-kw">return</span> b.baseUrl(&quot;http:<span class="tok-cm">//inventory&quot;).requestFactory(factory).build();</span>
+}</code></pre></div>
+<ul>
+<li><strong>Filters and interceptors:</strong> <code>OncePerRequestFilter</code> for request IDs/MDC, logging, auth; <code>HandlerInterceptor</code> for controller-level concerns.
+</li></ul>
+<h3 id="114-spring-mvc-request-flow">11.4 Spring MVC request flow<a class="heading-anchor" href="#114-spring-mvc-request-flow" aria-label="Link to section">#</a></h3>
+<div class="diagram-mount" data-spec="{&quot;type&quot;: &quot;arch&quot;, &quot;title&quot;: &quot;Spring MVC Request Lifecycle&quot;, &quot;nodeW&quot;: 170, &quot;colGap&quot;: 48, &quot;rowGap&quot;: 46, &quot;nodes&quot;: [{&quot;id&quot;: &quot;c&quot;, &quot;label&quot;: &quot;Client + Tomcat&quot;, &quot;sub&quot;: &quot;Servlet thread&quot;, &quot;role&quot;: &quot;client&quot;, &quot;col&quot;: 0, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;f&quot;, &quot;label&quot;: &quot;Servlet Filters&quot;, &quot;sub&quot;: &quot;Security, logging, CORS&quot;, &quot;role&quot;: &quot;edge&quot;, &quot;col&quot;: 1, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;ds&quot;, &quot;label&quot;: &quot;DispatcherServlet&quot;, &quot;sub&quot;: &quot;Front controller&quot;, &quot;role&quot;: &quot;service&quot;, &quot;col&quot;: 2, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;hm&quot;, &quot;label&quot;: &quot;Mapping &amp; Interceptor&quot;, &quot;sub&quot;: &quot;preHandle check&quot;, &quot;role&quot;: &quot;worker&quot;, &quot;col&quot;: 3, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;ha&quot;, &quot;label&quot;: &quot;Adapter &amp; @Valid&quot;, &quot;sub&quot;: &quot;Jackson JSON → DTO&quot;, &quot;role&quot;: &quot;worker&quot;, &quot;col&quot;: 3, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;ct&quot;, &quot;label&quot;: &quot;Controller → Service&quot;, &quot;sub&quot;: &quot;→ Repository → DB&quot;, &quot;role&quot;: &quot;db&quot;, &quot;col&quot;: 2, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;ex&quot;, &quot;label&quot;: &quot;@ControllerAdvice&quot;, &quot;sub&quot;: &quot;Exception → JSON error&quot;, &quot;role&quot;: &quot;cache&quot;, &quot;col&quot;: 1, &quot;row&quot;: 1}], &quot;edges&quot;: [{&quot;from&quot;: &quot;c&quot;, &quot;to&quot;: &quot;f&quot;}, {&quot;from&quot;: &quot;f&quot;, &quot;to&quot;: &quot;ds&quot;}, {&quot;from&quot;: &quot;ds&quot;, &quot;to&quot;: &quot;hm&quot;}, {&quot;from&quot;: &quot;hm&quot;, &quot;to&quot;: &quot;ha&quot;}, {&quot;from&quot;: &quot;ha&quot;, &quot;to&quot;: &quot;ct&quot;}, {&quot;from&quot;: &quot;ct&quot;, &quot;to&quot;: &quot;ex&quot;, &quot;dashed&quot;: true, &quot;label&quot;: &quot;error&quot;}], &quot;steps&quot;: [{&quot;nodes&quot;: [&quot;c&quot;, &quot;f&quot;, &quot;ds&quot;], &quot;edges&quot;: [0, 1], &quot;text&quot;: &quot;Servlet filters run before handing the request to the DispatcherServlet front controller.&quot;}, {&quot;nodes&quot;: [&quot;hm&quot;, &quot;ha&quot;, &quot;ct&quot;], &quot;edges&quot;: [2, 3, 4], &quot;text&quot;: &quot;Interceptors, Jackson deserialization, and @Valid checks run before invoking Controller → Service → Repo.&quot;}, {&quot;nodes&quot;: [&quot;ex&quot;], &quot;edges&quot;: [5], &quot;text&quot;: &quot;Any thrown exception routes cleanly to HandlerExceptionResolver / @ControllerAdvice.&quot;}]}" data-ascii="Client → Servlet container (Tomcat thread) → Filters (security, logging) → DispatcherServlet
+  → HandlerMapping (find controller method) → HandlerInterceptors (preHandle)
+  → HandlerAdapter → argument resolvers (@RequestBody via HttpMessageConverter/Jackson, @Valid)
+  → Controller → Service → Repository
+  → return value → HttpMessageConverter (JSON) → interceptors (postHandle/afterCompletion) → response
+  Exceptions → HandlerExceptionResolver → @ControllerAdvice"></div>
+<h3 id="115-rest-interview-questions">11.5 REST interview questions<a class="heading-anchor" href="#115-rest-interview-questions" aria-label="Link to section">#</a></h3>
+<p><strong>Q1. <code>@Controller</code> vs <code>@RestController</code>?</strong> <code>@RestController</code> = <code>@Controller</code> + <code>@ResponseBody</code>: return values are serialized to the response body (JSON) instead of resolved as views.</p>
+<p><strong>Q2. How do you handle validation errors globally?</strong> <code>@Valid</code> on request bodies triggers <code>MethodArgumentNotValidException</code>; a <code>@RestControllerAdvice</code> maps it to a 400 response with field errors (ProblemDetail).</p>
+<p><strong>Q3. <code>@RequestParam</code> vs <code>@PathVariable</code> vs <code>@RequestBody</code>?</strong> Query string values, URL path segments, and the deserialized request body.</p>
+<p><strong>Q4. Why not return JPA entities from controllers?</strong> Lazy-loading exceptions or extra queries during serialization, infinite recursion on bidirectional relations, leaking internal fields, and coupling API to DB schema.</p>
+<hr>
+          <footer class="chapter-footer">
+            <div class="complete-row"><span>Finished revising this chapter? Track your progress across the guide.</span><button class="complete-btn" id="complete-chapter-btn" type="button">○ Mark chapter complete</button></div>
+            <div class="prev-next"><a class="pn-card prev" href="10-spring-boot.html"><span class="pn-label">← Previous</span><span class="pn-title">Spring Boot</span></a><a class="pn-card next" href="12-spring-data-jpa-hibernate.html"><span class="pn-label">Next →</span><span class="pn-title">Spring Data JPA &amp; Hibernate</span></a></div>
+          </footer>
+        </article><aside class="toc" aria-label="On this page"><div class="toc-title">On this page</div><a href="#111-controller-example-with-validation-and-dtos" class="">11.1 Controller example with validation and DTOs</a>
+<a href="#112-global-exception-handling-problemdetail-rfc-9457" class="">11.2 Global exception handling (ProblemDetail, RFC 9457)</a>
+<a href="#113-other-rest-concerns" class="">11.3 Other REST concerns</a>
+<a href="#114-spring-mvc-request-flow" class="">11.4 Spring MVC request flow</a>
+<a href="#115-rest-interview-questions" class="">11.5 REST interview questions</a></aside></main>
+  </div>
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/nav.js"></script>
+  <script src="../assets/diagrams.js"></script>
+</body>
+</html>

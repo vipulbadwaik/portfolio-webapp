@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>19. JS &amp; React internals — Frontend System Design Guide</title>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <script>
+    (function(){
+      var t = localStorage.getItem('fe-sd-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+</head>
+<body data-chapter="19-js-react-internals">
+  <div class="reading-progress" id="reading-progress"></div>
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Toggle menu">☰</button>
+    <a class="topbar-brand" href="../index.html">
+      <span class="brand-badge">FE</span>
+      <span>Frontend System Design · SDE-2</span>
+    </a>
+    <div class="topbar-spacer"></div>
+    <button class="search-trigger js-open-search" type="button" aria-label="Search chapters and diagrams">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Search chapters &amp; diagrams...</span>
+      <kbd>/</kbd>
+    </button>
+    <button class="icon-btn" id="theme-toggle" type="button">🌙 Dark</button>
+  </header>
+
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+  <div class="shell">
+    <nav class="sidebar" id="sidebar" aria-label="Chapters"></nav>
+    <main class="main">
+      
+        <article class="article">
+          <div class="chapter-meta">
+            <span class="pill">Chapter 19 of 29</span>
+            <span class="pill pill-muted">Performance, Security &amp; Quality</span>
+            <span class="pill pill-muted">⏱ 4 min read</span>
+            
+          </div>
+          <h1>19. JavaScript and React internals often asked</h1>
+          <h3 id="191-javascript-essentials">19.1 JavaScript essentials<a class="heading-anchor" href="#191-javascript-essentials" aria-label="Link to section">#</a></h3>
+<ul>
+<li><strong>Closures:</strong> a function remembers variables from where it was created (used in debounce, memoization, module patterns); stale closures in React hooks capture old state.
+</li>
+<li><strong><code>this</code>:</strong> depends on how a function is called; arrow functions capture <code>this</code> lexically.
+</li>
+<li><strong>Prototypes:</strong> objects inherit through the prototype chain; <code>class</code> is syntax over prototypes.
+</li>
+<li><strong>Promises and async/await:</strong> <code>Promise.all</code> (fail fast), <code>allSettled</code> (all results), <code>race</code>, <code>any</code>; always handle rejections.
+</li>
+<li><strong>Event delegation:</strong> one listener on a parent handles events from many children via bubbling (<code>event.target.closest(&#x27;[data-id]&#x27;)</code>); efficient for large lists.
+</li>
+<li><strong>Event propagation:</strong> capture phase → target → bubble phase; <code>stopPropagation</code>, <code>preventDefault</code>.
+</li>
+<li><strong>Garbage collection:</strong> unreachable objects are collected; leaks come from lingering references (listeners, timers, globals, caches, detached DOM).
+</li>
+<li><strong><code>WeakMap</code>/<code>WeakRef</code>:</strong> associate data with objects without preventing GC.
+</li>
+<li><strong>Modules:</strong> ES modules are static (enable tree shaking); dynamic <code>import()</code> for code splitting.
+</li></ul>
+<p><strong>Promise.all polyfill (common coding question)</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">function</span> promiseAll(promises) {
+  <span class="tok-kw">return</span> <span class="tok-kw">new</span> Promise((resolve, reject) =&gt; {
+    <span class="tok-kw">const</span> results = []; <span class="tok-kw">let</span> done = <span class="tok-num">0</span>;
+    <span class="tok-kw">if</span> (promises.length === <span class="tok-num">0</span>) <span class="tok-kw">return</span> resolve([]);
+    promises.forEach((p, i) =&gt; {
+      Promise.resolve(p).then(v =&gt; {
+        results[i] = v;
+        <span class="tok-kw">if</span> (++done === promises.length) resolve(results);
+      }, reject);
+    });
+  });
+}</code></pre></div>
+<p><strong>Memoize with cache size limit</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">function</span> memoize(fn, { max = <span class="tok-num">100</span>, key = (...a) =&gt; JSON.stringify(a) } = {}) {
+  <span class="tok-kw">const</span> cache = <span class="tok-kw">new</span> Map();
+  <span class="tok-kw">return</span> (...args) =&gt; {
+    <span class="tok-kw">const</span> k = key(...args);
+    <span class="tok-kw">if</span> (cache.has(k)) { <span class="tok-kw">const</span> v = cache.get(k); cache.delete(k); cache.set(k, v); <span class="tok-kw">return</span> v; }   <span class="tok-cm">// LRU refresh</span>
+    <span class="tok-kw">const</span> v = fn(...args);
+    cache.set(k, v);
+    <span class="tok-kw">if</span> (cache.size &gt; max) cache.delete(cache.keys().next().value);
+    <span class="tok-kw">return</span> v;
+  };
+}</code></pre></div>
+<p><strong>Event emitter (asked in many frontend rounds)</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">ts</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">class</span> EventEmitter&lt;Events <span class="tok-kw">extends</span> Record&lt;string, any[]&gt;&gt; {
+  private handlers: { [K in <span class="tok-kw">keyof</span> Events]?: Set&lt;(...a: Events[K]) =&gt; <span class="tok-kw">void</span>&gt; } = {};
+  on&lt;K <span class="tok-kw">extends</span> <span class="tok-kw">keyof</span> Events&gt;(e: K, fn: (...a: Events[K]) =&gt; <span class="tok-kw">void</span>) {
+    (this.handlers[e] ??= <span class="tok-kw">new</span> Set()).add(fn);
+    <span class="tok-kw">return</span> () =&gt; this.off(e, fn);
+  }
+  once&lt;K <span class="tok-kw">extends</span> <span class="tok-kw">keyof</span> Events&gt;(e: K, fn: (...a: Events[K]) =&gt; <span class="tok-kw">void</span>) {
+    <span class="tok-kw">const</span> off = this.on(e, (...a) =&gt; { off(); fn(...a); });
+    <span class="tok-kw">return</span> off;
+  }
+  off&lt;K <span class="tok-kw">extends</span> <span class="tok-kw">keyof</span> Events&gt;(e: K, fn: (...a: Events[K]) =&gt; <span class="tok-kw">void</span>) { this.handlers[e]?.delete(fn); }
+  emit&lt;K <span class="tok-kw">extends</span> <span class="tok-kw">keyof</span> Events&gt;(e: K, ...a: Events[K]) { [...(this.handlers[e] ?? [])].forEach(fn =&gt; fn(...a)); }
+}</code></pre></div>
+<h3 id="192-react-internals">19.2 React internals<a class="heading-anchor" href="#192-react-internals" aria-label="Link to section">#</a></h3>
+<ul>
+<li><strong>Virtual DOM and reconciliation:</strong> React renders components to a tree of elements, compares with the previous tree (diffing heuristics: different element types → replace subtree; same type → update props; lists matched by <strong>keys</strong>), and applies minimal DOM changes.
+</li>
+<li><strong>Keys:</strong> stable, unique IDs for list items. Using array indexes as keys breaks state when items are reordered/inserted (inputs show wrong values).
+</li>
+<li><strong>Fiber:</strong> React&#x27;s work is split into units so rendering can be interrupted and prioritized (concurrent rendering).
+</li>
+<li><strong>Render vs commit phases:</strong> render (pure, may run multiple times, can be paused) → commit (DOM updates, then layout effects, then effects).
+</li>
+<li><strong>Batching:</strong> React 18 batches state updates automatically (including in promises and timeouts).
+</li>
+<li><strong>Effects:</strong> <code>useEffect</code> runs after paint (data fetching, subscriptions); <code>useLayoutEffect</code> runs before paint (measure layout to avoid flicker); always clean up.
+</li>
+<li><strong>Strict Mode</strong> in development double-invokes renders and effects to reveal side effects and missing cleanups.
+</li>
+<li><strong>Concurrent features:</strong> <code>useTransition</code>, <code>useDeferredValue</code>, Suspense for data and code, selective hydration.
+</li>
+<li><strong>Re-render triggers:</strong> state change, parent re-render, context change. <code>React.memo</code> skips re-rendering when props are shallow-equal.
+</li>
+<li><strong>React Compiler</strong> (newer) can automatically memoize components and values, reducing the need for manual <code>useMemo</code>/<code>useCallback</code>.
+</li></ul>
+<p><strong>Stale closure bug and fix</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">tsx</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">function</span> Timer() {
+  <span class="tok-kw">const</span> [count, setCount] = useState(<span class="tok-num">0</span>);
+  useEffect(() =&gt; {
+    <span class="tok-kw">const</span> id = setInterval(() =&gt; setCount(c =&gt; c + <span class="tok-num">1</span>), <span class="tok-num">1000</span>);   <span class="tok-cm">// functional update avoids stale `count`</span>
+    <span class="tok-kw">return</span> () =&gt; clearInterval(id);
+  }, []);
+  <span class="tok-kw">return</span> &lt;span&gt;{count}&lt;/span&gt;;
+}</code></pre></div>
+<h3 id="193-internals-interview-questions">19.3 Internals interview questions<a class="heading-anchor" href="#193-internals-interview-questions" aria-label="Link to section">#</a></h3>
+<p><strong>Q1. Why are keys important in lists?</strong> They let React match items between renders. Without stable keys, React may reuse the wrong DOM nodes and component state when items are inserted, removed, or reordered.</p>
+<p><strong>Q2. useEffect vs useLayoutEffect?</strong> useEffect runs after the browser paints (non-blocking); useLayoutEffect runs synchronously after DOM mutations but before paint, used for measuring layout and avoiding visual flicker.</p>
+<p><strong>Q3. What causes unnecessary re-renders and how do you find them?</strong> Parent re-renders, new object/function props each render, context values changing, broad store subscriptions. Find them with React DevTools Profiler (&quot;highlight updates&quot;, why did this render).</p>
+<p><strong>Q4. What is event delegation and why use it?</strong> One listener on a common ancestor handles events from many children via bubbling; fewer listeners, works for dynamically added elements. React itself attaches listeners at the root.</p>
+<p><strong>Q5. What is the difference between <code>Promise.all</code> and <code>Promise.allSettled</code>?</strong> <code>all</code> rejects as soon as one promise rejects; <code>allSettled</code> waits for all and returns each result&#x27;s status.</p>
+<hr>
+          <footer class="chapter-footer">
+            <div class="complete-row">
+              <span>Finished revising this chapter? Track your progress across the guide.</span>
+              <button class="complete-btn" id="complete-chapter-btn" type="button">○ Mark chapter complete</button>
+            </div>
+            <div class="prev-next"><a class="pn-card prev" href="18-responsive-mobile-web.html"><span class="pn-label">← Previous</span><span class="pn-title">18. Responsive &amp; mobile web</span></a><a class="pn-card next" href="20-component-deep-dives.html"><span class="pn-label">Next →</span><span class="pn-title">20. Component deep dives</span></a></div>
+          </footer>
+        </article>
+        <aside class="toc" aria-label="On this page"><div class="toc-title">On this page</div><a href="#191-javascript-essentials" class="">19.1 JavaScript essentials</a>
+<a href="#192-react-internals" class="">19.2 React internals</a>
+<a href="#193-internals-interview-questions" class="">19.3 Internals interview questions</a></aside>
+        
+    </main>
+  </div>
+
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/nav.js"></script>
+  <script src="../assets/diagrams.js"></script>
+</body>
+</html>

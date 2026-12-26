@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Microservices with Spring — Java, Spring Boot &amp; DB Guide</title>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <script>
+    (function(){
+      var t = localStorage.getItem('java-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+</head>
+<body data-chapter="18-microservices-with-spring">
+  <div class="reading-progress" id="reading-progress"></div>
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Toggle menu">☰</button>
+    <a class="topbar-brand" href="../index.html">
+      <span class="brand-badge">JVM</span>
+      <span>Java · Spring Boot · DB</span>
+    </a>
+    <div class="topbar-spacer"></div>
+    <button class="search-trigger js-open-search" type="button" aria-label="Search chapters and diagrams">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Search chapters &amp; diagrams...</span>
+      <kbd>/</kbd>
+    </button>
+    <button class="icon-btn" id="theme-toggle" type="button">🌙 Dark</button>
+  </header>
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+  <div class="shell">
+    <nav class="sidebar" id="sidebar" aria-label="Chapters"></nav>
+    <main class="main">
+        <article class="article">
+          <div class="chapter-meta"><span class="pill">Chapter 18 of 30</span><span class="pill pill-muted">Spring &amp; Spring Boot</span><span class="pill pill-muted">⏱ 1 min read</span></div>
+          <h1>18. Microservices with Spring</h1>
+          <div class="table-wrap"><table><thead><tr><th>Concern</th><th>Spring ecosystem</th></tr></thead><tbody><tr><td>Configuration</td><td>Spring Cloud Config, Kubernetes ConfigMaps/Secrets, Vault</td></tr><tr><td>Service discovery</td><td>Kubernetes DNS (most common today), Eureka/Consul</td></tr><tr><td>API gateway</td><td>Spring Cloud Gateway (or cloud/Nginx/Kong)</td></tr><tr><td>Inter-service calls</td><td>RestClient/WebClient, HTTP interfaces, OpenFeign; with timeouts and resilience4j</td></tr><tr><td>Messaging</td><td>Spring Kafka, Spring AMQP (RabbitMQ), Spring Cloud Stream</td></tr><tr><td>Distributed tracing</td><td>Micrometer Tracing + OpenTelemetry</td></tr><tr><td>Resilience</td><td>Resilience4j (circuit breaker, retry, bulkhead, rate limiter)</td></tr><tr><td>Distributed transactions</td><td>Sagas (orchestration/choreography), outbox pattern</td></tr><tr><td>Security</td><td>OAuth2 resource servers, token relay at the gateway, mTLS in a mesh</td></tr></tbody></table></div>
+<p><strong>Reactive (WebFlux) vs MVC + virtual threads:</strong> WebFlux (Netty, non-blocking, <code>Mono</code>/<code>Flux</code>) handles huge concurrency with few threads but requires non-blocking drivers end to end (R2DBC, reactive clients) and a different programming model. With Java 21 virtual threads, Spring MVC with blocking code reaches similar concurrency for I/O-bound services with simpler code. Choose WebFlux for streaming/backpressure-heavy workloads or existing reactive stacks.</p>
+<hr>
+          <footer class="chapter-footer">
+            <div class="complete-row"><span>Finished revising this chapter? Track your progress across the guide.</span><button class="complete-btn" id="complete-chapter-btn" type="button">○ Mark chapter complete</button></div>
+            <div class="prev-next"><a class="pn-card prev" href="17-observability-readiness.html"><span class="pn-label">← Previous</span><span class="pn-title">Observability &amp; readiness</span></a><a class="pn-card next" href="19-sql-in-depth.html"><span class="pn-label">Next →</span><span class="pn-title">SQL in depth</span></a></div>
+          </footer>
+        </article></main>
+  </div>
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/nav.js"></script>
+  <script src="../assets/diagrams.js"></script>
+</body>
+</html>

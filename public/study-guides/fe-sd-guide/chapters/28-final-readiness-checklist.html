@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>28. Final readiness checklist — Frontend System Design Guide</title>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <script>
+    (function(){
+      var t = localStorage.getItem('fe-sd-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+</head>
+<body data-chapter="28-final-readiness-checklist">
+  <div class="reading-progress" id="reading-progress"></div>
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Toggle menu">☰</button>
+    <a class="topbar-brand" href="../index.html">
+      <span class="brand-badge">FE</span>
+      <span>Frontend System Design · SDE-2</span>
+    </a>
+    <div class="topbar-spacer"></div>
+    <button class="search-trigger js-open-search" type="button" aria-label="Search chapters and diagrams">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Search chapters &amp; diagrams...</span>
+      <kbd>/</kbd>
+    </button>
+    <button class="icon-btn" id="theme-toggle" type="button">🌙 Dark</button>
+  </header>
+
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+  <div class="shell">
+    <nav class="sidebar" id="sidebar" aria-label="Chapters"></nav>
+    <main class="main">
+      
+        <article class="article">
+          <div class="chapter-meta">
+            <span class="pill">Chapter 28 of 29</span>
+            <span class="pill pill-muted">Decision Guide &amp; Prep</span>
+            <span class="pill pill-muted">⏱ 2 min read</span>
+            
+          </div>
+          <h1>28. Final readiness checklist</h1>
+          <ul>
+<li class="checklist-item"><input type="checkbox" data-check-id="28-final-readiness-checklist-c1"><span>I can run RADIO for any component or app in 45 minutes.</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="28-final-readiness-checklist-c2"><span>I can explain the critical rendering path, event loop, reflow/repaint, and long tasks.</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="28-final-readiness-checklist-c3"><span>I can choose between CSR, SSR, SSG, ISR, streaming, and RSC with reasons.</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="28-final-readiness-checklist-c4"><span>I can design state ownership: local, server cache, URL, global store, derived.</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="28-final-readiness-checklist-c5"><span>I can design a robust API client (retries, cancellation, dedupe, token refresh) and avoid race conditions.</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="28-final-readiness-checklist-c6"><span>I can explain and improve LCP, INP, and CLS with concrete techniques.</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="28-final-readiness-checklist-c7"><span>I can implement debounce, throttle, virtualization, event emitter, and Promise.all.</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="28-final-readiness-checklist-c8"><span>I can design offline support with service workers and IndexedDB.</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="28-final-readiness-checklist-c9"><span>I can explain XSS, CSRF, CSP, clickjacking, and safe token storage.</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="28-final-readiness-checklist-c10"><span>I can make modals, comboboxes, tabs, and toasts accessible.</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="28-final-readiness-checklist-c11"><span>I have designed all components in section 20 and apps in section 21.</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="28-final-readiness-checklist-c12"><span>I can walk through at least 10 production scenarios in section 22.</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="28-final-readiness-checklist-c13"><span>I can justify each technology choice (section 23).</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="28-final-readiness-checklist-c14"><span>I have done at least 3 timed mock interviews.</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="28-final-readiness-checklist-c15"><span>I can debug with DevTools: Performance (long tasks), Memory (heap snapshots, detached nodes), Network, Application, Coverage, React Profiler (22.2).</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="28-final-readiness-checklist-c16"><span>I can tell at least 5 root-cause stories end to end: signal, investigation, root cause, fix, prevention (22.3).</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="28-final-readiness-checklist-c17"><span>I can design frontend auth: session vs BFF vs tokens, single-flight refresh, multi-tab logout, UI authorization (12.6-12.7).</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="28-final-readiness-checklist-c18"><span>I can build star rating, OTP input, nested checkboxes, Kanban, and a progress queue in a machine coding round (20.11-20.19).</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="28-final-readiness-checklist-c19"><span>I can explain stacking contexts, bfcache, Web Workers, and SEO essentials for SPAs (6.9, 3.7, 3.8, 5.5).</span>
+</li></ul>
+<hr>
+          <footer class="chapter-footer">
+            <div class="complete-row">
+              <span>Finished revising this chapter? Track your progress across the guide.</span>
+              <button class="complete-btn" id="complete-chapter-btn" type="button">○ Mark chapter complete</button>
+            </div>
+            <div class="prev-next"><a class="pn-card prev" href="27-resources.html"><span class="pn-label">← Previous</span><span class="pn-title">27. Resources</span></a><a class="pn-card next" href="29-one-page-revision-cheat-sheet.html"><span class="pn-label">Next →</span><span class="pn-title">29. One-page revision cheat sheet</span></a></div>
+          </footer>
+        </article>
+        
+        
+    </main>
+  </div>
+
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/nav.js"></script>
+  <script src="../assets/diagrams.js"></script>
+</body>
+</html>

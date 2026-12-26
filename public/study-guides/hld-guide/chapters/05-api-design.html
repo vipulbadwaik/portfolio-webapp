@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>5. API design — HLD SDE-2 Study Guide</title>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <script>
+    (function(){
+      var t = localStorage.getItem('hld-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+</head>
+<body data-chapter="05-api-design">
+  <div class="reading-progress" id="reading-progress"></div>
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Toggle menu">☰</button>
+    <a class="topbar-brand" href="../index.html">
+      <span class="brand-badge">HLD</span>
+      <span>System Design Guide · SDE-2</span>
+    </a>
+    <div class="topbar-spacer"></div>
+    <button class="search-trigger js-open-search" type="button" aria-label="Search chapters and diagrams">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Search chapters &amp; diagrams...</span>
+      <kbd>/</kbd>
+    </button>
+    <button class="icon-btn" id="theme-toggle" type="button">🌙 Dark</button>
+  </header>
+
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+  <div class="shell">
+    <nav class="sidebar" id="sidebar" aria-label="Chapters"></nav>
+    <main class="main">
+      
+        <article class="article">
+          <div class="chapter-meta">
+            <span class="pill">Chapter 5 of 30</span>
+            <span class="pill pill-muted">Foundations</span>
+            <span class="pill pill-muted">⏱ 2 min read</span>
+            
+          </div>
+          <h1>5. API design</h1>
+          <h3 id="51-rest">5.1 REST<a class="heading-anchor" href="#51-rest" aria-label="Link to section">#</a></h3>
+<p>Resources as nouns, HTTP methods as verbs.</p>
+<div class="schema-card"><div class="code-header"><span class="code-lang">HTTP / API Example</span><button class="copy-btn" type="button">Copy</button></div><pre><code>POST   /v1/users                 create user
+GET    /v1/users/{id}            get user
+PATCH  /v1/users/{id}            update user
+GET    /v1/users/{id}/orders?limit=20&amp;cursor=abc   list orders
+DELETE /v1/orders/{id}           cancel order</code></pre></div>
+<p><strong>Good practices:</strong></p>
+<ul>
+<li>Version the API (<code>/v1/</code>).
+</li>
+<li>Use plural nouns, consistent naming.
+</li>
+<li>Paginate lists.
+</li>
+<li>Return proper status codes and an error body (<code>{&quot;code&quot;: &quot;INSUFFICIENT_FUNDS&quot;, &quot;message&quot;: &quot;...&quot;}</code>).
+</li>
+<li>Support idempotency keys for non-idempotent operations (payments).
+</li>
+<li>Authenticate (token in header), rate limit, validate input.
+</li></ul>
+<h3 id="52-pagination">5.2 Pagination<a class="heading-anchor" href="#52-pagination" aria-label="Link to section">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>Type</th><th>How</th><th>Pros</th><th>Cons</th></tr></thead><tbody><tr><td>Offset</td><td><code>?offset=40&amp;limit=20</code></td><td>Simple, jump to page</td><td>Slow at high offsets, duplicates/skips when data changes</td></tr><tr><td>Cursor (keyset)</td><td><code>?cursor=&lt;last_id&gt;&amp;limit=20</code> → <code>WHERE id &lt; last_id ORDER BY id DESC LIMIT 20</code></td><td>Fast, stable</td><td>No random page jumps</td></tr></tbody></table></div>
+<p>Use cursor pagination for feeds and large tables.</p>
+<h3 id="53-rest-vs-graphql-vs-grpc">5.3 REST vs GraphQL vs gRPC<a class="heading-anchor" href="#53-rest-vs-graphql-vs-grpc" aria-label="Link to section">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th></th><th>REST</th><th>GraphQL</th><th>gRPC</th></tr></thead><tbody><tr><td>Format</td><td>JSON over HTTP</td><td>JSON, single endpoint, client picks fields</td><td>Protobuf (binary) over HTTP/2</td></tr><tr><td>Strength</td><td>Simple, cacheable, universal</td><td>No over/under-fetching, flexible for UIs</td><td>Fast, typed contracts, streaming</td></tr><tr><td>Weakness</td><td>Over/under-fetching, many round trips</td><td>Caching harder, complex queries can be expensive</td><td>Not browser-native, less human-readable</td></tr><tr><td>Use</td><td>Public APIs</td><td>Mobile/web frontends with varied needs</td><td>Internal service-to-service</td></tr></tbody></table></div>
+<h3 id="54-idempotency">5.4 Idempotency<a class="heading-anchor" href="#54-idempotency" aria-label="Link to section">#</a></h3>
+<p>An operation is idempotent if repeating it has the same effect as doing it once.</p>
+<ul>
+<li>Client sends <code>Idempotency-Key: &lt;uuid&gt;</code> with <code>POST /payments</code>.
+</li>
+<li>Server stores <code>key → result</code>. On a retry with the same key, it returns the stored result instead of charging again.
+</li></ul>
+<h3 id="55-api-interview-questions">5.5 API interview questions<a class="heading-anchor" href="#55-api-interview-questions" aria-label="Link to section">#</a></h3>
+<p><strong>Q1. How do you design an API that can be safely retried?</strong> Make it idempotent: idempotency keys for POST, or use PUT with a client-generated ID.</p>
+<p><strong>Q2. Why cursor pagination for a feed?</strong> New items are inserted at the top constantly. Offsets shift and cause duplicates. A cursor anchors on the last seen item.</p>
+<p><strong>Q3. How do you version APIs?</strong> URL (<code>/v2/</code>), header, or query param. Keep old versions running until clients migrate. Make additive changes backward compatible.</p>
+<hr>
+          <footer class="chapter-footer">
+            <div class="complete-row">
+              <span>Finished revising this chapter? Track your progress across the guide.</span>
+              <button class="complete-btn" id="complete-chapter-btn" type="button">○ Mark chapter complete</button>
+            </div>
+            <div class="prev-next"><a class="pn-card prev" href="04-networking-http-real-time.html"><span class="pn-label">← Previous</span><span class="pn-title">4. Networking, HTTP &amp; real-time</span></a><a class="pn-card next" href="06-databases.html"><span class="pn-label">Next →</span><span class="pn-title">6. Databases</span></a></div>
+          </footer>
+        </article>
+        <aside class="toc" aria-label="On this page"><div class="toc-title">On this page</div><a href="#51-rest" class="">5.1 REST</a>
+<a href="#52-pagination" class="">5.2 Pagination</a>
+<a href="#53-rest-vs-graphql-vs-grpc" class="">5.3 REST vs GraphQL vs gRPC</a>
+<a href="#54-idempotency" class="">5.4 Idempotency</a>
+<a href="#55-api-interview-questions" class="">5.5 API interview questions</a></aside>
+        
+    </main>
+  </div>
+
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/nav.js"></script>
+  <script src="../assets/diagrams.js"></script>
+</body>
+</html>

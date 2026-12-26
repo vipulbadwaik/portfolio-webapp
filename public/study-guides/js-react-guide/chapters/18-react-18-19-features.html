@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>18. React 18 &amp; 19 features — JavaScript &amp; React Guide</title>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <script>
+    (function(){
+      var t = localStorage.getItem('js-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+</head>
+<body data-chapter="18-react-18-19-features">
+  <div class="reading-progress" id="reading-progress"></div>
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Toggle menu">☰</button>
+    <a class="topbar-brand" href="../index.html">
+      <span class="brand-badge">JS</span>
+      <span>JavaScript &amp; React · SDE-2</span>
+    </a>
+    <div class="topbar-spacer"></div>
+    <button class="search-trigger js-open-search" type="button" aria-label="Search chapters and diagrams">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Search chapters &amp; diagrams...</span>
+      <kbd>/</kbd>
+    </button>
+    <button class="icon-btn" id="theme-toggle" type="button">🌙 Dark</button>
+  </header>
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+  <div class="shell">
+    <nav class="sidebar" id="sidebar" aria-label="Chapters"></nav>
+    <main class="main">
+        <article class="article">
+          <div class="chapter-meta"><span class="pill">Chapter 18 of 31</span><span class="pill pill-muted">React Deep Dive</span><span class="pill pill-muted">⏱ 2 min read</span></div>
+          <h1>18. React 18 and 19 features</h1>
+          <h3 id="181-react-18">18.1 React 18<a class="heading-anchor" href="#181-react-18" aria-label="Link to section">#</a></h3>
+<ul>
+<li><strong>Concurrent rendering:</strong> React can prepare multiple versions of the UI and interrupt rendering for urgent updates.
+</li>
+<li><strong>Automatic batching</strong> everywhere.
+</li>
+<li><strong>Transitions:</strong> <code>startTransition</code>/<code>useTransition</code> mark updates as non-urgent so typing stays responsive.
+</li>
+<li><strong>Suspense</strong> improvements: for code splitting (<code>lazy</code>) and data (with Suspense-enabled libraries/frameworks), streaming SSR with <code>renderToPipeableStream</code>, <strong>selective hydration</strong>.
+</li>
+<li><code>createRoot</code> API, <code>useId</code>, <code>useSyncExternalStore</code>, <code>useInsertionEffect</code> (for CSS-in-JS libraries).
+</li></ul>
+<div class="code-card"><div class="code-header"><span class="code-lang">jsx</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">const</span> [isPending, startTransition] = useTransition();
+&lt;input value={query} onChange={e =&gt; {
+  setQuery(e.target.value);                              <span class="tok-cm">// urgent: show typed text</span>
+  startTransition(() =&gt; setFilter(e.target.value));      <span class="tok-cm">// non-urgent: filter big list</span>
+}} /&gt;
+{isPending &amp;&amp; &lt;Spinner /&gt;}</code></pre></div>
+<h3 id="182-react-19">18.2 React 19<a class="heading-anchor" href="#182-react-19" aria-label="Link to section">#</a></h3>
+<ul>
+<li><strong>Actions:</strong> async functions passed to <code>&lt;form action={fn}&gt;</code> or used with <code>useTransition</code>; React manages pending state, errors, and optimistic updates.
+</li>
+<li><code>useActionState</code>, <code>useFormStatus</code>, <code>useOptimistic</code>.
+</li>
+<li><code>use(promise)</code> and <code>use(context)</code>: read resources in render (with Suspense), can be called conditionally.
+</li>
+<li><strong>Server Components</strong> and <strong>Server Actions</strong> (<code>&#x27;use server&#x27;</code>) stable in frameworks like Next.js.
+</li>
+<li><code>ref</code> as a regular prop for function components (no <code>forwardRef</code> needed); <code>&lt;Context&gt;</code> as a provider directly.
+</li>
+<li>Document metadata (<code>&lt;title&gt;</code>, <code>&lt;meta&gt;</code>) rendered from components; stylesheet and script loading support; resource preloading APIs (<code>preload</code>, <code>preinit</code>).
+</li>
+<li>Better hydration error messages.
+</li>
+<li><strong>React Compiler</strong> (separate tool) auto-memoizes components and hooks at build time.
+</li></ul>
+<div class="code-card"><div class="code-header"><span class="code-lang">jsx</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">function</span> AddToCart({ productId }) {
+  <span class="tok-kw">const</span> [state, submit, isPending] = useActionState(<span class="tok-kw">async</span> (prev, formData) =&gt; {
+    <span class="tok-kw">const</span> res = <span class="tok-kw">await</span> addToCart(productId, Number(formData.get(<span class="tok-str">&#x27;qty&#x27;</span>)));
+    <span class="tok-kw">return</span> res.ok ? { message: <span class="tok-str">&#x27;Added&#x27;</span> } : { error: res.error };
+  }, {});
+  <span class="tok-kw">return</span> (
+    &lt;form action={submit}&gt;
+      &lt;input name=<span class="tok-str">&quot;qty&quot;</span> <span class="tok-kw">type</span>=<span class="tok-str">&quot;number&quot;</span> defaultValue={<span class="tok-num">1</span>} min={<span class="tok-num">1</span>} /&gt;
+      &lt;button disabled={isPending}&gt;{isPending ? <span class="tok-str">&#x27;Adding…&#x27;</span> : <span class="tok-str">&#x27;Add to cart&#x27;</span>}&lt;/button&gt;
+      {state.error &amp;&amp; &lt;p role=<span class="tok-str">&quot;alert&quot;</span>&gt;{state.error}&lt;/p&gt;}
+    &lt;/form&gt;
+  );
+}</code></pre></div>
+<hr>
+          <footer class="chapter-footer">
+            <div class="complete-row"><span>Finished revising this chapter? Track your progress across the guide.</span><button class="complete-btn" id="complete-chapter-btn" type="button">○ Mark chapter complete</button></div>
+            <div class="prev-next"><a class="pn-card prev" href="17-custom-hooks.html"><span class="pn-label">← Previous</span><span class="pn-title">17. Custom hooks</span></a><a class="pn-card next" href="19-react-patterns.html"><span class="pn-label">Next →</span><span class="pn-title">19. React patterns</span></a></div>
+          </footer>
+        </article><aside class="toc" aria-label="On this page"><div class="toc-title">On this page</div><a href="#181-react-18" class="">18.1 React 18</a>
+<a href="#182-react-19" class="">18.2 React 19</a></aside></main>
+  </div>
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/nav.js"></script>
+  <script src="../assets/diagrams.js"></script>
+</body>
+</html>

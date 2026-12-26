@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Java 8+ streams &amp; lambdas — Java, Spring Boot &amp; DB Guide</title>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <script>
+    (function(){
+      var t = localStorage.getItem('java-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+</head>
+<body data-chapter="05-java-8-streams-lambdas">
+  <div class="reading-progress" id="reading-progress"></div>
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Toggle menu">☰</button>
+    <a class="topbar-brand" href="../index.html">
+      <span class="brand-badge">JVM</span>
+      <span>Java · Spring Boot · DB</span>
+    </a>
+    <div class="topbar-spacer"></div>
+    <button class="search-trigger js-open-search" type="button" aria-label="Search chapters and diagrams">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Search chapters &amp; diagrams...</span>
+      <kbd>/</kbd>
+    </button>
+    <button class="icon-btn" id="theme-toggle" type="button">🌙 Dark</button>
+  </header>
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+  <div class="shell">
+    <nav class="sidebar" id="sidebar" aria-label="Chapters"></nav>
+    <main class="main">
+        <article class="article">
+          <div class="chapter-meta"><span class="pill">Chapter 5 of 30</span><span class="pill pill-muted">Core Java &amp; JVM</span><span class="pill pill-muted">⏱ 2 min read</span></div>
+          <h1>5. Java 8+ functional programming and streams</h1>
+          <h3 id="51-lambdas-and-functional-interfaces">5.1 Lambdas and functional interfaces<a class="heading-anchor" href="#51-lambdas-and-functional-interfaces" aria-label="Link to section">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>Interface</th><th>Signature</th><th>Example</th></tr></thead><tbody><tr><td><code>Function&lt;T, R&gt;</code></td><td><code>R apply(T)</code></td><td><code>String::length</code></td></tr><tr><td><code>BiFunction&lt;T, U, R&gt;</code></td><td><code>R apply(T, U)</code></td><td><code>(a, b) -&gt; a + b</code></td></tr><tr><td><code>Supplier&lt;T&gt;</code></td><td><code>T get()</code></td><td><code>ArrayList::new</code></td></tr><tr><td><code>Consumer&lt;T&gt;</code></td><td><code>void accept(T)</code></td><td><code>System.out::println</code></td></tr><tr><td><code>Predicate&lt;T&gt;</code></td><td><code>boolean test(T)</code></td><td><code>s -&gt; s.isEmpty()</code></td></tr><tr><td><code>UnaryOperator&lt;T&gt;</code> / <code>BinaryOperator&lt;T&gt;</code></td><td><code>T apply(T)</code> / <code>T apply(T, T)</code></td><td><code>Integer::sum</code></td></tr><tr><td><code>Runnable</code> / <code>Callable&lt;V&gt;</code></td><td><code>void run()</code> / <code>V call() throws Exception</code></td><td>Executors</td></tr></tbody></table></div>
+<p><strong>Method references:</strong> static (<code>Integer::parseInt</code>), instance of a particular object (<code>user::getName</code>), instance of an arbitrary object (<code>String::toUpperCase</code>), constructor (<code>User::new</code>).</p>
+<h3 id="52-streams">5.2 Streams<a class="heading-anchor" href="#52-streams" aria-label="Link to section">#</a></h3>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code>Map&lt;String, Long&gt; countByCity = users.stream()
+    .filter(u -&gt; u.isActive())
+    .collect(Collectors.groupingBy(User::city, Collectors.counting()));
+
+List&lt;String&gt; topNames = orders.stream()
+    .sorted(Comparator.comparing(Order::total).reversed())
+    .limit(<span class="tok-num">5</span>)
+    .map(o -&gt; o.customer().name())
+    .distinct()
+    .toList();                                       <span class="tok-cm">// Java 16+, unmodifiable</span>
+
+<span class="tok-kw">double</span> avg = orders.stream().mapToLong(Order::totalPaise).average().orElse(<span class="tok-num">0</span>);
+Map&lt;Boolean, List&lt;Order&gt;&gt; paidOrNot = orders.stream().collect(Collectors.partitioningBy(Order::isPaid));
+Map&lt;String, Order&gt; byId = orders.stream().collect(Collectors.toMap(Order::id, o -&gt; o, (a, b) -&gt; a));   <span class="tok-cm">// merge on duplicate keys</span>
+String csv = names.stream().collect(Collectors.joining(<span class="tok-str">&quot;, &quot;</span>));
+List&lt;String&gt; allTags = posts.stream().flatMap(p -&gt; p.tags().stream()).distinct().toList();</code></pre></div>
+<p><strong>Concepts</strong></p>
+<ul>
+<li><strong>Lazy:</strong> intermediate operations (<code>filter</code>, <code>map</code>, <code>sorted</code>) run only when a terminal operation (<code>collect</code>, <code>forEach</code>, <code>reduce</code>, <code>count</code>, <code>findFirst</code>) is called.
+</li>
+<li><strong>Short-circuiting:</strong> <code>findFirst</code>, <code>anyMatch</code>, <code>limit</code> stop early.
+</li>
+<li><strong>Stateless vs stateful operations:</strong> <code>sorted</code>, <code>distinct</code> need to see all elements.
+</li>
+<li><strong>Single use:</strong> a stream cannot be reused after a terminal operation.
+</li>
+<li><strong>No side effects</strong> inside <code>map</code>/<code>filter</code> (especially with parallel streams).
+</li>
+<li><code>Collectors.toMap</code> throws <code>IllegalStateException</code> on duplicate keys unless a merge function is provided, and NPE on null values.
+</li></ul>
+<p><strong>Parallel streams:</strong> use the common ForkJoinPool; helpful only for CPU-heavy work on large data with no shared state. Avoid in web servers for I/O (blocks the shared pool) and with ordering-sensitive or small collections.</p>
+<p><strong>Streams vs loops:</strong> streams are expressive for transformations and aggregations; loops can be clearer for complex control flow and are sometimes faster in hot paths. Readability first, measure for performance.</p>
+<h3 id="53-optional">5.3 <code>Optional</code><a class="heading-anchor" href="#53-optional" aria-label="Link to section">#</a></h3>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code>String city = userRepo.findById(id)
+    .map(User::address)
+    .map(Address::city)
+    .orElse(<span class="tok-str">&quot;Unknown&quot;</span>);
+
+User user = userRepo.findById(id).orElseThrow(() -&gt; <span class="tok-kw">new</span> UserNotFoundException(id));</code></pre></div>
+<ul>
+<li>Use as a <strong>return type</strong> for &quot;may be absent&quot;. Do not use for fields, parameters, or collections (return empty collections).
+</li>
+<li><code>orElse(expensive())</code> always evaluates the argument; use <code>orElseGet(() -&gt; expensive())</code>.
+</li>
+<li>Never call <code>get()</code> without checking; prefer <code>orElseThrow</code>.
+</li></ul>
+<h3 id="54-date-and-time-javatime">5.4 Date and time (<code>java.time</code>)<a class="heading-anchor" href="#54-date-and-time-javatime" aria-label="Link to section">#</a></h3>
+<ul>
+<li><code>Instant</code> (a point on the UTC timeline, for timestamps), <code>LocalDate</code> (date without zone: birthdays), <code>LocalDateTime</code> (no zone; avoid for events), <code>ZonedDateTime</code>/<code>OffsetDateTime</code> (with zone/offset), <code>Duration</code>/<code>Period</code>.
+</li>
+<li>Store timestamps as UTC (<code>Instant</code>/<code>timestamptz</code>); convert to user zones for display.
+</li>
+<li>Inject <code>Clock</code> for testable time.
+</li>
+<li><code>DateTimeFormatter</code> is immutable and thread-safe (unlike <code>SimpleDateFormat</code>).
+</li></ul>
+<hr>
+          <footer class="chapter-footer">
+            <div class="complete-row"><span>Finished revising this chapter? Track your progress across the guide.</span><button class="complete-btn" id="complete-chapter-btn" type="button">○ Mark chapter complete</button></div>
+            <div class="prev-next"><a class="pn-card prev" href="04-collections-internals.html"><span class="pn-label">← Previous</span><span class="pn-title">Collections internals</span></a><a class="pn-card next" href="06-modern-java-1121.html"><span class="pn-label">Next →</span><span class="pn-title">Modern Java (11–21)</span></a></div>
+          </footer>
+        </article><aside class="toc" aria-label="On this page"><div class="toc-title">On this page</div><a href="#51-lambdas-and-functional-interfaces" class="">5.1 Lambdas and functional interfaces</a>
+<a href="#52-streams" class="">5.2 Streams</a>
+<a href="#53-optional" class="">5.3 Optional</a>
+<a href="#54-date-and-time-javatime" class="">5.4 Date and time (java.time)</a></aside></main>
+  </div>
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/nav.js"></script>
+  <script src="../assets/diagrams.js"></script>
+</body>
+</html>

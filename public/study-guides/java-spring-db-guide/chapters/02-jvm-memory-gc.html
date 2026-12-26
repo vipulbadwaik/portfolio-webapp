@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>JVM, memory &amp; GC — Java, Spring Boot &amp; DB Guide</title>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <script>
+    (function(){
+      var t = localStorage.getItem('java-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+</head>
+<body data-chapter="02-jvm-memory-gc">
+  <div class="reading-progress" id="reading-progress"></div>
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Toggle menu">☰</button>
+    <a class="topbar-brand" href="../index.html">
+      <span class="brand-badge">JVM</span>
+      <span>Java · Spring Boot · DB</span>
+    </a>
+    <div class="topbar-spacer"></div>
+    <button class="search-trigger js-open-search" type="button" aria-label="Search chapters and diagrams">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Search chapters &amp; diagrams...</span>
+      <kbd>/</kbd>
+    </button>
+    <button class="icon-btn" id="theme-toggle" type="button">🌙 Dark</button>
+  </header>
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+  <div class="shell">
+    <nav class="sidebar" id="sidebar" aria-label="Chapters"></nav>
+    <main class="main">
+        <article class="article">
+          <div class="chapter-meta"><span class="pill">Chapter 2 of 30</span><span class="pill pill-muted">Core Java &amp; JVM</span><span class="pill pill-muted">⏱ 4 min read</span><span class="pill pill-success">⚡ 1 animated diagram</span></div>
+          <h1>2. JVM, JDK, memory, and garbage collection</h1>
+          <h3 id="21-jdk-vs-jre-vs-jvm">2.1 JDK vs JRE vs JVM<a class="heading-anchor" href="#21-jdk-vs-jre-vs-jvm" aria-label="Link to section">#</a></h3>
+<ul>
+<li><strong>JVM (Java Virtual Machine):</strong> runs bytecode; provides memory management, GC, JIT compilation, thread management.
+</li>
+<li><strong>JRE:</strong> JVM + core libraries needed to run Java programs (modern JDKs no longer ship a separate JRE).
+</li>
+<li><strong>JDK:</strong> JRE + development tools (<code>javac</code>, <code>jar</code>, <code>jcmd</code>, <code>jstack</code>, <code>jmap</code>, <code>jfr</code>, <code>jshell</code>).
+</li></ul>
+<h3 id="22-from-source-to-running-code">2.2 From source to running code<a class="heading-anchor" href="#22-from-source-to-running-code" aria-label="Link to section">#</a></h3>
+<div class="diagram-mount" data-spec="{&quot;type&quot;: &quot;arch&quot;, &quot;title&quot;: &quot;JVM Execution Pipeline (.java → Machine Code)&quot;, &quot;nodeW&quot;: 152, &quot;colGap&quot;: 46, &quot;nodes&quot;: [{&quot;id&quot;: &quot;src&quot;, &quot;label&quot;: &quot;Source (.java)&quot;, &quot;role&quot;: &quot;client&quot;, &quot;col&quot;: 0, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;bc&quot;, &quot;label&quot;: &quot;Bytecode (.class)&quot;, &quot;sub&quot;: &quot;Compiled by javac&quot;, &quot;role&quot;: &quot;service&quot;, &quot;col&quot;: 1, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;cl&quot;, &quot;label&quot;: &quot;Class Loader&quot;, &quot;sub&quot;: &quot;Load &amp; link&quot;, &quot;role&quot;: &quot;edge&quot;, &quot;col&quot;: 2, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;ver&quot;, &quot;label&quot;: &quot;Bytecode Verifier&quot;, &quot;sub&quot;: &quot;Safety checks&quot;, &quot;role&quot;: &quot;cache&quot;, &quot;col&quot;: 3, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;jit&quot;, &quot;label&quot;: &quot;Interpreter + JIT&quot;, &quot;sub&quot;: &quot;Hot code → native&quot;, &quot;role&quot;: &quot;worker&quot;, &quot;col&quot;: 4, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;mc&quot;, &quot;label&quot;: &quot;Machine Code&quot;, &quot;sub&quot;: &quot;Runs on CPU&quot;, &quot;role&quot;: &quot;db&quot;, &quot;col&quot;: 5, &quot;row&quot;: 0}], &quot;edges&quot;: [{&quot;from&quot;: &quot;src&quot;, &quot;to&quot;: &quot;bc&quot;, &quot;label&quot;: &quot;javac&quot;}, {&quot;from&quot;: &quot;bc&quot;, &quot;to&quot;: &quot;cl&quot;}, {&quot;from&quot;: &quot;cl&quot;, &quot;to&quot;: &quot;ver&quot;}, {&quot;from&quot;: &quot;ver&quot;, &quot;to&quot;: &quot;jit&quot;}, {&quot;from&quot;: &quot;jit&quot;, &quot;to&quot;: &quot;mc&quot;}], &quot;steps&quot;: [{&quot;nodes&quot;: [&quot;src&quot;, &quot;bc&quot;], &quot;edges&quot;: [0], &quot;text&quot;: &quot;javac compiles portable .java source into platform-independent bytecode (.class).&quot;}, {&quot;nodes&quot;: [&quot;cl&quot;, &quot;ver&quot;], &quot;edges&quot;: [1, 2], &quot;text&quot;: &quot;JVM loads classes on demand and verifies bytecode safety before executing.&quot;}, {&quot;nodes&quot;: [&quot;jit&quot;, &quot;mc&quot;], &quot;edges&quot;: [3, 4], &quot;text&quot;: &quot;Interpreter runs immediately; JIT compiles hot loops/methods into fast native machine code.&quot;}]}" data-ascii="Source (.java) ─javac─▶ Bytecode (.class) ─▶ Class loader ─▶ Bytecode verifier ─▶ Interpreter + JIT compiler ─▶ Machine code"></div>
+<ul>
+<li><strong>Class loading:</strong> Bootstrap loader (core classes) → Platform loader → Application loader (your classpath). Parent-first delegation prevents replacing core classes. Classes are loaded lazily on first use.
+</li>
+<li><strong>Class initialization order:</strong> static fields and static blocks run once, in textual order, when the class is first used.
+</li>
+<li><strong>JIT (Just-In-Time) compiler:</strong> hot methods are compiled to optimized machine code (C1 for quick compilation, C2 for heavy optimization; tiered compilation). This is why Java services get faster after &quot;warm-up&quot;.
+</li>
+<li><strong>AOT/GraalVM native image:</strong> compile ahead of time for fast startup and low memory (used with Spring Boot native for serverless/containers), at the cost of build time and reflection configuration.
+</li></ul>
+<h3 id="23-jvm-memory-areas">2.3 JVM memory areas<a class="heading-anchor" href="#23-jvm-memory-areas" aria-label="Link to section">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>Area</th><th>What lives there</th><th>Shared?</th><th>Error when full</th></tr></thead><tbody><tr><td><strong>Heap</strong></td><td>All objects and arrays</td><td>All threads</td><td><code>OutOfMemoryError: Java heap space</code></td></tr><tr><td><strong>Stack</strong> (per thread)</td><td>Method frames: local variables, partial results, references</td><td>Per thread</td><td><code>StackOverflowError</code> (deep/infinite recursion)</td></tr><tr><td><strong>Metaspace</strong> (native memory)</td><td>Class metadata, method data</td><td>All threads</td><td><code>OutOfMemoryError: Metaspace</code> (class loader leaks, too many generated classes)</td></tr><tr><td><strong>Code cache</strong></td><td>JIT-compiled code</td><td>All threads</td><td>JIT stops compiling (performance drops)</td></tr><tr><td><strong>PC register</strong></td><td>Current instruction per thread</td><td>Per thread</td><td>n/a</td></tr><tr><td><strong>Native/direct memory</strong></td><td><code>ByteBuffer.allocateDirect</code>, Netty buffers, thread stacks</td><td>Process</td><td><code>OutOfMemoryError: Direct buffer memory</code></td></tr></tbody></table></div>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">void</span> example() {
+    <span class="tok-kw">int</span> count = <span class="tok-num">5</span>;                       <span class="tok-cm">// primitive on the stack frame</span>
+    User u = <span class="tok-kw">new</span> User(<span class="tok-str">&quot;Asha&quot;</span>);           <span class="tok-cm">// reference on the stack, object on the heap</span>
+    List&lt;User&gt; list = <span class="tok-kw">new</span> ArrayList&lt;&gt;(); <span class="tok-cm">// same: reference on stack, ArrayList and its array on heap</span>
+}</code></pre></div>
+<h3 id="24-garbage-collection">2.4 Garbage collection<a class="heading-anchor" href="#24-garbage-collection" aria-label="Link to section">#</a></h3>
+<ul>
+<li>An object is <strong>garbage</strong> when it is not reachable from any <strong>GC root</strong> (thread stacks, static fields, JNI references, active monitors).
+</li>
+<li><strong>Generational hypothesis:</strong> most objects die young.
+<ul>
+<li><strong>Young generation</strong> (Eden + two Survivor spaces): new objects; collected often by <strong>minor GC</strong> (fast, copying).
+</li>
+<li><strong>Old generation:</strong> objects that survived several minor GCs (promotion); collected less often.
+</li></ul>
+</li>
+<li><strong>Stop-the-world pauses:</strong> some GC phases pause application threads; modern collectors minimize this.
+</li></ul>
+<div class="table-wrap"><table><thead><tr><th>Collector</th><th>Notes</th><th>Use</th></tr></thead><tbody><tr><td>Serial</td><td>Single-threaded</td><td>Small heaps, client apps</td></tr><tr><td>Parallel</td><td>Multi-threaded, maximizes throughput, longer pauses</td><td>Batch jobs</td></tr><tr><td><strong>G1</strong> (default since Java 9)</td><td>Region-based, aims for pause targets (<code>-XX:MaxGCPauseMillis=200</code>)</td><td>Most server apps</td></tr><tr><td><strong>ZGC</strong></td><td>Very low pauses (sub-millisecond to few ms) even for large heaps; generational in Java 21</td><td>Latency-sensitive services, big heaps</td></tr><tr><td>Shenandoah</td><td>Low-pause concurrent compaction</td><td>Similar to ZGC (OpenJDK builds)</td></tr></tbody></table></div>
+<p><strong>Key flags:</strong> <code>-Xms</code>/<code>-Xmx</code> (initial/max heap; often set equal in containers), <code>-XX:+UseG1GC</code>/<code>-XX:+UseZGC</code>, <code>-XX:MaxRAMPercentage=75</code> (container-aware sizing), <code>-Xlog:gc*</code> (GC logging), <code>-XX:+HeapDumpOnOutOfMemoryError -XX:HeapDumpPath=/dumps</code>.</p>
+<h3 id="25-reference-types">2.5 Reference types<a class="heading-anchor" href="#25-reference-types" aria-label="Link to section">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>Type</th><th>Collected when</th><th>Use</th></tr></thead><tbody><tr><td>Strong (normal)</td><td>Never while reachable</td><td>Normal code</td></tr><tr><td><code>SoftReference</code></td><td>Only when memory is low</td><td>Memory-sensitive caches (rarely recommended now)</td></tr><tr><td><code>WeakReference</code></td><td>At next GC if only weakly reachable</td><td><code>WeakHashMap</code> (keys), canonicalizing maps</td></tr><tr><td><code>PhantomReference</code></td><td>After finalization; used for cleanup tracking</td><td><code>Cleaner</code></td></tr></tbody></table></div>
+<h3 id="26-jvm-interview-questions">2.6 JVM interview questions<a class="heading-anchor" href="#26-jvm-interview-questions" aria-label="Link to section">#</a></h3>
+<p><strong>Q1. Heap vs stack?</strong> Heap stores objects, shared by threads, managed by GC. Each thread&#x27;s stack stores method frames with local variables and references; freed automatically when methods return.</p>
+<p><strong>Q2. What causes <code>StackOverflowError</code> vs <code>OutOfMemoryError</code>?</strong> StackOverflow: too deep call stack (usually infinite recursion). OOM: heap/metaspace/direct memory exhausted (leaks, too much data loaded, undersized heap).</p>
+<p><strong>Q3. How does GC decide what to collect?</strong> Objects unreachable from GC roots are garbage. Generational collectors collect young objects frequently and old ones less often.</p>
+<p><strong>Q4. G1 vs ZGC?</strong> G1 balances throughput and pause targets and is the default. ZGC keeps pauses extremely low regardless of heap size, at some throughput/memory cost.</p>
+<p><strong>Q5. Can Java have memory leaks if it has GC?</strong> Yes. If objects remain reachable (static collections, caches without eviction, listeners, ThreadLocals in pools), GC cannot free them.</p>
+<hr>
+          <footer class="chapter-footer">
+            <div class="complete-row"><span>Finished revising this chapter? Track your progress across the guide.</span><button class="complete-btn" id="complete-chapter-btn" type="button">○ Mark chapter complete</button></div>
+            <div class="prev-next"><a class="pn-card prev" href="01-what-interviewers-expect.html"><span class="pn-label">← Previous</span><span class="pn-title">What interviewers expect</span></a><a class="pn-card next" href="03-core-java-in-depth.html"><span class="pn-label">Next →</span><span class="pn-title">Core Java in depth</span></a></div>
+          </footer>
+        </article><aside class="toc" aria-label="On this page"><div class="toc-title">On this page</div><a href="#21-jdk-vs-jre-vs-jvm" class="">2.1 JDK vs JRE vs JVM</a>
+<a href="#22-from-source-to-running-code" class="">2.2 From source to running code</a>
+<a href="#23-jvm-memory-areas" class="">2.3 JVM memory areas</a>
+<a href="#24-garbage-collection" class="">2.4 Garbage collection</a>
+<a href="#25-reference-types" class="">2.5 Reference types</a>
+<a href="#26-jvm-interview-questions" class="">2.6 JVM interview questions</a></aside></main>
+  </div>
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/nav.js"></script>
+  <script src="../assets/diagrams.js"></script>
+</body>
+</html>

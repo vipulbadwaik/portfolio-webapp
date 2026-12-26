@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>1. What interviewers expect — Frontend System Design Guide</title>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <script>
+    (function(){
+      var t = localStorage.getItem('fe-sd-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+</head>
+<body data-chapter="01-what-interviewers-expect">
+  <div class="reading-progress" id="reading-progress"></div>
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Toggle menu">☰</button>
+    <a class="topbar-brand" href="../index.html">
+      <span class="brand-badge">FE</span>
+      <span>Frontend System Design · SDE-2</span>
+    </a>
+    <div class="topbar-spacer"></div>
+    <button class="search-trigger js-open-search" type="button" aria-label="Search chapters and diagrams">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Search chapters &amp; diagrams...</span>
+      <kbd>/</kbd>
+    </button>
+    <button class="icon-btn" id="theme-toggle" type="button">🌙 Dark</button>
+  </header>
+
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+  <div class="shell">
+    <nav class="sidebar" id="sidebar" aria-label="Chapters"></nav>
+    <main class="main">
+      
+        <article class="article">
+          <div class="chapter-meta">
+            <span class="pill">Chapter 1 of 29</span>
+            <span class="pill pill-muted">Foundations &amp; Browser</span>
+            <span class="pill pill-muted">⏱ 2 min read</span>
+            
+          </div>
+          <h1>1. What interviewers expect</h1>
+          <p>Frontend system design asks you to design a <strong>client application or a UI component</strong>: &quot;Design a news feed&quot;, &quot;Design an autocomplete&quot;, &quot;Design Google Docs&#x27; editor&quot;, &quot;Design a chat app&#x27;s web client&quot;. Backend details matter only where they affect the client (APIs, real-time transport, pagination).</p>
+<p><strong>What is evaluated</strong></p>
+<ul>
+<li>Clarifying requirements: users, devices, features, scale of data on screen, offline needs, accessibility, i18n.
+</li>
+<li><strong>Architecture:</strong> component hierarchy, data flow, state ownership, rendering strategy (CSR/SSR).
+</li>
+<li><strong>Data model:</strong> client-side entities, normalized store, caching.
+</li>
+<li><strong>Interface:</strong> API contracts between client and server, and component APIs (props, events).
+</li>
+<li><strong>Optimizations:</strong> performance (Core Web Vitals), network, rendering, accessibility, security, offline, error handling, observability.
+</li>
+<li>Trade-offs and reasons for each choice.
+</li></ul>
+<p><strong>SDE-2 bar:</strong> you lead the discussion, design a sensible component and state architecture, choose rendering and data-fetching strategies with reasons, and go deep on performance, real-time, and edge cases (slow networks, errors, race conditions, large lists, accessibility).</p>
+<p><strong>Formats</strong></p>
+<ul>
+<li><strong>Component design:</strong> &quot;Design an image carousel / autocomplete / data table&quot;. Often with some code.
+</li>
+<li><strong>App design:</strong> &quot;Design Facebook news feed / Gmail / YouTube / Google Sheets&quot; at the client level.
+</li>
+<li><strong>Machine coding (frontend):</strong> build a working widget in 60-90 minutes (Atlassian, Flipkart, Swiggy, Razorpay, and others).
+</li></ul>
+<p><strong>How it differs from backend HLD</strong></p>
+<div class="table-wrap"><table><thead><tr><th>Backend HLD</th><th>Frontend system design</th></tr></thead><tbody><tr><td>Servers, databases, sharding, queues</td><td>Components, state, rendering, browser constraints</td></tr><tr><td>QPS and storage estimation</td><td>Bundle size, payload size, number of DOM nodes, frame budget (16 ms)</td></tr><tr><td>Consistency and availability</td><td>UI consistency, optimistic updates, offline sync</td></tr><tr><td>Latency between services</td><td>Perceived performance: LCP, INP, CLS, loading states</td></tr><tr><td>Security: authZ, encryption</td><td>XSS, CSRF, CSP, token storage</td></tr></tbody></table></div>
+<hr>
+          <footer class="chapter-footer">
+            <div class="complete-row">
+              <span>Finished revising this chapter? Track your progress across the guide.</span>
+              <button class="complete-btn" id="complete-chapter-btn" type="button">○ Mark chapter complete</button>
+            </div>
+            <div class="prev-next"><a class="pn-card prev" href="../index.html"><span class="pn-label">← Home</span><span class="pn-title">Overview & Dashboard</span></a><a class="pn-card next" href="02-interview-framework-radio.html"><span class="pn-label">Next →</span><span class="pn-title">2. Interview framework (RADIO)</span></a></div>
+          </footer>
+        </article>
+        
+        
+    </main>
+  </div>
+
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/nav.js"></script>
+  <script src="../assets/diagrams.js"></script>
+</body>
+</html>

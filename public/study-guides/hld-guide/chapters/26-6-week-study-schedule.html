@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>26. 6-week study schedule — HLD SDE-2 Study Guide</title>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <script>
+    (function(){
+      var t = localStorage.getItem('hld-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+</head>
+<body data-chapter="26-6-week-study-schedule">
+  <div class="reading-progress" id="reading-progress"></div>
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Toggle menu">☰</button>
+    <a class="topbar-brand" href="../index.html">
+      <span class="brand-badge">HLD</span>
+      <span>System Design Guide · SDE-2</span>
+    </a>
+    <div class="topbar-spacer"></div>
+    <button class="search-trigger js-open-search" type="button" aria-label="Search chapters and diagrams">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Search chapters &amp; diagrams...</span>
+      <kbd>/</kbd>
+    </button>
+    <button class="icon-btn" id="theme-toggle" type="button">🌙 Dark</button>
+  </header>
+
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+  <div class="shell">
+    <nav class="sidebar" id="sidebar" aria-label="Chapters"></nav>
+    <main class="main">
+      
+        <article class="article">
+          <div class="chapter-meta">
+            <span class="pill">Chapter 26 of 30</span>
+            <span class="pill pill-muted">Prep, Scenarios &amp; Reference</span>
+            <span class="pill pill-muted">⏱ 3 min read</span>
+            
+          </div>
+          <h1>26. 6-week schedule</h1>
+          <h3 id="week-1-foundations">Week 1: Foundations<a class="heading-anchor" href="#week-1-foundations" aria-label="Link to section">#</a></h3>
+<ul>
+<li class="checklist-item"><input type="checkbox" data-check-id="26-6-week-study-schedule-c1"><span>Day 1: Framework (section 2) and estimation (section 3). Do 3 estimation drills.</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="26-6-week-study-schedule-c2"><span>Day 2: Networking, HTTP in depth, and real-time options: polling, long polling, SSE, WebSocket, WebRTC (section 4). API design (section 5). Build a tiny SSE and WebSocket demo.</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="26-6-week-study-schedule-c3"><span>Day 3-4: Databases (section 6): ACID, isolation, indexes, SQL vs NoSQL</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="26-6-week-study-schedule-c4"><span>Day 5: Replication, sharding, consistent hashing (section 7). Implement the hash ring.</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="26-6-week-study-schedule-c5"><span>Day 6: CAP, PACELC, consistency models (section 8)</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="26-6-week-study-schedule-c6"><span>Day 7: Review and answer all section 4-8 questions aloud</span>
+</li></ul>
+<h3 id="week-2-building-blocks">Week 2: Building blocks<a class="heading-anchor" href="#week-2-building-blocks" aria-label="Link to section">#</a></h3>
+<ul>
+<li class="checklist-item"><input type="checkbox" data-check-id="26-6-week-study-schedule-c7"><span>Day 1: Caching and Redis in depth (section 9, including 9.5). Run Redis locally and try each data type.</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="26-6-week-study-schedule-c8"><span>Day 2: Load balancing, Nginx, proxies, API gateway, CDN, Kubernetes basics (section 10). Set up Nginx locally as a reverse proxy over two app instances.</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="26-6-week-study-schedule-c9"><span>Day 3: Queues and Kafka in depth (section 11, including 11.3). Run Kafka locally, produce and consume with a consumer group.</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="26-6-week-study-schedule-c10"><span>Day 4: Storage and search (section 12)</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="26-6-week-study-schedule-c11"><span>Day 5-6: Distributed systems concepts (section 13)</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="26-6-week-study-schedule-c12"><span>Day 7: Microservices, reliability, observability, security (sections 14-17)</span>
+</li></ul>
+<h3 id="week-3-classic-designs">Week 3: Classic designs<a class="heading-anchor" href="#week-3-classic-designs" aria-label="Link to section">#</a></h3>
+<ul>
+<li class="checklist-item"><input type="checkbox" data-check-id="26-6-week-study-schedule-c13"><span>Day 1: URL shortener (19.1)</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="26-6-week-study-schedule-c14"><span>Day 2: Rate limiter full design (19.5), traffic and abuse scenarios (22.5), and unique ID generator (13.1)</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="26-6-week-study-schedule-c15"><span>Day 3: Notification service (19.4)</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="26-6-week-study-schedule-c16"><span>Day 4: News feed (19.3)</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="26-6-week-study-schedule-c17"><span>Day 5: Chat system (19.2)</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="26-6-week-study-schedule-c18"><span>Day 6: Typeahead (19.9) and web crawler (19.10)</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="26-6-week-study-schedule-c19"><span>Day 7: Redo the weakest one from memory, timed</span>
+</li></ul>
+<h3 id="week-4-advanced-designs">Week 4: Advanced designs<a class="heading-anchor" href="#week-4-advanced-designs" aria-label="Link to section">#</a></h3>
+<ul>
+<li class="checklist-item"><input type="checkbox" data-check-id="26-6-week-study-schedule-c20"><span>Day 1: YouTube/Netflix (19.6)</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="26-6-week-study-schedule-c21"><span>Day 2: Uber (19.7)</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="26-6-week-study-schedule-c22"><span>Day 3: BookMyShow (19.8)</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="26-6-week-study-schedule-c23"><span>Day 4: Payment system (19.11)</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="26-6-week-study-schedule-c24"><span>Day 5: Key-value store (19.12)</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="26-6-week-study-schedule-c25"><span>Day 6-7: Two problems from section 20 without notes</span>
+</li></ul>
+<h3 id="week-5-mocks-and-polish">Week 5: Mocks and polish<a class="heading-anchor" href="#week-5-mocks-and-polish" aria-label="Link to section">#</a></h3>
+<ul>
+<li class="checklist-item"><input type="checkbox" data-check-id="26-6-week-study-schedule-c26"><span>Day 1-4: One timed mock per day (45 min), with a peer if possible</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="26-6-week-study-schedule-c27"><span>Day 5: Review section 24 question bank</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="26-6-week-study-schedule-c28"><span>Day 6: Re-read trade-off tables, memorize the numbers in 3.1</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="26-6-week-study-schedule-c29"><span>Day 7: Light revision</span>
+</li></ul>
+<h3 id="week-6-advanced-topics-production-scenarios-deep-designs">Week 6: Advanced topics, production scenarios, deep designs<a class="heading-anchor" href="#week-6-advanced-topics-production-scenarios-deep-designs" aria-label="Link to section">#</a></h3>
+<ul>
+<li class="checklist-item"><input type="checkbox" data-check-id="26-6-week-study-schedule-c30"><span>Day 1: Advanced topics (section 21): batch vs stream, schema evolution, DB operations, multi-tenancy</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="26-6-week-study-schedule-c31"><span>Day 2: Section 21 continued: webhooks, timeouts and retries, multi-region, geospatial, OT/CRDT</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="26-6-week-study-schedule-c32"><span>Day 3: Production scenarios (section 22), including scaling/performance scenarios (22.6). Explain 5 playbooks and the &quot;10× users, DB 20 ms → 2 s&quot; answer out loud.</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="26-6-week-study-schedule-c33"><span>Day 4: Notification system deep dive (23.1) and Google Drive (23.2), timed</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="26-6-week-study-schedule-c34"><span>Day 5: E-commerce flash sale (23.4) and food delivery (23.5)</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="26-6-week-study-schedule-c35"><span>Day 6: Google Docs (23.6), job scheduler (23.7), metrics system (23.8)</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="26-6-week-study-schedule-c36"><span>Day 7: Ad click aggregator (23.9), top-K (23.10), leaderboard (23.16)</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="26-6-week-study-schedule-c37"><span>Bonus: Technology decision guide (section 29). Do the 15 practice questions in 29.18 without looking at the answers.</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="26-6-week-study-schedule-c38"><span>Bonus: Mock walkthrough and scoring (2.3-2.5), estimation drills (3.5), data modeling (6.8), cross-shard problems (7.5), blast radius (15.8), security depth (17.1-17.7), authentication vs authorization and auth production scenarios (17.8-17.9).</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="26-6-week-study-schedule-c39"><span>Bonus: New designs 23.17-23.22 (Zoom, Google Maps, Email, Distributed cache, RAG chatbot, LLM serving) and payment deep dive (19.11).</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="26-6-week-study-schedule-c40"><span>Day before the interview: read the cheat sheet (section 30).</span>
+</li></ul>
+<p>Remaining 23.x designs: use them for mock interviews after week 6.</p>
+<p><strong>Daily routine:</strong> 45 min concept study, 60 min design practice on paper or a drawing tool, 15 min self-review using section 25.</p>
+<hr>
+          <footer class="chapter-footer">
+            <div class="complete-row">
+              <span>Finished revising this chapter? Track your progress across the guide.</span>
+              <button class="complete-btn" id="complete-chapter-btn" type="button">○ Mark chapter complete</button>
+            </div>
+            <div class="prev-next"><a class="pn-card prev" href="25-common-mistakes.html"><span class="pn-label">← Previous</span><span class="pn-title">25. Common mistakes</span></a><a class="pn-card next" href="27-resources.html"><span class="pn-label">Next →</span><span class="pn-title">27. Resources</span></a></div>
+          </footer>
+        </article>
+        <aside class="toc" aria-label="On this page"><div class="toc-title">On this page</div><a href="#week-1-foundations" class="">Week 1: Foundations</a>
+<a href="#week-2-building-blocks" class="">Week 2: Building blocks</a>
+<a href="#week-3-classic-designs" class="">Week 3: Classic designs</a>
+<a href="#week-4-advanced-designs" class="">Week 4: Advanced designs</a>
+<a href="#week-5-mocks-and-polish" class="">Week 5: Mocks and polish</a>
+<a href="#week-6-advanced-topics-production-scenarios-deep-designs" class="">Week 6: Advanced topics, production scenarios, deep designs</a></aside>
+        
+    </main>
+  </div>
+
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/nav.js"></script>
+  <script src="../assets/diagrams.js"></script>
+</body>
+</html>

@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>10. Modules &amp; tooling — JavaScript &amp; React Guide</title>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <script>
+    (function(){
+      var t = localStorage.getItem('js-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+</head>
+<body data-chapter="10-modules-tooling">
+  <div class="reading-progress" id="reading-progress"></div>
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Toggle menu">☰</button>
+    <a class="topbar-brand" href="../index.html">
+      <span class="brand-badge">JS</span>
+      <span>JavaScript &amp; React · SDE-2</span>
+    </a>
+    <div class="topbar-spacer"></div>
+    <button class="search-trigger js-open-search" type="button" aria-label="Search chapters and diagrams">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Search chapters &amp; diagrams...</span>
+      <kbd>/</kbd>
+    </button>
+    <button class="icon-btn" id="theme-toggle" type="button">🌙 Dark</button>
+  </header>
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+  <div class="shell">
+    <nav class="sidebar" id="sidebar" aria-label="Chapters"></nav>
+    <main class="main">
+        <article class="article">
+          <div class="chapter-meta"><span class="pill">Chapter 10 of 31</span><span class="pill pill-muted">JavaScript Core</span><span class="pill pill-muted">⏱ 1 min read</span></div>
+          <h1>10. Modules and tooling</h1>
+          <h3 id="101-es-modules-vs-commonjs">10.1 ES Modules vs CommonJS<a class="heading-anchor" href="#101-es-modules-vs-commonjs" aria-label="Link to section">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th></th><th>ES Modules (<code>import</code>/<code>export</code>)</th><th>CommonJS (<code>require</code>/<code>module.exports</code>)</th></tr></thead><tbody><tr><td>Loading</td><td>Static (analyzable at build time), async in browsers</td><td>Dynamic, synchronous</td></tr><tr><td>Tree shaking</td><td>Yes</td><td>Mostly no</td></tr><tr><td><code>this</code> at top level</td><td><code>undefined</code></td><td><code>module.exports</code></td></tr><tr><td>Live bindings</td><td>Imports are live references to exports</td><td>Copies of values at require time</td></tr><tr><td>Where</td><td>Browsers, modern Node (<code>&quot;type&quot;: &quot;module&quot;</code>)</td><td>Older Node packages</td></tr></tbody></table></div>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">export</span> <span class="tok-kw">const</span> PI = <span class="tok-num">3.14</span>;
+<span class="tok-kw">export</span> <span class="tok-kw">default</span> <span class="tok-kw">function</span> area(r) { <span class="tok-kw">return</span> PI * r * r; }
+<span class="tok-kw">import</span> area, { PI } <span class="tok-kw">from</span> <span class="tok-str">&#x27;./math.js&#x27;</span>;
+<span class="tok-kw">const</span> { heavy } = <span class="tok-kw">await</span> <span class="tok-kw">import</span>(<span class="tok-str">&#x27;./heavy.js&#x27;</span>);     <span class="tok-cm">// dynamic import → code splitting</span></code></pre></div>
+<h3 id="102-bundling-transpiling-tree-shaking-short">10.2 Bundling, transpiling, tree shaking (short)<a class="heading-anchor" href="#102-bundling-transpiling-tree-shaking-short" aria-label="Link to section">#</a></h3>
+<ul>
+<li><strong>Bundler</strong> (Vite/Rollup, webpack, esbuild) combines modules, splits chunks, minifies, adds content hashes.
+</li>
+<li><strong>Transpiler</strong> (SWC, Babel, TypeScript) converts newer syntax/TS/JSX to target JS.
+</li>
+<li><strong>Tree shaking</strong> removes unused exports; requires ESM and side-effect-free modules (<code>&quot;sideEffects&quot;: false</code> in package.json when true).
+</li>
+<li><strong>Source maps</strong> map minified code back to source for debugging.
+</li></ul>
+<hr>
+          <footer class="chapter-footer">
+            <div class="complete-row"><span>Finished revising this chapter? Track your progress across the guide.</span><button class="complete-btn" id="complete-chapter-btn" type="button">○ Mark chapter complete</button></div>
+            <div class="prev-next"><a class="pn-card prev" href="09-dom-events-browser-apis.html"><span class="pn-label">← Previous</span><span class="pn-title">9. DOM, events &amp; browser APIs</span></a><a class="pn-card next" href="11-error-handling.html"><span class="pn-label">Next →</span><span class="pn-title">11. Error handling</span></a></div>
+          </footer>
+        </article><aside class="toc" aria-label="On this page"><div class="toc-title">On this page</div><a href="#101-es-modules-vs-commonjs" class="">10.1 ES Modules vs CommonJS</a>
+<a href="#102-bundling-transpiling-tree-shaking-short" class="">10.2 Bundling, transpiling, tree shaking (short)</a></aside></main>
+  </div>
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/nav.js"></script>
+  <script src="../assets/diagrams.js"></script>
+</body>
+</html>

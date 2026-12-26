@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>3. UML essentials — LLD SDE-2 Study Guide</title>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <script>
+    (function(){
+      var t = localStorage.getItem('lld-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+</head>
+<body data-chapter="03-uml-essentials">
+  <div class="reading-progress" id="reading-progress"></div>
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Toggle menu">☰</button>
+    <a class="topbar-brand" href="../index.html">
+      <span class="brand-badge">LLD</span>
+      <span>Low-Level Design Guide · SDE-2</span>
+    </a>
+    <div class="topbar-spacer"></div>
+    <button class="search-trigger js-open-search" type="button" aria-label="Search chapters and diagrams">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Search chapters &amp; diagrams...</span>
+      <kbd>/</kbd>
+    </button>
+    <button class="icon-btn" id="theme-toggle" type="button">🌙 Dark</button>
+  </header>
+
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+  <div class="shell">
+    <nav class="sidebar" id="sidebar" aria-label="Chapters"></nav>
+    <main class="main">
+      
+        <article class="article">
+          <div class="chapter-meta">
+            <span class="pill">Chapter 3 of 16</span>
+            <span class="pill pill-muted">Foundations &amp; OOP</span>
+            <span class="pill pill-muted">⏱ 1 min read</span>
+            <span class="pill pill-success">⚡ 2 animated diagrams</span>
+          </div>
+          <h1>3. UML essentials</h1>
+          <h3 id="31-class-diagram-notation">3.1 Class diagram notation<a class="heading-anchor" href="#31-class-diagram-notation" aria-label="Link to section">#</a></h3>
+<div class="diagram-mount" data-spec="{&quot;type&quot;: &quot;arch&quot;, &quot;title&quot;: &quot;UML Class Box Anatomy: ParkingSpot&quot;, &quot;nodeW&quot;: 210, &quot;rowGap&quot;: 28, &quot;nodes&quot;: [{&quot;id&quot;: &quot;cls&quot;, &quot;label&quot;: &quot;ParkingSpot&quot;, &quot;sub&quot;: &quot;Class name (top compartment)&quot;, &quot;role&quot;: &quot;edge&quot;, &quot;col&quot;: 0, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;fld&quot;, &quot;label&quot;: &quot;Fields (Attributes)&quot;, &quot;sub&quot;: &quot;- id: String  ·  - occupied: bool&quot;, &quot;role&quot;: &quot;db&quot;, &quot;col&quot;: 0, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;mtd&quot;, &quot;label&quot;: &quot;Methods (Behavior)&quot;, &quot;sub&quot;: &quot;+ tryOccupy(): bool  ·  + free(): void&quot;, &quot;role&quot;: &quot;service&quot;, &quot;col&quot;: 0, &quot;row&quot;: 2}], &quot;edges&quot;: [{&quot;from&quot;: &quot;cls&quot;, &quot;to&quot;: &quot;fld&quot;, &quot;label&quot;: &quot;state&quot;}, {&quot;from&quot;: &quot;fld&quot;, &quot;to&quot;: &quot;mtd&quot;, &quot;label&quot;: &quot;mutated by&quot;}], &quot;notes&quot;: [&quot;Visibility markers:  - private   |   + public   |   # protected&quot;], &quot;steps&quot;: [{&quot;nodes&quot;: [&quot;cls&quot;], &quot;edges&quot;: [], &quot;text&quot;: &quot;Top box names the class (use «interface» or italic for abstract types).&quot;}, {&quot;nodes&quot;: [&quot;fld&quot;], &quot;edges&quot;: [0], &quot;text&quot;: &quot;Middle box lists fields with visibility and types (- private, + public, # protected).&quot;}, {&quot;nodes&quot;: [&quot;mtd&quot;], &quot;edges&quot;: [1], &quot;text&quot;: &quot;Bottom box lists public operations that safely modify internal state.&quot;}]}" data-ascii="+------------------+
+|   ParkingSpot    |   &lt;- class name
++------------------+
+| - id: String     |   &lt;- fields (- private, + public, # protected)
+| - occupied: bool |
++------------------+
+| + tryOccupy(): bool |  &lt;- methods
+| + free(): void   |
++------------------+"></div>
+<p>Relationships (text form):</p>
+<ul>
+<li>Inheritance: <code>Car --|&gt; Vehicle</code> (hollow triangle arrow)
+</li>
+<li>Implements: <code>UpiPayment ..|&gt; PaymentMethod</code> (dashed, hollow triangle)
+</li>
+<li>Association: <code>Teacher --&gt; Student</code>
+</li>
+<li>Aggregation: <code>Team o-- Player</code> (hollow diamond)
+</li>
+<li>Composition: <code>House *-- Room</code> (filled diamond)
+</li>
+<li>Dependency: <code>OrderService ..&gt; EmailClient</code> (dashed arrow)
+</li>
+<li>Multiplicity: <code>ParkingLot 1 --- * Floor</code>
+</li></ul>
+<h3 id="32-sequence-diagram">3.2 Sequence diagram<a class="heading-anchor" href="#32-sequence-diagram" aria-label="Link to section">#</a></h3>
+<p>Shows the order of calls over time. Use it to explain the main flow:</p>
+<div class="diagram-mount" data-spec="{&quot;type&quot;: &quot;sequence&quot;, &quot;title&quot;: &quot;UML Sequence Diagram: Parking a Vehicle&quot;, &quot;actors&quot;: [{&quot;id&quot;: &quot;c&quot;, &quot;label&quot;: &quot;Client&quot;, &quot;sub&quot;: &quot;Driver / Gate&quot;, &quot;role&quot;: &quot;client&quot;}, {&quot;id&quot;: &quot;lot&quot;, &quot;label&quot;: &quot;ParkingLot&quot;, &quot;sub&quot;: &quot;Coordinator&quot;, &quot;role&quot;: &quot;service&quot;}, {&quot;id&quot;: &quot;all&quot;, &quot;label&quot;: &quot;Allocator&quot;, &quot;sub&quot;: &quot;Strategy&quot;, &quot;role&quot;: &quot;worker&quot;}, {&quot;id&quot;: &quot;sp&quot;, &quot;label&quot;: &quot;Spot&quot;, &quot;sub&quot;: &quot;ParkingSpot&quot;, &quot;role&quot;: &quot;db&quot;}], &quot;messages&quot;: [{&quot;tag&quot;: &quot;1&quot;, &quot;from&quot;: &quot;c&quot;, &quot;to&quot;: &quot;lot&quot;, &quot;label&quot;: &quot;park(vehicle)&quot;}, {&quot;tag&quot;: &quot;2&quot;, &quot;from&quot;: &quot;lot&quot;, &quot;to&quot;: &quot;all&quot;, &quot;label&quot;: &quot;findSpot(type)&quot;}, {&quot;tag&quot;: &quot;3&quot;, &quot;from&quot;: &quot;all&quot;, &quot;to&quot;: &quot;lot&quot;, &quot;label&quot;: &quot;spot&quot;, &quot;dashed&quot;: true}, {&quot;tag&quot;: &quot;4&quot;, &quot;from&quot;: &quot;lot&quot;, &quot;to&quot;: &quot;sp&quot;, &quot;label&quot;: &quot;tryOccupy()&quot;}, {&quot;tag&quot;: &quot;5&quot;, &quot;from&quot;: &quot;lot&quot;, &quot;to&quot;: &quot;c&quot;, &quot;label&quot;: &quot;ticket&quot;, &quot;dashed&quot;: true}], &quot;steps&quot;: [{&quot;nodes&quot;: [&quot;c&quot;, &quot;lot&quot;], &quot;edges&quot;: [0], &quot;text&quot;: &quot;Client calls park(vehicle) on the ParkingLot coordinator.&quot;}, {&quot;nodes&quot;: [&quot;lot&quot;, &quot;all&quot;], &quot;edges&quot;: [1, 2], &quot;text&quot;: &quot;ParkingLot asks the Allocator strategy to choose a matching free spot.&quot;}, {&quot;nodes&quot;: [&quot;lot&quot;, &quot;sp&quot;], &quot;edges&quot;: [3], &quot;text&quot;: &quot;ParkingLot atomically claims the spot via tryOccupy().&quot;}, {&quot;nodes&quot;: [&quot;lot&quot;, &quot;c&quot;], &quot;edges&quot;: [4], &quot;text&quot;: &quot;A Ticket containing spot and entry time is returned to the Client.&quot;}]}" data-ascii="Client -&gt; ParkingLot: park(vehicle)
+ParkingLot -&gt; Allocator: findSpot(type)
+Allocator --&gt; ParkingLot: spot
+ParkingLot -&gt; Spot: tryOccupy()
+ParkingLot --&gt; Client: ticket"></div>
+<h3 id="33-state-diagram">3.3 State diagram<a class="heading-anchor" href="#33-state-diagram" aria-label="Link to section">#</a></h3>
+<p>Use for entities with a lifecycle. Example order: <code>CREATED -&gt; PAID -&gt; SHIPPED -&gt; DELIVERED</code>, plus <code>CANCELLED</code> from <code>CREATED</code> or <code>PAID</code>.</p>
+<h3 id="34-interview-tips">3.4 Interview tips<a class="heading-anchor" href="#34-interview-tips" aria-label="Link to section">#</a></h3>
+<ul>
+<li>In the interview, a simple box-and-arrow diagram is enough. Do not spend more than 10 minutes on it.
+</li>
+<li>Mermaid or PlantUML helps when practicing offline.
+</li></ul>
+<p><strong>Q. Do you need to draw perfect UML?</strong> No. Show classes, key fields and methods, and relationships clearly.</p>
+<hr>
+          <footer class="chapter-footer">
+            <div class="complete-row">
+              <span>Finished revising this chapter? Track your progress across the guide.</span>
+              <button class="complete-btn" id="complete-chapter-btn" type="button">○ Mark chapter complete</button>
+            </div>
+            <div class="prev-next"><a class="pn-card prev" href="02-oop-java-essentials.html"><span class="pn-label">← Previous</span><span class="pn-title">2. OOP &amp; Java essentials</span></a><a class="pn-card next" href="04-solid-principles.html"><span class="pn-label">Next →</span><span class="pn-title">4. SOLID principles</span></a></div>
+          </footer>
+        </article>
+        <aside class="toc" aria-label="On this page"><div class="toc-title">On this page</div><a href="#31-class-diagram-notation" class="">3.1 Class diagram notation</a>
+<a href="#32-sequence-diagram" class="">3.2 Sequence diagram</a>
+<a href="#33-state-diagram" class="">3.3 State diagram</a>
+<a href="#34-interview-tips" class="">3.4 Interview tips</a></aside>
+        
+    </main>
+  </div>
+
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/nav.js"></script>
+  <script src="../assets/diagrams.js"></script>
+</body>
+</html>

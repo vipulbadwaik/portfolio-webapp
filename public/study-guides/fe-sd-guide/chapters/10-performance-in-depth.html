@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>10. Performance in depth — Frontend System Design Guide</title>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <script>
+    (function(){
+      var t = localStorage.getItem('fe-sd-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+</head>
+<body data-chapter="10-performance-in-depth">
+  <div class="reading-progress" id="reading-progress"></div>
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Toggle menu">☰</button>
+    <a class="topbar-brand" href="../index.html">
+      <span class="brand-badge">FE</span>
+      <span>Frontend System Design · SDE-2</span>
+    </a>
+    <div class="topbar-spacer"></div>
+    <button class="search-trigger js-open-search" type="button" aria-label="Search chapters and diagrams">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Search chapters &amp; diagrams...</span>
+      <kbd>/</kbd>
+    </button>
+    <button class="icon-btn" id="theme-toggle" type="button">🌙 Dark</button>
+  </header>
+
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+  <div class="shell">
+    <nav class="sidebar" id="sidebar" aria-label="Chapters"></nav>
+    <main class="main">
+      
+        <article class="article">
+          <div class="chapter-meta">
+            <span class="pill">Chapter 10 of 29</span>
+            <span class="pill pill-muted">Performance, Security &amp; Quality</span>
+            <span class="pill pill-muted">⏱ 9 min read</span>
+            
+          </div>
+          <h1>10. Performance in depth</h1>
+          <h3 id="101-core-web-vitals-and-other-metrics">10.1 Core Web Vitals and other metrics<a class="heading-anchor" href="#101-core-web-vitals-and-other-metrics" aria-label="Link to section">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>Metric</th><th>Measures</th><th>Good</th><th>Poor</th><th>Common causes of bad values</th></tr></thead><tbody><tr><td><strong>LCP</strong> (Largest Contentful Paint)</td><td>When the main content (largest image/text block) is rendered</td><td>≤ 2.5 s</td><td>&gt; 4.0 s</td><td>Slow server/TTFB, render-blocking CSS/JS, large unoptimized hero image, client-side rendering waiting on data</td></tr><tr><td><strong>INP</strong> (Interaction to Next Paint)</td><td>Responsiveness: time from user input to the next frame (worst-ish interaction)</td><td>≤ 200 ms</td><td>&gt; 500 ms</td><td>Long JS tasks, heavy event handlers, big re-renders, hydration, third-party scripts</td></tr><tr><td><strong>CLS</strong> (Cumulative Layout Shift)</td><td>Visual stability: unexpected layout shifts</td><td>≤ 0.1</td><td>&gt; 0.25</td><td>Images/ads/embeds without dimensions, late-loading fonts, content injected above existing content</td></tr><tr><td>TTFB (Time to First Byte)</td><td>Server + network latency for the document</td><td>≤ 0.8 s</td><td>&gt; 1.8 s</td><td>Slow backend, no CDN, redirects</td></tr><tr><td>FCP (First Contentful Paint)</td><td>First text/image painted</td><td>≤ 1.8 s</td><td>&gt; 3.0 s</td><td>Render-blocking resources</td></tr><tr><td>TBT (Total Blocking Time, lab)</td><td>Sum of long-task time beyond 50 ms between FCP and TTI</td><td>Lower is better</td><td></td><td>Heavy JS</td></tr></tbody></table></div>
+<p>INP replaced FID (First Input Delay) as a Core Web Vital in March 2024. Google evaluates Web Vitals at the <strong>75th percentile</strong> of real users.</p>
+<h3 id="102-measuring">10.2 Measuring<a class="heading-anchor" href="#102-measuring" aria-label="Link to section">#</a></h3>
+<ul>
+<li><strong>Lab:</strong> Lighthouse, Chrome DevTools Performance panel (flame chart, long tasks), WebPageTest (filmstrip, throttling).
+</li>
+<li><strong>Field (RUM):</strong> real users, via the <code>web-vitals</code> library or <code>PerformanceObserver</code>, sent to analytics; Chrome UX Report (CrUX) data.
+</li></ul>
+<div class="code-card"><div class="code-header"><span class="code-lang">ts</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">import</span> { onLCP, onINP, onCLS } <span class="tok-kw">from</span> <span class="tok-str">&#x27;web-vitals&#x27;</span>;
+<span class="tok-kw">function</span> send(metric: { name: string; value: number; id: string }) {
+  navigator.sendBeacon(<span class="tok-str">&#x27;/rum&#x27;</span>, JSON.stringify({ ...metric, page: location.pathname }));
+}
+onLCP(send); onINP(send); onCLS(send);</code></pre></div>
+<ul>
+<li><strong>Performance budgets:</strong> e.g., ≤ 170 KB compressed JS for the initial route, LCP ≤ 2.5 s on a mid-range phone over 4G; enforce in CI (bundle-size checks, Lighthouse CI).
+</li></ul>
+<h3 id="103-loading-performance-network-and-bundle">10.3 Loading performance (network and bundle)<a class="heading-anchor" href="#103-loading-performance-network-and-bundle" aria-label="Link to section">#</a></h3>
+<p><strong>JavaScript</strong></p>
+<ul>
+<li><strong>Code splitting</strong> by route and by heavy feature (editor, charts, maps): <code>const Editor = lazy(() =&gt; import(&#x27;./Editor&#x27;))</code>.
+</li>
+<li><strong>Tree shaking:</strong> ES modules + side-effect-free packages so unused exports are dropped; import specific functions (<code>import debounce from &#x27;lodash-es/debounce&#x27;</code>).
+</li>
+<li><strong>Analyze bundles</strong> (webpack-bundle-analyzer, <code>source-map-explorer</code>, Vite visualizer); replace heavy libraries (moment → date-fns/dayjs; lodash full → per-function).
+</li>
+<li><strong>Modern builds:</strong> ship ES2017+ to modern browsers; avoid unnecessary polyfills.
+</li>
+<li><strong>Defer non-critical JS</strong> (analytics, chat widgets) until after load or interaction; load third-party scripts with <code>async</code>/<code>defer</code> or via a facade (e.g., a static YouTube thumbnail until clicked).
+</li>
+<li><strong>Compression:</strong> Brotli; <strong>caching:</strong> hashed file names + long-term caching.
+</li></ul>
+<p><strong>CSS</strong></p>
+<ul>
+<li>Inline <strong>critical CSS</strong> for above-the-fold content; load the rest asynchronously.
+</li>
+<li>Remove unused CSS (PurgeCSS, Tailwind JIT), avoid huge CSS-in-JS runtime costs on hot paths.
+</li></ul>
+<p><strong>Images (often the LCP element)</strong></p>
+<ul>
+<li>Modern formats: <strong>AVIF/WebP</strong> with fallbacks via <code>&lt;picture&gt;</code>.
+</li>
+<li><strong>Responsive images:</strong> <code>srcset</code> + <code>sizes</code> so phones download small images.
+</li>
+<li><strong>Set <code>width</code> and <code>height</code></strong> (or <code>aspect-ratio</code>) to prevent CLS.
+</li>
+<li><code>loading=&quot;lazy&quot;</code> for below-the-fold images; <strong>never lazy-load the LCP image</strong>; give it <code>fetchpriority=&quot;high&quot;</code> and preload if discovered late.
+</li>
+<li>Image CDN for resizing, format negotiation, and compression on the fly.
+</li></ul>
+<div class="code-card"><div class="code-header"><span class="code-lang">html</span><button class="copy-btn" type="button">Copy</button></div><pre><code>&lt;picture&gt;
+  &lt;source type=<span class="tok-str">&quot;image/avif&quot;</span> srcset=<span class="tok-str">&quot;/hero-480.avif 480w, /hero-960.avif 960w, /hero-1440.avif 1440w&quot;</span> sizes=<span class="tok-str">&quot;100vw&quot;</span>&gt;
+  &lt;source type=<span class="tok-str">&quot;image/webp&quot;</span> srcset=<span class="tok-str">&quot;/hero-480.webp 480w, /hero-960.webp 960w, /hero-1440.webp 1440w&quot;</span> sizes=<span class="tok-str">&quot;100vw&quot;</span>&gt;
+  &lt;img src=<span class="tok-str">&quot;/hero-960.jpg&quot;</span> width=<span class="tok-str">&quot;1440&quot;</span> height=<span class="tok-str">&quot;720&quot;</span> alt=<span class="tok-str">&quot;Summer sale&quot;</span> fetchpriority=<span class="tok-str">&quot;high&quot;</span> decoding=<span class="tok-str">&quot;async&quot;</span>&gt;
+&lt;/picture&gt;</code></pre></div>
+<p><strong>Fonts</strong></p>
+<ul>
+<li><code>font-display: swap</code> (or <code>optional</code>) to avoid invisible text; preload the main font; subset to needed characters; self-host WOFF2; use <code>size-adjust</code>/fallback metrics to reduce layout shift on swap.
+</li></ul>
+<p><strong>Server and delivery</strong></p>
+<ul>
+<li>CDN for static assets and cacheable HTML; HTTP/2/3; preconnect to critical origins; reduce redirects; SSR/SSG/streaming for faster LCP where appropriate.
+</li></ul>
+<h3 id="104-runtime-performance-rendering-and-interaction">10.4 Runtime performance (rendering and interaction)<a class="heading-anchor" href="#104-runtime-performance-rendering-and-interaction" aria-label="Link to section">#</a></h3>
+<ul>
+<li><strong>Virtualize long lists</strong> (only render visible rows): react-window, react-virtuoso, TanStack Virtual. 10,000 DOM rows → ~30.
+</li>
+<li><strong>Avoid unnecessary re-renders:</strong> colocate state, <code>React.memo</code> for expensive pure children, stable callbacks (<code>useCallback</code>) only where they prevent real work, selectors for stores, split contexts.
+</li>
+<li><strong>Memoize expensive computations</strong> (<code>useMemo</code>) and derived data; but do not memoize everything (memo has its own cost).
+</li>
+<li><strong>Debounce</strong> (wait until the user stops) and <strong>throttle</strong> (at most once per interval) high-frequency events (input, scroll, resize).
+</li>
+<li><strong>Concurrent React:</strong> <code>useTransition</code>/<code>startTransition</code> to mark non-urgent updates (filtering a big list) so typing stays responsive; <code>useDeferredValue</code> for deferred rendering.
+</li>
+<li><strong>Web Workers</strong> for heavy computation (parsing big JSON, image processing, search indexing, diffing); Comlink simplifies messaging.
+</li>
+<li><strong>Break up long tasks</strong> (yield to the main thread), avoid synchronous work in event handlers; do the minimum in the handler and defer the rest.
+</li>
+<li><strong>Animations:</strong> use <code>transform</code>/<code>opacity</code>, <code>requestAnimationFrame</code>, CSS animations; avoid animating layout properties.
+</li>
+<li><strong>CSS containment and <code>content-visibility: auto</code></strong> to skip rendering off-screen sections.
+</li>
+<li><strong>Reduce DOM size</strong> (very large DOMs slow style and layout).
+</li></ul>
+<p><strong>Debounce and throttle implementations (frequently asked)</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">ts</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">function</span> debounce&lt;T <span class="tok-kw">extends</span> (...a: any[]) =&gt; <span class="tok-kw">void</span>&gt;(fn: T, wait: number) {
+  <span class="tok-kw">let</span> t: ReturnType&lt;<span class="tok-kw">typeof</span> setTimeout&gt; | <span class="tok-kw">undefined</span>;
+  <span class="tok-kw">return</span> (...args: Parameters&lt;T&gt;) =&gt; {
+    clearTimeout(t);
+    t = setTimeout(() =&gt; fn(...args), wait);
+  };
+}
+
+<span class="tok-kw">function</span> throttle&lt;T <span class="tok-kw">extends</span> (...a: any[]) =&gt; <span class="tok-kw">void</span>&gt;(fn: T, interval: number) {
+  <span class="tok-kw">let</span> last = <span class="tok-num">0</span>; <span class="tok-kw">let</span> timer: ReturnType&lt;<span class="tok-kw">typeof</span> setTimeout&gt; | <span class="tok-kw">undefined</span>;
+  <span class="tok-kw">return</span> (...args: Parameters&lt;T&gt;) =&gt; {
+    <span class="tok-kw">const</span> now = Date.now();
+    <span class="tok-kw">const</span> remaining = interval - (now - last);
+    <span class="tok-kw">if</span> (remaining &lt;= <span class="tok-num">0</span>) { last = now; fn(...args); }
+    <span class="tok-kw">else</span> <span class="tok-kw">if</span> (!timer) {                      <span class="tok-cm">// trailing call so the last event is not lost</span>
+      timer = setTimeout(() =&gt; { last = Date.now(); timer = <span class="tok-kw">undefined</span>; fn(...args); }, remaining);
+    }
+  };
+}</code></pre></div>
+<p><strong>Simple list virtualization (to explain the idea)</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">tsx</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">function</span> VirtualList&lt;T&gt;({ items, rowHeight, height, renderRow }:
+  { items: T[]; rowHeight: number; height: number; renderRow: (item: T, i: number) =&gt; React.ReactNode }) {
+  <span class="tok-kw">const</span> [scrollTop, setScrollTop] = useState(<span class="tok-num">0</span>);
+  <span class="tok-kw">const</span> overscan = <span class="tok-num">5</span>;
+  <span class="tok-kw">const</span> start = Math.max(<span class="tok-num">0</span>, Math.floor(scrollTop / rowHeight) - overscan);
+  <span class="tok-kw">const</span> end = Math.min(items.length, Math.ceil((scrollTop + height) / rowHeight) + overscan);
+  <span class="tok-kw">return</span> (
+    &lt;div style={{ height, overflowY: <span class="tok-str">&#x27;auto&#x27;</span> }} onScroll={e =&gt; setScrollTop(e.currentTarget.scrollTop)}&gt;
+      &lt;div style={{ height: items.length * rowHeight, position: <span class="tok-str">&#x27;relative&#x27;</span> }}&gt;
+        {items.slice(start, end).map((item, i) =&gt; (
+          &lt;div key={start + i} style={{ position: <span class="tok-str">&#x27;absolute&#x27;</span>, top: (start + i) * rowHeight, height: rowHeight, width: <span class="tok-str">&#x27;100%&#x27;</span> }}&gt;
+            {renderRow(item, start + i)}
+          &lt;/div&gt;
+        ))}
+      &lt;/div&gt;
+    &lt;/div&gt;
+  );
+}</code></pre></div>
+<p>Variable row heights need measured sizes (ResizeObserver) and a position cache; libraries handle this.</p>
+<h3 id="105-perceived-performance">10.5 Perceived performance<a class="heading-anchor" href="#105-perceived-performance" aria-label="Link to section">#</a></h3>
+<ul>
+<li>Show something useful fast: app shell, skeletons, progressive images (blurred placeholder → full).
+</li>
+<li><strong>Optimistic UI</strong> for actions (like, send message).
+</li>
+<li>Prefetch likely next routes/data on hover or when idle.
+</li>
+<li>Keep previous content visible during navigation; animate transitions instead of showing blank screens.
+</li></ul>
+<h3 id="106-memory-performance">10.6 Memory performance<a class="heading-anchor" href="#106-memory-performance" aria-label="Link to section">#</a></h3>
+<ul>
+<li>Leaks in SPAs: event listeners and intervals not removed on unmount, subscriptions not closed, global caches growing forever, detached DOM nodes referenced from JS, large closures.
+</li>
+<li>Use cleanup functions in <code>useEffect</code>, <code>AbortController</code> for fetches and listeners (<code>addEventListener(..., { signal })</code>), bounded caches, and the DevTools Memory panel (heap snapshots, detached nodes).
+</li></ul>
+<h3 id="107-performance-interview-questions">10.7 Performance interview questions<a class="heading-anchor" href="#107-performance-interview-questions" aria-label="Link to section">#</a></h3>
+<p><strong>Q1. LCP is 5 s on mobile. How do you fix it?</strong> Find the LCP element. If it is an image: serve a properly sized AVIF/WebP from a CDN, preload it with <code>fetchpriority=&quot;high&quot;</code>, do not lazy-load it. Reduce render-blocking CSS/JS (critical CSS, defer scripts), improve TTFB (CDN, caching, SSR/SSG), and avoid waiting on client-side data for the main content.</p>
+<p><strong>Q2. INP is poor. What do you look at?</strong> Long tasks during interactions (DevTools Performance panel), heavy event handlers, large re-renders, hydration, third-party scripts. Fix with smaller handlers, <code>startTransition</code>, memoization, virtualization, yielding, and Web Workers.</p>
+<p><strong>Q3. How do you prevent CLS?</strong> Set dimensions/aspect ratios for images, videos, ads, and embeds; reserve space for dynamic content; avoid inserting content above existing content; use font fallback metrics; animate with transform.</p>
+<p><strong>Q4. When should you not use <code>useMemo</code>/<code>useCallback</code>?</strong> When the computation is cheap or the memoized value is not passed to a memoized child; memoization adds overhead and complexity.</p>
+<p><strong>Q5. How do you render 100,000 rows?</strong> Virtualization (render only visible rows), pagination or server-side filtering, fixed or measured row heights, avoid heavy cells, and Web Workers for sorting/filtering large datasets.</p>
+<p><strong>Q6. Debounce vs throttle?</strong> Debounce runs once after events stop for N ms (search input). Throttle runs at most once per N ms during continuous events (scroll position tracking, resize).</p>
+<h3 id="108-bundle-and-chunking-strategy-in-depth">10.8 Bundle and chunking strategy in depth<a class="heading-anchor" href="#108-bundle-and-chunking-strategy-in-depth" aria-label="Link to section">#</a></h3>
+<ul>
+<li><strong>Entry chunk:</strong> framework runtime + app shell + current route; keep it small.
+</li>
+<li><strong>Route chunks:</strong> one per route (<code>lazy(() =&gt; import(&#x27;./routes/Orders&#x27;))</code>).
+</li>
+<li><strong>Feature chunks:</strong> heavy widgets loaded on demand (rich text editor, charts, maps, PDF viewer, emoji picker) with <code>import()</code> on interaction or when visible.
+</li>
+<li><strong>Vendor chunks:</strong> stable libraries in a separate long-cached chunk; avoid one giant vendor chunk (a change in one library busts the whole cache); split by usage.
+</li>
+<li><strong>Shared chunks:</strong> code used by many routes extracted automatically (bundler <code>splitChunks</code>); watch for &quot;everything ends up in common&quot;.
+</li>
+<li><strong>Prefetch:</strong> prefetch the likely next route&#x27;s chunk on hover/visibility or idle time.
+</li>
+<li><strong>Do not over-split:</strong> hundreds of tiny chunks add request overhead and waterfalls; aim for meaningful units.
+</li>
+<li><strong>Check:</strong> bundle analyzer for duplicates (two versions of the same library), accidental full imports (<code>import _ from &#x27;lodash&#x27;</code>), polyfills shipped to modern browsers, large JSON/locale data in the bundle (moment locales, icon sets).
+</li>
+<li><strong>Budgets in CI:</strong> <code>size-limit</code> or bundler performance hints fail the build if a chunk grows beyond a threshold.
+</li></ul>
+<p><strong>Production bug:</strong> a developer imported one icon as <code>import { Icons } from &#x27;big-icon-lib&#x27;</code>, which pulled 900 KB of icons into the main bundle and raised LCP by 1.5 s on mobile. Fix: per-icon imports and a size-limit check.</p>
+<h3 id="109-third-party-script-governance">10.9 Third-party script governance<a class="heading-anchor" href="#109-third-party-script-governance" aria-label="Link to section">#</a></h3>
+<ul>
+<li>Inventory every third-party script (analytics, tag manager, A/B testing, chat, ads, heatmaps) with an owner and a business reason.
+</li>
+<li>Load strategy: after the page is interactive, on user intent (facade), or in a Web Worker (Partytown); never synchronous in <code>&lt;head&gt;</code> unless critical (and then with <code>async</code>).
+</li>
+<li>Constrain with CSP (<code>script-src</code> allow-list), Subresource Integrity for static vendor files, and iframe sandboxing for widgets.
+</li>
+<li>Measure their cost in RUM (long tasks attributed to third-party origins) and set budgets with vendors.
+</li>
+<li>Have a kill switch (tag manager rules or remote config) to disable a misbehaving script quickly.
+</li>
+<li>A/B testing tools that hide the page until variants load (&quot;anti-flicker snippets&quot;) can hurt LCP badly; prefer server-side or edge experiments.
+</li></ul>
+<h3 id="1010-animations-and-smooth-scrolling">10.10 Animations and smooth scrolling<a class="heading-anchor" href="#1010-animations-and-smooth-scrolling" aria-label="Link to section">#</a></h3>
+<ul>
+<li>Animate <code>transform</code> and <code>opacity</code>; use CSS transitions/animations or the Web Animations API; <code>will-change</code> sparingly (it creates layers that use memory).
+</li>
+<li>For JS-driven animation, use <code>requestAnimationFrame</code> and compute from timestamps (not fixed increments) so speed is consistent at different frame rates.
+</li>
+<li><strong>Scroll performance:</strong> use <code>{ passive: true }</code> for <code>touchstart</code>/<code>touchmove</code>/<code>wheel</code> listeners so the browser does not wait for your handler before scrolling; avoid heavy <code>scroll</code> handlers (use IntersectionObserver or throttle with rAF).
+</li>
+<li><strong>View Transitions API</strong> for smooth page/state transitions (supported in Chromium and recent Safari).
+</li>
+<li>Respect <code>prefers-reduced-motion</code>.
+</li></ul>
+<h3 id="1011-newer-loading-optimizations">10.11 Newer loading optimizations<a class="heading-anchor" href="#1011-newer-loading-optimizations" aria-label="Link to section">#</a></h3>
+<ul>
+<li><strong>HTTP 103 Early Hints:</strong> the server/CDN sends <code>Link: &lt;/app.css&gt;; rel=preload</code> before the final response is ready, so the browser starts downloading critical assets during server think time.
+</li>
+<li><strong>Speculation Rules</strong> (Chromium): <code>&lt;script type=&quot;speculationrules&quot;&gt;{&quot;prerender&quot;:[{&quot;where&quot;:{&quot;href_matches&quot;:&quot;/product/*&quot;},&quot;eagerness&quot;:&quot;moderate&quot;}]}&lt;/script&gt;</code> prerenders likely next pages for near-instant navigation.
+</li>
+<li><strong>bfcache eligibility</strong> (3.7): instant Back/Forward.
+</li>
+<li><strong>Priority Hints</strong> (<code>fetchpriority</code>) for the LCP image and to lower priority of non-critical fetches.
+</li>
+<li><strong>Streaming SSR</strong> and <strong>RSC</strong> to reduce time to content and JS shipped.
+</li></ul>
+<hr>
+          <footer class="chapter-footer">
+            <div class="complete-row">
+              <span>Finished revising this chapter? Track your progress across the guide.</span>
+              <button class="complete-btn" id="complete-chapter-btn" type="button">○ Mark chapter complete</button>
+            </div>
+            <div class="prev-next"><a class="pn-card prev" href="09-real-time-updates-on-client.html"><span class="pn-label">← Previous</span><span class="pn-title">9. Real-time updates on client</span></a><a class="pn-card next" href="11-caching-offline-pwas.html"><span class="pn-label">Next →</span><span class="pn-title">11. Caching, offline &amp; PWAs</span></a></div>
+          </footer>
+        </article>
+        <aside class="toc" aria-label="On this page"><div class="toc-title">On this page</div><a href="#101-core-web-vitals-and-other-metrics" class="">10.1 Core Web Vitals and other metrics</a>
+<a href="#102-measuring" class="">10.2 Measuring</a>
+<a href="#103-loading-performance-network-and-bundle" class="">10.3 Loading performance (network and bundle)</a>
+<a href="#104-runtime-performance-rendering-and-interaction" class="">10.4 Runtime performance (rendering and interaction)</a>
+<a href="#105-perceived-performance" class="">10.5 Perceived performance</a>
+<a href="#106-memory-performance" class="">10.6 Memory performance</a>
+<a href="#107-performance-interview-questions" class="">10.7 Performance interview questions</a>
+<a href="#108-bundle-and-chunking-strategy-in-depth" class="">10.8 Bundle and chunking strategy in depth</a>
+<a href="#109-third-party-script-governance" class="">10.9 Third-party script governance</a>
+<a href="#1010-animations-and-smooth-scrolling" class="">10.10 Animations and smooth scrolling</a>
+<a href="#1011-newer-loading-optimizations" class="">10.11 Newer loading optimizations</a></aside>
+        
+    </main>
+  </div>
+
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/nav.js"></script>
+  <script src="../assets/diagrams.js"></script>
+</body>
+</html>

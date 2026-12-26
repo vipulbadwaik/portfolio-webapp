@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>4. SOLID principles — LLD SDE-2 Study Guide</title>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <script>
+    (function(){
+      var t = localStorage.getItem('lld-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+</head>
+<body data-chapter="04-solid-principles">
+  <div class="reading-progress" id="reading-progress"></div>
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Toggle menu">☰</button>
+    <a class="topbar-brand" href="../index.html">
+      <span class="brand-badge">LLD</span>
+      <span>Low-Level Design Guide · SDE-2</span>
+    </a>
+    <div class="topbar-spacer"></div>
+    <button class="search-trigger js-open-search" type="button" aria-label="Search chapters and diagrams">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Search chapters &amp; diagrams...</span>
+      <kbd>/</kbd>
+    </button>
+    <button class="icon-btn" id="theme-toggle" type="button">🌙 Dark</button>
+  </header>
+
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+  <div class="shell">
+    <nav class="sidebar" id="sidebar" aria-label="Chapters"></nav>
+    <main class="main">
+      
+        <article class="article">
+          <div class="chapter-meta">
+            <span class="pill">Chapter 4 of 16</span>
+            <span class="pill pill-muted">Foundations &amp; OOP</span>
+            <span class="pill pill-muted">⏱ 4 min read</span>
+            
+          </div>
+          <h1>4. SOLID principles</h1>
+          <h3 id="41-s-single-responsibility-principle">4.1 S: Single Responsibility Principle<a class="heading-anchor" href="#41-s-single-responsibility-principle" aria-label="Link to section">#</a></h3>
+<p>A class should have one reason to change.</p>
+<p><strong>Violation:</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">class</span> Invoice {
+    <span class="tok-kw">void</span> calculateTotal() { ... }
+    <span class="tok-kw">void</span> saveToDatabase() { ... }     <span class="tok-cm">// persistence concern</span>
+    <span class="tok-kw">void</span> printPdf() { ... }           <span class="tok-cm">// presentation concern</span>
+}</code></pre></div>
+<p>Changes to the DB, the PDF format, or the tax rule all force edits to <code>Invoice</code>.</p>
+<p><strong>Fix:</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">class</span> Invoice { <span class="tok-kw">double</span> calculateTotal() { ... } }
+<span class="tok-kw">class</span> InvoiceRepository { <span class="tok-kw">void</span> save(Invoice i) { ... } }
+<span class="tok-kw">class</span> InvoicePrinter { <span class="tok-kw">void</span> printPdf(Invoice i) { ... } }</code></pre></div>
+<p><strong>Q. How do you know a class has too many responsibilities?</strong> It has methods that change for different reasons, many unrelated dependencies, or a name with &quot;And&quot;/&quot;Manager&quot;/&quot;Util&quot;. Ask &quot;who would ask for a change here?&quot; If the answer is more than one stakeholder, split it.</p>
+<h3 id="42-o-openclosed-principle">4.2 O: Open/Closed Principle<a class="heading-anchor" href="#42-o-openclosed-principle" aria-label="Link to section">#</a></h3>
+<p>Open for extension, closed for modification. Add behavior by adding code, not by editing tested code.</p>
+<p><strong>Violation:</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">double</span> fee(Vehicle v, <span class="tok-kw">long</span> hours) {
+    <span class="tok-kw">if</span> (v.type == CAR) <span class="tok-kw">return</span> hours * <span class="tok-num">20</span>;
+    <span class="tok-kw">else</span> <span class="tok-kw">if</span> (v.type == BIKE) <span class="tok-kw">return</span> hours * <span class="tok-num">10</span>;
+    <span class="tok-kw">else</span> <span class="tok-kw">if</span> (v.type == TRUCK) <span class="tok-kw">return</span> hours * <span class="tok-num">50</span>;   <span class="tok-cm">// every new type edits this method</span>
+    <span class="tok-kw">return</span> <span class="tok-num">0</span>;
+}</code></pre></div>
+<p><strong>Fix with Strategy:</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">interface</span> PricingStrategy { <span class="tok-kw">double</span> fee(<span class="tok-kw">long</span> hours); }
+<span class="tok-kw">class</span> CarPricing <span class="tok-kw">implements</span> PricingStrategy { <span class="tok-kw">public</span> <span class="tok-kw">double</span> fee(<span class="tok-kw">long</span> h) { <span class="tok-kw">return</span> h * <span class="tok-num">20</span>; } }
+<span class="tok-kw">class</span> BikePricing <span class="tok-kw">implements</span> PricingStrategy { <span class="tok-kw">public</span> <span class="tok-kw">double</span> fee(<span class="tok-kw">long</span> h) { <span class="tok-kw">return</span> h * <span class="tok-num">10</span>; } }
+<span class="tok-kw">class</span> TruckPricing <span class="tok-kw">implements</span> PricingStrategy { <span class="tok-kw">public</span> <span class="tok-kw">double</span> fee(<span class="tok-kw">long</span> h) { <span class="tok-kw">return</span> h * <span class="tok-num">50</span>; } }</code></pre></div>
+<p>A new vehicle type means a new class. Existing code is untouched.</p>
+<p><strong>Q. Does OCP mean never modify a class?</strong> No. It means design so that common changes need no modification. You still modify to fix bugs. Pick the extension points based on what is likely to vary.</p>
+<h3 id="43-l-liskov-substitution-principle">4.3 L: Liskov Substitution Principle<a class="heading-anchor" href="#43-l-liskov-substitution-principle" aria-label="Link to section">#</a></h3>
+<p>Anywhere a parent is used, a child must work without surprising behavior.</p>
+<p><strong>Violation:</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">class</span> Bird { <span class="tok-kw">void</span> fly() { ... } }
+<span class="tok-kw">class</span> Penguin <span class="tok-kw">extends</span> Bird {
+    <span class="tok-kw">void</span> fly() { <span class="tok-kw">throw</span> <span class="tok-kw">new</span> UnsupportedOperationException(); }   <span class="tok-cm">// breaks callers</span>
+}</code></pre></div>
+<p><strong>Fix:</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">abstract</span> <span class="tok-kw">class</span> Bird { }
+<span class="tok-kw">interface</span> Flyable { <span class="tok-kw">void</span> fly(); }
+<span class="tok-kw">class</span> Sparrow <span class="tok-kw">extends</span> Bird <span class="tok-kw">implements</span> Flyable { <span class="tok-kw">public</span> <span class="tok-kw">void</span> fly() { ... } }
+<span class="tok-kw">class</span> Penguin <span class="tok-kw">extends</span> Bird { }</code></pre></div>
+<p><strong>Rules of thumb:</strong> a subclass must not strengthen preconditions, must not weaken postconditions, and must not throw new unexpected exceptions.</p>
+<p><strong>Classic:</strong> <code>Square extends Rectangle</code>. Setting width on a square also changes height, so code that assumes independent width and height breaks.</p>
+<p><strong>Q. How do you detect an LSP violation?</strong> A subclass overrides a method to throw &quot;not supported&quot;, does nothing, or needs <code>instanceof</code> checks in callers.</p>
+<h3 id="44-i-interface-segregation-principle">4.4 I: Interface Segregation Principle<a class="heading-anchor" href="#44-i-interface-segregation-principle" aria-label="Link to section">#</a></h3>
+<p>Clients should not depend on methods they do not use.</p>
+<p><strong>Violation:</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">interface</span> Worker { <span class="tok-kw">void</span> work(); <span class="tok-kw">void</span> eat(); }
+<span class="tok-kw">class</span> Robot <span class="tok-kw">implements</span> Worker {
+    <span class="tok-kw">public</span> <span class="tok-kw">void</span> work() { ... }
+    <span class="tok-kw">public</span> <span class="tok-kw">void</span> eat() { <span class="tok-cm">/* meaningless */</span> }
+}</code></pre></div>
+<p><strong>Fix:</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">interface</span> Workable { <span class="tok-kw">void</span> work(); }
+<span class="tok-kw">interface</span> Eatable { <span class="tok-kw">void</span> eat(); }
+<span class="tok-kw">class</span> Human <span class="tok-kw">implements</span> Workable, Eatable { ... }
+<span class="tok-kw">class</span> Robot <span class="tok-kw">implements</span> Workable { ... }</code></pre></div>
+<h3 id="45-d-dependency-inversion-principle">4.5 D: Dependency Inversion Principle<a class="heading-anchor" href="#45-d-dependency-inversion-principle" aria-label="Link to section">#</a></h3>
+<p>High-level modules should depend on abstractions, not on low-level details. Both depend on interfaces.</p>
+<p><strong>Violation:</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">class</span> OrderService {
+    <span class="tok-kw">private</span> MySqlOrderRepository repo = <span class="tok-kw">new</span> MySqlOrderRepository();   <span class="tok-cm">// hard-wired</span>
+}</code></pre></div>
+<p><strong>Fix (constructor injection):</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">interface</span> OrderRepository { <span class="tok-kw">void</span> save(Order o); }
+<span class="tok-kw">class</span> MySqlOrderRepository <span class="tok-kw">implements</span> OrderRepository { ... }
+<span class="tok-kw">class</span> InMemoryOrderRepository <span class="tok-kw">implements</span> OrderRepository { ... }   <span class="tok-cm">// for tests</span>
+
+<span class="tok-kw">class</span> OrderService {
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> OrderRepository repo;
+    OrderService(OrderRepository repo) { <span class="tok-kw">this</span>.repo = repo; }
+}</code></pre></div>
+<p><strong>Q. DIP vs dependency injection vs IoC?</strong> DIP is the principle (depend on abstractions). Dependency injection is a technique to supply the dependency from outside. IoC is the broader idea that a framework or caller controls object creation and flow.</p>
+<h3 id="46-solid-summary-question">4.6 SOLID summary question<a class="heading-anchor" href="#46-solid-summary-question" aria-label="Link to section">#</a></h3>
+<p><strong>Q. Which SOLID principle do the Strategy and State patterns mainly support?</strong> OCP and DIP: behavior varies behind an interface, and the context depends on the abstraction.</p>
+<hr>
+          <footer class="chapter-footer">
+            <div class="complete-row">
+              <span>Finished revising this chapter? Track your progress across the guide.</span>
+              <button class="complete-btn" id="complete-chapter-btn" type="button">○ Mark chapter complete</button>
+            </div>
+            <div class="prev-next"><a class="pn-card prev" href="03-uml-essentials.html"><span class="pn-label">← Previous</span><span class="pn-title">3. UML essentials</span></a><a class="pn-card next" href="05-other-design-principles.html"><span class="pn-label">Next →</span><span class="pn-title">5. Other design principles</span></a></div>
+          </footer>
+        </article>
+        <aside class="toc" aria-label="On this page"><div class="toc-title">On this page</div><a href="#41-s-single-responsibility-principle" class="">4.1 S: Single Responsibility Principle</a>
+<a href="#42-o-openclosed-principle" class="">4.2 O: Open/Closed Principle</a>
+<a href="#43-l-liskov-substitution-principle" class="">4.3 L: Liskov Substitution Principle</a>
+<a href="#44-i-interface-segregation-principle" class="">4.4 I: Interface Segregation Principle</a>
+<a href="#45-d-dependency-inversion-principle" class="">4.5 D: Dependency Inversion Principle</a>
+<a href="#46-solid-summary-question" class="">4.6 SOLID summary question</a></aside>
+        
+    </main>
+  </div>
+
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/nav.js"></script>
+  <script src="../assets/diagrams.js"></script>
+</body>
+</html>

@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>6. Async JavaScript in depth — JavaScript &amp; React Guide</title>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <script>
+    (function(){
+      var t = localStorage.getItem('js-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+</head>
+<body data-chapter="06-async-javascript-in-depth">
+  <div class="reading-progress" id="reading-progress"></div>
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Toggle menu">☰</button>
+    <a class="topbar-brand" href="../index.html">
+      <span class="brand-badge">JS</span>
+      <span>JavaScript &amp; React · SDE-2</span>
+    </a>
+    <div class="topbar-spacer"></div>
+    <button class="search-trigger js-open-search" type="button" aria-label="Search chapters and diagrams">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Search chapters &amp; diagrams...</span>
+      <kbd>/</kbd>
+    </button>
+    <button class="icon-btn" id="theme-toggle" type="button">🌙 Dark</button>
+  </header>
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+  <div class="shell">
+    <nav class="sidebar" id="sidebar" aria-label="Chapters"></nav>
+    <main class="main">
+        <article class="article">
+          <div class="chapter-meta"><span class="pill">Chapter 6 of 31</span><span class="pill pill-muted">JavaScript Core</span><span class="pill pill-muted">⏱ 6 min read</span><span class="pill pill-success">⚡ 2 animated diagrams</span></div>
+          <h1>6. Asynchronous JavaScript in depth</h1>
+          <h3 id="61-the-event-loop-precise-model">6.1 The event loop (precise model)<a class="heading-anchor" href="#61-the-event-loop-precise-model" aria-label="Link to section">#</a></h3>
+<p>JavaScript has one call stack on the main thread. Asynchronous work is handled by the environment (browser/Node), which queues callbacks.</p>
+<div class="diagram-mount" data-spec="{&quot;type&quot;: &quot;arch&quot;, &quot;title&quot;: &quot;JavaScript Event Loop (Precise Execution Order)&quot;, &quot;nodeW&quot;: 196, &quot;colGap&quot;: 74, &quot;rowGap&quot;: 54, &quot;nodes&quot;: [{&quot;id&quot;: &quot;cs&quot;, &quot;label&quot;: &quot;1. Call Stack&quot;, &quot;sub&quot;: &quot;Run script/task until empty&quot;, &quot;role&quot;: &quot;service&quot;, &quot;col&quot;: 0, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;mic&quot;, &quot;label&quot;: &quot;2. ALL Microtasks&quot;, &quot;sub&quot;: &quot;Promises, queueMicrotask, MO&quot;, &quot;role&quot;: &quot;cache&quot;, &quot;col&quot;: 1, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;ren&quot;, &quot;label&quot;: &quot;3. Render (if due)&quot;, &quot;sub&quot;: &quot;rAF → style → layout → paint&quot;, &quot;role&quot;: &quot;db&quot;, &quot;col&quot;: 1, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;mac&quot;, &quot;label&quot;: &quot;4. ONE Macrotask&quot;, &quot;sub&quot;: &quot;setTimeout, I/O, UI event&quot;, &quot;role&quot;: &quot;queue&quot;, &quot;col&quot;: 0, &quot;row&quot;: 1}], &quot;edges&quot;: [{&quot;from&quot;: &quot;cs&quot;, &quot;to&quot;: &quot;mic&quot;, &quot;label&quot;: &quot;drain ALL&quot;}, {&quot;from&quot;: &quot;mic&quot;, &quot;to&quot;: &quot;ren&quot;, &quot;label&quot;: &quot;empty queue&quot;}, {&quot;from&quot;: &quot;ren&quot;, &quot;to&quot;: &quot;mac&quot;, &quot;label&quot;: &quot;pick ONE&quot;}, {&quot;from&quot;: &quot;mac&quot;, &quot;to&quot;: &quot;cs&quot;, &quot;dashed&quot;: true, &quot;label&quot;: &quot;execute&quot;}], &quot;steps&quot;: [{&quot;nodes&quot;: [&quot;cs&quot;], &quot;edges&quot;: [], &quot;text&quot;: &quot;Run the current task synchronously until the Call Stack is completely empty.&quot;}, {&quot;nodes&quot;: [&quot;cs&quot;, &quot;mic&quot;], &quot;edges&quot;: [0], &quot;text&quot;: &quot;Drain ALL microtasks — including new microtasks queued while draining!&quot;}, {&quot;nodes&quot;: [&quot;ren&quot;], &quot;edges&quot;: [1], &quot;text&quot;: &quot;Paint a frame if the browser&#x27;s ~16.7 ms refresh deadline is due.&quot;}, {&quot;nodes&quot;: [&quot;mac&quot;, &quot;cs&quot;], &quot;edges&quot;: [2, 3], &quot;text&quot;: &quot;Pick ONE macrotask from the task queue and repeat the cycle.&quot;}]}" data-ascii="1. Run the current script / task until the call stack is empty
+2. Run ALL microtasks (Promise reactions, queueMicrotask, MutationObserver), including ones added meanwhile
+3. Browser may render (requestAnimationFrame callbacks → style → layout → paint)
+4. Take the next task (macrotask): timers (setTimeout/setInterval), I/O, UI events, MessageChannel
+5. Repeat"></div>
+<div class="table-wrap"><table><thead><tr><th>Queue</th><th>Examples</th><th>When it runs</th></tr></thead><tbody><tr><td>Microtasks</td><td><code>.then/.catch/.finally</code>, <code>await</code> continuation, <code>queueMicrotask</code>, <code>MutationObserver</code></td><td>Immediately after the current task, before rendering, fully drained</td></tr><tr><td>Tasks (macrotasks)</td><td><code>setTimeout</code>, <code>setInterval</code>, events, <code>MessageChannel</code>, network callbacks</td><td>One per loop turn</td></tr><tr><td>Animation frame</td><td><code>requestAnimationFrame</code></td><td>Before the next paint</td></tr></tbody></table></div>
+<p><strong>Output puzzle 1</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code>console.log(<span class="tok-str">&#x27;A&#x27;</span>);
+setTimeout(() =&gt; console.log(<span class="tok-str">&#x27;B&#x27;</span>), <span class="tok-num">0</span>);
+Promise.resolve().then(() =&gt; console.log(<span class="tok-str">&#x27;C&#x27;</span>)).then(() =&gt; console.log(<span class="tok-str">&#x27;D&#x27;</span>));
+queueMicrotask(() =&gt; console.log(<span class="tok-str">&#x27;E&#x27;</span>));
+console.log(<span class="tok-str">&#x27;F&#x27;</span>);
+<span class="tok-cm">// A F C E D B</span></code></pre></div>
+<p>Sync logs first (A, F). Microtasks: C and E were queued in order; D is queued when C&#x27;s callback finishes, so it runs after E. Then the timer task B.</p>
+<p><strong>Output puzzle 2 (async/await)</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">async</span> <span class="tok-kw">function</span> f() {
+  console.log(<span class="tok-num">1</span>);
+  <span class="tok-kw">await</span> <span class="tok-kw">null</span>;            <span class="tok-cm">// everything after await runs as a microtask</span>
+  console.log(<span class="tok-num">2</span>);
+}
+console.log(<span class="tok-num">3</span>);
+f();
+console.log(<span class="tok-num">4</span>);
+<span class="tok-cm">// 3 1 4 2</span></code></pre></div>
+<p><strong>Node.js note:</strong> <code>process.nextTick</code> runs before promise microtasks; <code>setImmediate</code> runs in the check phase after I/O. Order between <code>setTimeout(0)</code> and <code>setImmediate</code> in the main module is not guaranteed.</p>
+<h3 id="62-callbacks-and-their-problems">6.2 Callbacks and their problems<a class="heading-anchor" href="#62-callbacks-and-their-problems" aria-label="Link to section">#</a></h3>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code>getUser(id, (err, user) =&gt; {
+  <span class="tok-kw">if</span> (err) <span class="tok-kw">return</span> handle(err);
+  getOrders(user.id, (err, orders) =&gt; {
+    <span class="tok-kw">if</span> (err) <span class="tok-kw">return</span> handle(err);
+    getInvoice(orders[<span class="tok-num">0</span>].id, (err, inv) =&gt; { <span class="tok-cm">/* ... */</span> });   <span class="tok-cm">// &quot;callback hell&quot;</span>
+  });
+});</code></pre></div>
+<p>Problems: deep nesting, repeated error handling, no composition, and <strong>inversion of control</strong> (a callback could be called twice or never).</p>
+<h3 id="63-promises">6.3 Promises<a class="heading-anchor" href="#63-promises" aria-label="Link to section">#</a></h3>
+<div class="diagram-mount" data-spec="{&quot;type&quot;: &quot;state&quot;, &quot;title&quot;: &quot;JavaScript Promise State Machine&quot;, &quot;nodeW&quot;: 152, &quot;colGap&quot;: 92, &quot;rowGap&quot;: 52, &quot;nodes&quot;: [{&quot;id&quot;: &quot;p&quot;, &quot;label&quot;: &quot;PENDING&quot;, &quot;sub&quot;: &quot;In flight&quot;, &quot;role&quot;: &quot;queue&quot;, &quot;col&quot;: 0, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;f&quot;, &quot;label&quot;: &quot;FULFILLED&quot;, &quot;sub&quot;: &quot;resolve(value)&quot;, &quot;role&quot;: &quot;db&quot;, &quot;col&quot;: 1, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;r&quot;, &quot;label&quot;: &quot;REJECTED&quot;, &quot;sub&quot;: &quot;reject(reason)&quot;, &quot;role&quot;: &quot;cache&quot;, &quot;col&quot;: 1, &quot;row&quot;: 1}], &quot;edges&quot;: [{&quot;from&quot;: &quot;p&quot;, &quot;to&quot;: &quot;f&quot;, &quot;label&quot;: &quot;resolve()&quot;}, {&quot;from&quot;: &quot;p&quot;, &quot;to&quot;: &quot;r&quot;, &quot;label&quot;: &quot;reject() / throw&quot;}], &quot;notes&quot;: [&quot;Once settled, a Promise&#x27;s state and value are immutable.&quot;], &quot;steps&quot;: [{&quot;nodes&quot;: [&quot;p&quot;], &quot;edges&quot;: [], &quot;text&quot;: &quot;Every Promise begins PENDING until the async operation settles.&quot;}, {&quot;nodes&quot;: [&quot;p&quot;, &quot;f&quot;], &quot;edges&quot;: [0], &quot;text&quot;: &quot;resolve(value) transitions to FULFILLED and schedules .then() callbacks as microtasks.&quot;}, {&quot;nodes&quot;: [&quot;p&quot;, &quot;r&quot;], &quot;edges&quot;: [1], &quot;text&quot;: &quot;reject(err) or a thrown error transitions to REJECTED and triggers .catch().&quot;}]}" data-ascii=""></div>
+<p>A Promise represents a future value. States: <strong>pending → fulfilled</strong> or <strong>pending → rejected</strong> (settled once, never changes again).</p>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">const</span> p = <span class="tok-kw">new</span> Promise((resolve, reject) =&gt; {
+  setTimeout(() =&gt; Math.random() &gt; <span class="tok-num">0.5</span> ? resolve(<span class="tok-str">&#x27;ok&#x27;</span>) : reject(<span class="tok-kw">new</span> Error(<span class="tok-str">&#x27;fail&#x27;</span>)), <span class="tok-num">100</span>);
+});
+p.then(v =&gt; console.log(v))
+ .<span class="tok-kw">catch</span>(e =&gt; console.error(e.message))
+ .<span class="tok-kw">finally</span>(() =&gt; console.log(<span class="tok-str">&#x27;done&#x27;</span>));</code></pre></div>
+<p><strong>Chaining rules</strong></p>
+<ul>
+<li><code>.then</code> returns a <strong>new</strong> promise resolved with the callback&#x27;s return value.
+</li>
+<li>Returning a promise inside <code>.then</code> waits for it (flattening).
+</li>
+<li>Throwing inside <code>.then</code> rejects the next promise; <code>.catch</code> handles it and the chain continues normally after it.
+</li>
+<li>An unhandled rejection triggers <code>unhandledrejection</code> (browser) or crashes Node (default in recent versions).
+</li></ul>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code>fetchUser()
+  .then(user =&gt; fetchOrders(user.id))      <span class="tok-cm">// returns a promise → chain waits</span>
+  .then(orders =&gt; orders.length)
+  .<span class="tok-kw">catch</span>(err =&gt; <span class="tok-num">0</span>)                          <span class="tok-cm">// recover with a default</span>
+  .then(count =&gt; console.log(count));</code></pre></div>
+<p><strong>Common mistakes</strong></p>
+<ul>
+<li>Forgetting to <code>return</code> inside <code>.then</code> (the next step gets <code>undefined</code> and does not wait).
+</li>
+<li>Nesting <code>.then</code> inside <code>.then</code> instead of chaining.
+</li>
+<li>Using <code>.forEach</code> with async callbacks (it does not wait).
+</li>
+<li>Creating promises in a loop sequentially when they could run in parallel.
+</li></ul>
+<h3 id="64-asyncawait">6.4 async/await<a class="heading-anchor" href="#64-asyncawait" aria-label="Link to section">#</a></h3>
+<p>Syntax over promises: <code>await</code> pauses the async function until the promise settles, without blocking the thread.</p>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">async</span> <span class="tok-kw">function</span> loadDashboard(userId) {
+  <span class="tok-kw">try</span> {
+    <span class="tok-kw">const</span> user = <span class="tok-kw">await</span> api.getUser(userId);
+    <span class="tok-kw">const</span> [orders, notifications] = <span class="tok-kw">await</span> Promise.all([      <span class="tok-cm">// parallel: do not await one by one</span>
+      api.getOrders(user.id),
+      api.getNotifications(user.id),
+    ]);
+    <span class="tok-kw">return</span> { user, orders, notifications };
+  } <span class="tok-kw">catch</span> (err) {
+    logError(err);
+    <span class="tok-kw">throw</span> err;                                               <span class="tok-cm">// let the caller decide</span>
+  }
+}</code></pre></div>
+<ul>
+<li>An <code>async</code> function always returns a promise.
+</li>
+<li><strong>Sequential vs parallel:</strong>
+</li></ul>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">for</span> (<span class="tok-kw">const</span> id <span class="tok-kw">of</span> ids) <span class="tok-kw">await</span> fetchItem(id);            <span class="tok-cm">// sequential (slow if independent)</span>
+<span class="tok-kw">await</span> Promise.all(ids.map(fetchItem));                <span class="tok-cm">// parallel</span></code></pre></div>
+<ul>
+<li>Top-level <code>await</code> works in ES modules.
+</li>
+<li><code>await</code> in a <code>try/catch</code> catches rejections; without it, use <code>.catch</code>.
+</li></ul>
+<h3 id="65-promise-combinators">6.5 Promise combinators<a class="heading-anchor" href="#65-promise-combinators" aria-label="Link to section">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>Method</th><th>Resolves when</th><th>Rejects when</th><th>Use</th></tr></thead><tbody><tr><td><code>Promise.all</code></td><td>All fulfill (array of values in order)</td><td><strong>First</strong> rejection</td><td>Parallel requests that all must succeed</td></tr><tr><td><code>Promise.allSettled</code></td><td>All settle (array of <code>{status, value/reason}</code>)</td><td>Never</td><td>Dashboard widgets where partial failure is OK</td></tr><tr><td><code>Promise.race</code></td><td>First settles (fulfill or reject)</td><td>First settles with rejection</td><td>Timeouts</td></tr><tr><td><code>Promise.any</code></td><td>First fulfills</td><td>All reject (<code>AggregateError</code>)</td><td>Fastest of several mirrors</td></tr></tbody></table></div>
+<p><strong>Timeout wrapper</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">function</span> withTimeout(promise, ms) {
+  <span class="tok-kw">let</span> t;
+  <span class="tok-kw">const</span> timeout = <span class="tok-kw">new</span> Promise((_, reject) =&gt; { t = setTimeout(() =&gt; reject(<span class="tok-kw">new</span> Error(<span class="tok-str">`Timeout ${ms}ms`</span>)), ms); });
+  <span class="tok-kw">return</span> Promise.race([promise, timeout]).<span class="tok-kw">finally</span>(() =&gt; clearTimeout(t));
+}</code></pre></div>
+<p>Note: the original operation keeps running; to actually stop a fetch, use <code>AbortController</code> (<code>AbortSignal.timeout(ms)</code>).</p>
+<h3 id="66-retry-with-exponential-backoff">6.6 Retry with exponential backoff<a class="heading-anchor" href="#66-retry-with-exponential-backoff" aria-label="Link to section">#</a></h3>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">async</span> <span class="tok-kw">function</span> retry(fn, { retries = <span class="tok-num">3</span>, baseMs = <span class="tok-num">300</span> } = {}) {
+  <span class="tok-kw">for</span> (<span class="tok-kw">let</span> attempt = <span class="tok-num">0</span>; ; attempt++) {
+    <span class="tok-kw">try</span> { <span class="tok-kw">return</span> <span class="tok-kw">await</span> fn(); }
+    <span class="tok-kw">catch</span> (e) {
+      <span class="tok-kw">if</span> (attempt &gt;= retries) <span class="tok-kw">throw</span> e;
+      <span class="tok-kw">const</span> delay = baseMs * <span class="tok-num">2</span> ** attempt * (<span class="tok-num">0.5</span> + Math.random());   <span class="tok-cm">// jitter</span>
+      <span class="tok-kw">await</span> <span class="tok-kw">new</span> Promise(r =&gt; setTimeout(r, delay));
+    }
+  }
+}</code></pre></div>
+<h3 id="67-concurrency-limiter-asked-often">6.7 Concurrency limiter (asked often)<a class="heading-anchor" href="#67-concurrency-limiter-asked-often" aria-label="Link to section">#</a></h3>
+<p>Run async tasks with at most N in flight.</p>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">async</span> <span class="tok-kw">function</span> mapWithLimit(items, limit, fn) {
+  <span class="tok-kw">const</span> results = <span class="tok-kw">new</span> Array(items.length);
+  <span class="tok-kw">let</span> next = <span class="tok-num">0</span>;
+  <span class="tok-kw">async</span> <span class="tok-kw">function</span> worker() {
+    <span class="tok-kw">while</span> (next &lt; items.length) {
+      <span class="tok-kw">const</span> i = next++;                       <span class="tok-cm">// safe: JS is single-threaded between awaits</span>
+      results[i] = <span class="tok-kw">await</span> fn(items[i], i);
+    }
+  }
+  <span class="tok-kw">await</span> Promise.all(Array.<span class="tok-kw">from</span>({ length: Math.min(limit, items.length) }, worker));
+  <span class="tok-kw">return</span> results;
+}
+<span class="tok-kw">await</span> mapWithLimit(urls, <span class="tok-num">3</span>, url =&gt; fetch(url).then(r =&gt; r.json()));</code></pre></div>
+<h3 id="68-cancellation-with-abortcontroller">6.8 Cancellation with AbortController<a class="heading-anchor" href="#68-cancellation-with-abortcontroller" aria-label="Link to section">#</a></h3>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">const</span> ctrl = <span class="tok-kw">new</span> AbortController();
+fetch(<span class="tok-str">&#x27;/api/search?q=cat&#x27;</span>, { signal: ctrl.signal })
+  .then(r =&gt; r.json())
+  .<span class="tok-kw">catch</span>(e =&gt; { <span class="tok-kw">if</span> (e.name === <span class="tok-str">&#x27;AbortError&#x27;</span>) <span class="tok-kw">return</span>; <span class="tok-kw">throw</span> e; });
+ctrl.abort();                                           <span class="tok-cm">// cancels the request</span>
+
+<span class="tok-cm">// Also for event listeners:</span>
+<span class="tok-kw">const</span> c = <span class="tok-kw">new</span> AbortController();
+window.addEventListener(<span class="tok-str">&#x27;resize&#x27;</span>, onResize, { signal: c.signal });
+c.abort();                                              <span class="tok-cm">// removes the listener</span></code></pre></div>
+<h3 id="69-generators-and-iterators">6.9 Generators and iterators<a class="heading-anchor" href="#69-generators-and-iterators" aria-label="Link to section">#</a></h3>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">function</span>* idGenerator() { <span class="tok-kw">let</span> id = <span class="tok-num">1</span>; <span class="tok-kw">while</span> (<span class="tok-kw">true</span>) yield id++; }
+<span class="tok-kw">const</span> ids = idGenerator(); ids.next().value; ids.next().value;   <span class="tok-cm">// 1, 2</span>
+
+<span class="tok-kw">const</span> range = { <span class="tok-kw">from</span>: <span class="tok-num">1</span>, to: <span class="tok-num">3</span>, *[Symbol.iterator]() { <span class="tok-kw">for</span> (<span class="tok-kw">let</span> i = <span class="tok-kw">this</span>.<span class="tok-kw">from</span>; i &lt;= <span class="tok-kw">this</span>.to; i++) yield i; } };
+[...range];   <span class="tok-cm">// [1, 2, 3]</span>
+
+<span class="tok-kw">async</span> <span class="tok-kw">function</span>* paginate(url) {                 <span class="tok-cm">// async generator for paginated APIs</span>
+  <span class="tok-kw">while</span> (url) { <span class="tok-kw">const</span> res = <span class="tok-kw">await</span> fetch(url).then(r =&gt; r.json()); yield* res.items; url = res.next; }
+}
+<span class="tok-kw">for</span> <span class="tok-kw">await</span> (<span class="tok-kw">const</span> item <span class="tok-kw">of</span> paginate(<span class="tok-str">&#x27;/api/items&#x27;</span>)) process(item);</code></pre></div>
+<h3 id="610-async-interview-questions">6.10 Async interview questions<a class="heading-anchor" href="#610-async-interview-questions" aria-label="Link to section">#</a></h3>
+<p><strong>Q1. Explain the event loop.</strong> JS runs one task at a time on a single thread. After each task, all microtasks (promise callbacks) run, then the browser may render, then the next macrotask (timers, events) runs.</p>
+<p><strong>Q2. Microtask vs macrotask?</strong> Microtasks (promises, queueMicrotask) run right after the current task and are fully drained; macrotasks (setTimeout, events) run one per loop iteration.</p>
+<p><strong>Q3. Why does <code>setTimeout(fn, 0)</code> not run immediately?</strong> It queues a task that runs only after the current call stack and all microtasks finish (and browsers clamp nested timers to at least ~4 ms).</p>
+<p><strong>Q4. How do you run promises in parallel with a limit?</strong> A worker pool: N workers pull the next item index until all items are processed (6.7).</p>
+<p><strong>Q5. What happens if a promise rejects and no one handles it?</strong> An <code>unhandledrejection</code> event fires (browser) and the error is logged; in Node it crashes the process by default.</p>
+<p><strong>Q6. <code>async</code> function return value?</strong> Always a promise: returned values become fulfillment, thrown errors become rejection.</p>
+<hr>
+          <footer class="chapter-footer">
+            <div class="complete-row"><span>Finished revising this chapter? Track your progress across the guide.</span><button class="complete-btn" id="complete-chapter-btn" type="button">○ Mark chapter complete</button></div>
+            <div class="prev-next"><a class="pn-card prev" href="05-higher-order-functions.html"><span class="pn-label">← Previous</span><span class="pn-title">5. Higher-order functions</span></a><a class="pn-card next" href="07-objects-arrays-immutability.html"><span class="pn-label">Next →</span><span class="pn-title">7. Objects, arrays &amp; immutability</span></a></div>
+          </footer>
+        </article><aside class="toc" aria-label="On this page"><div class="toc-title">On this page</div><a href="#61-the-event-loop-precise-model" class="">6.1 The event loop (precise model)</a>
+<a href="#62-callbacks-and-their-problems" class="">6.2 Callbacks and their problems</a>
+<a href="#63-promises" class="">6.3 Promises</a>
+<a href="#64-asyncawait" class="">6.4 async/await</a>
+<a href="#65-promise-combinators" class="">6.5 Promise combinators</a>
+<a href="#66-retry-with-exponential-backoff" class="">6.6 Retry with exponential backoff</a>
+<a href="#67-concurrency-limiter-asked-often" class="">6.7 Concurrency limiter (asked often)</a>
+<a href="#68-cancellation-with-abortcontroller" class="">6.8 Cancellation with AbortController</a>
+<a href="#69-generators-and-iterators" class="">6.9 Generators and iterators</a>
+<a href="#610-async-interview-questions" class="">6.10 Async interview questions</a></aside></main>
+  </div>
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/nav.js"></script>
+  <script src="../assets/diagrams.js"></script>
+</body>
+</html>

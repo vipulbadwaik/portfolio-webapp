@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>31. One-page cheat sheet — JavaScript &amp; React Guide</title>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <script>
+    (function(){
+      var t = localStorage.getItem('js-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+</head>
+<body data-chapter="31-one-page-cheat-sheet">
+  <div class="reading-progress" id="reading-progress"></div>
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Toggle menu">☰</button>
+    <a class="topbar-brand" href="../index.html">
+      <span class="brand-badge">JS</span>
+      <span>JavaScript &amp; React · SDE-2</span>
+    </a>
+    <div class="topbar-spacer"></div>
+    <button class="search-trigger js-open-search" type="button" aria-label="Search chapters and diagrams">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Search chapters &amp; diagrams...</span>
+      <kbd>/</kbd>
+    </button>
+    <button class="icon-btn" id="theme-toggle" type="button">🌙 Dark</button>
+  </header>
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+  <div class="shell">
+    <nav class="sidebar" id="sidebar" aria-label="Chapters"></nav>
+    <main class="main">
+        <article class="article">
+          <div class="chapter-meta"><span class="pill">Chapter 31 of 31</span><span class="pill pill-muted">Interview Prep</span><span class="pill pill-muted">⏱ 2 min read</span></div>
+          <h1>31. One-page cheat sheet</h1>
+          <p><strong>JS</strong></p>
+<ul>
+<li>Falsy values: <code>false 0 -0 0n &#x27;&#x27; null undefined NaN</code>.
+</li>
+<li>Use <code>===</code>; use <code>??</code> for defaults when <code>0</code>/<code>&#x27;&#x27;</code> are valid.
+</li>
+<li><code>this</code> rules, in priority order:
+<ol>
+<li><code>new</code> → the new object.
+</li>
+<li><code>call</code>/<code>apply</code>/<code>bind</code> → the given object.
+</li>
+<li><code>obj.method()</code> → <code>obj</code>.
+</li>
+<li>Plain call → <code>undefined</code> in strict mode.
+</li>
+<li>Arrow functions → inherited from the surrounding scope.
+</li></ol>
+</li>
+<li>Event loop: sync code → all microtasks → render → one macrotask.
+</li>
+<li>Combinators: <code>Promise.all</code> fails fast; <code>allSettled</code> never rejects; <code>race</code> settles with the first; <code>any</code> resolves with the first success.
+</li>
+<li>Copies and memory: <code>structuredClone</code> for deep copies; leaks come from listeners, timers, caches, closures and detached DOM nodes.
+</li></ul>
+<p><strong>React</strong></p>
+<ul>
+<li>UI = f(state); render must be pure.
+</li>
+<li>Re-renders come from state, a parent re-render, or context.
+</li>
+<li>Keys must be stable IDs.
+</li>
+<li>State is a snapshot; use functional updates (<code>setX(prev =&gt; ...)</code>).
+</li>
+<li>Effects are for syncing with external systems; always clean them up.
+</li>
+<li>Don&#x27;t use an effect for derived data or event logic.
+</li>
+<li>Use <code>useMemo</code>/<code>useCallback</code> only where they prevent real work.
+</li>
+<li>Colocate state, memoize context values, and use selector-based stores.
+</li>
+<li>Server data belongs in TanStack Query.
+</li>
+<li>Use <code>startTransition</code>/<code>useDeferredValue</code> to keep typing responsive.
+</li>
+<li>Error boundaries don&#x27;t catch errors in event handlers or async code.
+</li>
+<li>Server Components: no hooks, ship no JS, and props passed to client components must be serializable.
+</li></ul>
+          <footer class="chapter-footer">
+            <div class="complete-row"><span>Finished revising this chapter? Track your progress across the guide.</span><button class="complete-btn" id="complete-chapter-btn" type="button">○ Mark chapter complete</button></div>
+            <div class="prev-next"><a class="pn-card prev" href="30-final-readiness-checklist.html"><span class="pn-label">← Previous</span><span class="pn-title">30. Final readiness checklist</span></a><a class="pn-card next" href="../index.html"><span class="pn-label">Finished!</span><span class="pn-title">Back to Dashboard</span></a></div>
+          </footer>
+        </article></main>
+  </div>
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/nav.js"></script>
+  <script src="../assets/diagrams.js"></script>
+</body>
+</html>

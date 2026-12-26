@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>15. Testing strategy — Frontend System Design Guide</title>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <script>
+    (function(){
+      var t = localStorage.getItem('fe-sd-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+</head>
+<body data-chapter="15-testing-strategy">
+  <div class="reading-progress" id="reading-progress"></div>
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Toggle menu">☰</button>
+    <a class="topbar-brand" href="../index.html">
+      <span class="brand-badge">FE</span>
+      <span>Frontend System Design · SDE-2</span>
+    </a>
+    <div class="topbar-spacer"></div>
+    <button class="search-trigger js-open-search" type="button" aria-label="Search chapters and diagrams">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Search chapters &amp; diagrams...</span>
+      <kbd>/</kbd>
+    </button>
+    <button class="icon-btn" id="theme-toggle" type="button">🌙 Dark</button>
+  </header>
+
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+  <div class="shell">
+    <nav class="sidebar" id="sidebar" aria-label="Chapters"></nav>
+    <main class="main">
+      
+        <article class="article">
+          <div class="chapter-meta">
+            <span class="pill">Chapter 15 of 29</span>
+            <span class="pill pill-muted">Performance, Security &amp; Quality</span>
+            <span class="pill pill-muted">⏱ 2 min read</span>
+            
+          </div>
+          <h1>15. Testing strategy</h1>
+          <h3 id="151-the-testing-pyramid-or-trophy-for-frontend">15.1 The testing pyramid (or trophy) for frontend<a class="heading-anchor" href="#151-the-testing-pyramid-or-trophy-for-frontend" aria-label="Link to section">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>Layer</th><th>What</th><th>Tools</th><th>Share</th></tr></thead><tbody><tr><td>Static</td><td>Types, linting</td><td>TypeScript, ESLint</td><td>Always on</td></tr><tr><td>Unit</td><td>Pure functions, hooks, reducers, utils</td><td>Jest/Vitest</td><td>Many</td></tr><tr><td>Component / integration</td><td>Render components with real children, interact like a user, mock network</td><td>React Testing Library + MSW (Mock Service Worker)</td><td>Most value (&quot;testing trophy&quot;)</td></tr><tr><td>End-to-end</td><td>Real browser, real or staging backend, critical flows (login, checkout)</td><td>Playwright, Cypress</td><td>Few, focused</td></tr><tr><td>Visual regression</td><td>Screenshot diffs of components/pages</td><td>Chromatic, Percy, Playwright screenshots</td><td>Design-heavy UIs</td></tr><tr><td>Accessibility</td><td>Automated checks</td><td>jest-axe, Playwright + axe</td><td>In CI</td></tr><tr><td>Performance</td><td>Lighthouse CI, bundle size checks</td><td>Lighthouse CI, size-limit</td><td>In CI</td></tr><tr><td>Contract</td><td>API shape between frontend and backend</td><td>Pact, schema validation (OpenAPI/GraphQL codegen)</td><td>For many teams/services</td></tr></tbody></table></div>
+<p><strong>Component test example (React Testing Library + MSW)</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">tsx</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">const</span> server = setupServer(
+  http.get(<span class="tok-str">&#x27;/api/search&#x27;</span>, ({ request }) =&gt; {
+    <span class="tok-kw">const</span> q = <span class="tok-kw">new</span> URL(request.url).searchParams.get(<span class="tok-str">&#x27;q&#x27;</span>);
+    <span class="tok-kw">return</span> HttpResponse.json([{ id: <span class="tok-str">&#x27;1&#x27;</span>, name: <span class="tok-str">`${q} result`</span> }]);
+  }),
+);
+beforeAll(() =&gt; server.listen()); afterEach(() =&gt; server.resetHandlers()); afterAll(() =&gt; server.close());
+
+test(<span class="tok-str">&#x27;shows suggestions and selects with keyboard&#x27;</span>, <span class="tok-kw">async</span> () =&gt; {
+  <span class="tok-kw">const</span> onSelect = vi.fn();
+  render(&lt;Autocomplete fetchSuggestions={fetchFromApi} getItemKey={i =&gt; i.id} onSelect={onSelect} /&gt;);
+  <span class="tok-kw">await</span> userEvent.<span class="tok-kw">type</span>(screen.getByRole(<span class="tok-str">&#x27;combobox&#x27;</span>), <span class="tok-str">&#x27;cat&#x27;</span>);
+  expect(<span class="tok-kw">await</span> screen.findByRole(<span class="tok-str">&#x27;option&#x27;</span>, { name: <span class="tok-str">&#x27;cat result&#x27;</span> })).toBeInTheDocument();
+  <span class="tok-kw">await</span> userEvent.keyboard(<span class="tok-str">&#x27;{ArrowDown}{Enter}&#x27;</span>);
+  expect(onSelect).toHaveBeenCalledWith({ id: <span class="tok-str">&#x27;1&#x27;</span>, name: <span class="tok-str">&#x27;cat result&#x27;</span> });
+});</code></pre></div>
+<p>Principles: test behavior through roles and labels (what users see), not implementation details; mock the network, not your own modules; keep E2E tests few and stable.</p>
+<h3 id="152-testing-interview-questions">15.2 Testing interview questions<a class="heading-anchor" href="#152-testing-interview-questions" aria-label="Link to section">#</a></h3>
+<p><strong>Q1. What would you E2E test in an e-commerce app?</strong> Critical revenue paths: search → product → add to cart → checkout → payment success/failure; login; plus smoke tests on key pages. Everything else at the component level.</p>
+<p><strong>Q2. How do you reduce flaky E2E tests?</strong> Wait for UI states (not fixed sleeps), stable test IDs or roles, isolated test data, mock third parties, run against a stable environment, retry with tracing to debug.</p>
+<hr>
+          <footer class="chapter-footer">
+            <div class="complete-row">
+              <span>Finished revising this chapter? Track your progress across the guide.</span>
+              <button class="complete-btn" id="complete-chapter-btn" type="button">○ Mark chapter complete</button>
+            </div>
+            <div class="prev-next"><a class="pn-card prev" href="14-internationalization-i18n.html"><span class="pn-label">← Previous</span><span class="pn-title">14. Internationalization (i18n)</span></a><a class="pn-card next" href="16-build-deploy-delivery.html"><span class="pn-label">Next →</span><span class="pn-title">16. Build, deploy &amp; delivery</span></a></div>
+          </footer>
+        </article>
+        <aside class="toc" aria-label="On this page"><div class="toc-title">On this page</div><a href="#151-the-testing-pyramid-or-trophy-for-frontend" class="">15.1 The testing pyramid (or trophy) for frontend</a>
+<a href="#152-testing-interview-questions" class="">15.2 Testing interview questions</a></aside>
+        
+    </main>
+  </div>
+
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/nav.js"></script>
+  <script src="../assets/diagrams.js"></script>
+</body>
+</html>

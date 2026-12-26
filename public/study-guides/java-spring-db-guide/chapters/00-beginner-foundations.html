@@ -1,0 +1,1083 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Part A: Beginner foundations — Java, Spring Boot &amp; DB Guide</title>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <script>
+    (function(){
+      var t = localStorage.getItem('java-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+</head>
+<body data-chapter="00-beginner-foundations">
+  <div class="reading-progress" id="reading-progress"></div>
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Toggle menu">☰</button>
+    <a class="topbar-brand" href="../index.html">
+      <span class="brand-badge">JVM</span>
+      <span>Java · Spring Boot · DB</span>
+    </a>
+    <div class="topbar-spacer"></div>
+    <button class="search-trigger js-open-search" type="button" aria-label="Search chapters and diagrams">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Search chapters &amp; diagrams...</span>
+      <kbd>/</kbd>
+    </button>
+    <button class="icon-btn" id="theme-toggle" type="button">🌙 Dark</button>
+  </header>
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+  <div class="shell">
+    <nav class="sidebar" id="sidebar" aria-label="Chapters"></nav>
+    <main class="main">
+        <article class="article">
+          <div class="chapter-meta"><span class="pill">Beginner Track</span><span class="pill pill-muted">Beginner Track</span><span class="pill pill-muted">⏱ 33 min read</span><span class="pill pill-success">⚡ 1 animated diagram</span></div>
+          <h1>Part A: Beginner foundations (start here if you are new to Java)</h1>
+          <p>This part assumes <strong>zero</strong> knowledge of Java, Spring Boot, or databases. It goes step by step: install tools, learn Java syntax, build small programs, learn how the web and databases work, then build your first Spring Boot application. When you finish Part A, continue with section 1 onwards (the interview-level material).</p>
+<h3 id="a0-how-to-use-this-guide-as-a-beginner">A0. How to use this guide as a beginner<a class="heading-anchor" href="#a0-how-to-use-this-guide-as-a-beginner" aria-label="Link to section">#</a></h3>
+<p><strong>Learning path (about 4 weeks for Part A, then 5 weeks for the rest)</strong></p>
+<div class="schema-card"><div class="code-header"><span class="code-lang">Reference Snippet</span><button class="copy-btn" type="button">Copy</button></div><pre><code>Week 1: Java basics (A1-A5): setup, variables, conditions, loops, methods, arrays, strings
+Week 2: Java OOP, collections, exceptions, Maven (A6-A9)
+Week 3: How the web works + SQL from zero (A10-A11)
+Week 4: Spring Boot from zero + build your first CRUD API (A12-A16)
+Then: sections 1-30 (interview depth), following the 5-week schedule in section 27</code></pre></div>
+<p><strong>Daily routine:</strong> 1 hour reading + typing every example yourself (do not copy-paste), 1 hour solving exercises, 15 minutes writing notes in your own words.</p>
+<p><strong>Practice platforms:</strong> HackerRank Java track (syntax practice), LeetCode Easy (arrays/strings/hash maps), LeetCode/HackerRank SQL problems, and building small Spring Boot apps on your laptop.</p>
+<p><strong>Rule:</strong> if you get an error, read the <strong>first line</strong> of the error and the line number in <strong>your</strong> code. Most beginner errors are explained in A14.</p>
+<hr>
+<h3 id="a1-setting-up-your-computer">A1. Setting up your computer<a class="heading-anchor" href="#a1-setting-up-your-computer" aria-label="Link to section">#</a></h3>
+<h4 id="a11-what-you-need-to-install">A1.1 What you need to install<a class="heading-anchor" href="#a11-what-you-need-to-install" aria-label="Link to section">#</a></h4>
+<div class="table-wrap"><table><thead><tr><th>Tool</th><th>What it is</th><th>How to get it</th></tr></thead><tbody><tr><td><strong>JDK 21</strong> (Java Development Kit)</td><td>Lets you compile and run Java</td><td>Eclipse Temurin JDK 21 (adoptium.net) or via <code>brew install --cask temurin@21</code> on Mac</td></tr><tr><td><strong>IntelliJ IDEA Community</strong></td><td>Code editor (IDE) with Java support</td><td>jetbrains.com/idea (free Community edition)</td></tr><tr><td><strong>Maven</strong></td><td>Build tool that downloads libraries and builds your project</td><td>Comes bundled with IntelliJ; or <code>brew install maven</code></td></tr><tr><td><strong>PostgreSQL</strong> (or Docker)</td><td>Database</td><td>postgresql.org, <code>brew install postgresql@16</code>, or Docker</td></tr><tr><td><strong>Postman</strong> or <code>curl</code></td><td>Send requests to your API</td><td>postman.com; <code>curl</code> is already on Mac</td></tr><tr><td><strong>Git</strong></td><td>Version control</td><td><code>git</code> (comes with Xcode command-line tools on Mac)</td></tr></tbody></table></div>
+<p>Check Java is installed (open Terminal):</p>
+<div class="code-card"><div class="code-header"><span class="code-lang">bash</span><button class="copy-btn" type="button">Copy</button></div><pre><code>java -version      <span class="tok-cm"># should print something like: openjdk version &quot;21...&quot;</span>
+javac -version     <span class="tok-cm"># the compiler</span></code></pre></div>
+<h4 id="a12-your-first-java-program">A1.2 Your first Java program<a class="heading-anchor" href="#a12-your-first-java-program" aria-label="Link to section">#</a></h4>
+<p>Create a file <code>Hello.java</code>:</p>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">public</span> <span class="tok-kw">class</span> Hello {                                  <span class="tok-cm">// a class named Hello (file name must match)</span>
+    <span class="tok-kw">public</span> <span class="tok-kw">static</span> <span class="tok-kw">void</span> main(String[] args) {          <span class="tok-cm">// the program starts here</span>
+        System.out.println(<span class="tok-str">&quot;Hello, Java!&quot;</span>);           <span class="tok-cm">// print a line to the screen</span>
+    }
+}</code></pre></div>
+<p>Run it:</p>
+<div class="code-card"><div class="code-header"><span class="code-lang">bash</span><button class="copy-btn" type="button">Copy</button></div><pre><code>javac Hello.java   <span class="tok-cm"># compiles to Hello.class (bytecode)</span>
+java Hello         <span class="tok-cm"># runs it → Hello, Java!</span>
+<span class="tok-cm"># Java 11+ shortcut for single files:</span>
+java Hello.java</code></pre></div>
+<p><strong>Line-by-line meaning</strong></p>
+<ul>
+<li><code>public class Hello</code>: every Java program lives inside a class. A public class must be in a file with the same name.
+</li>
+<li><code>public static void main(String[] args)</code>: the entry point. <code>public</code> (callable from outside), <code>static</code> (no object needed), <code>void</code> (returns nothing), <code>String[] args</code> (command-line arguments).
+</li>
+<li><code>System.out.println(...)</code>: prints text followed by a new line. <code>System.out.print</code> prints without a new line.
+</li>
+<li>Every statement ends with <code>;</code>. Code blocks are inside <code>{ }</code>. Java is <strong>case-sensitive</strong> (<code>Main</code> ≠ <code>main</code>).
+</li></ul>
+<p>In IntelliJ: <strong>New Project → Java → JDK 21 → Create</strong>, right-click <code>src</code> → New → Java Class → type <code>Hello</code>, write the code, click the green ▶ next to <code>main</code>.</p>
+<h4 id="a13-comments">A1.3 Comments<a class="heading-anchor" href="#a13-comments" aria-label="Link to section">#</a></h4>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-cm">// single-line comment</span>
+<span class="tok-cm">/* multi-line
+   comment */</span>
+<span class="tok-cm">/** Javadoc comment: describes classes and methods */</span></code></pre></div>
+<hr>
+<h3 id="a2-variables-data-types-and-operators">A2. Variables, data types, and operators<a class="heading-anchor" href="#a2-variables-data-types-and-operators" aria-label="Link to section">#</a></h3>
+<h4 id="a21-variables">A2.1 Variables<a class="heading-anchor" href="#a21-variables" aria-label="Link to section">#</a></h4>
+<p>A variable is a named box that stores a value. In Java, every variable has a <strong>type</strong>.</p>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">int</span> age = <span class="tok-num">25</span>;                  <span class="tok-cm">// whole number</span>
+<span class="tok-kw">double</span> price = <span class="tok-num">199.99</span>;         <span class="tok-cm">// decimal number</span>
+<span class="tok-kw">boolean</span> isActive = <span class="tok-kw">true</span>;       <span class="tok-cm">// true or false</span>
+char grade = <span class="tok-str">&#x27;A&#x27;</span>;              <span class="tok-cm">// single character (single quotes)</span>
+String name = <span class="tok-str">&quot;Vipul&quot;</span>;         <span class="tok-cm">// text (double quotes); String is a class, not a primitive</span>
+<span class="tok-kw">final</span> <span class="tok-kw">double</span> GST = <span class="tok-num">0.18</span>;       <span class="tok-cm">// final = constant, cannot change later</span>
+<span class="tok-kw">var</span> city = <span class="tok-str">&quot;Pune&quot;</span>;             <span class="tok-cm">// Java 10+: type inferred (String) from the value</span></code></pre></div>
+<p><strong>Naming rules:</strong> start with a letter, <code>_</code> or <code>$</code>; no spaces; camelCase for variables and methods (<code>totalAmount</code>), PascalCase for classes (<code>OrderService</code>), UPPER_CASE for constants (<code>MAX_RETRIES</code>).</p>
+<h4 id="a22-primitive-data-types">A2.2 Primitive data types<a class="heading-anchor" href="#a22-primitive-data-types" aria-label="Link to section">#</a></h4>
+<div class="table-wrap"><table><thead><tr><th>Type</th><th>Size</th><th>Range / example</th><th>Use</th></tr></thead><tbody><tr><td><code>byte</code></td><td>1 byte</td><td>-128 to 127</td><td>Raw bytes</td></tr><tr><td><code>short</code></td><td>2 bytes</td><td>-32,768 to 32,767</td><td>Rare</td></tr><tr><td><code>int</code></td><td>4 bytes</td><td>about ±2.1 billion</td><td>Default for whole numbers</td></tr><tr><td><code>long</code></td><td>8 bytes</td><td>very large; write <code>10_000_000_000L</code></td><td>IDs, timestamps, money in paise</td></tr><tr><td><code>float</code></td><td>4 bytes</td><td><code>3.14f</code></td><td>Rare</td></tr><tr><td><code>double</code></td><td>8 bytes</td><td><code>3.14</code></td><td>Default for decimals (not for money!)</td></tr><tr><td><code>char</code></td><td>2 bytes</td><td><code>&#x27;A&#x27;</code></td><td>Single character</td></tr><tr><td><code>boolean</code></td><td>n/a</td><td><code>true</code>/<code>false</code></td><td>Conditions</td></tr></tbody></table></div>
+<p>Everything else (<code>String</code>, arrays, your classes) is a <strong>reference type</strong> (an object).</p>
+<h4 id="a23-type-conversion-casting">A2.3 Type conversion (casting)<a class="heading-anchor" href="#a23-type-conversion-casting" aria-label="Link to section">#</a></h4>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">int</span> a = <span class="tok-num">10</span>;
+<span class="tok-kw">long</span> b = a;                   <span class="tok-cm">// widening: automatic (small → big)</span>
+<span class="tok-kw">double</span> c = a;                 <span class="tok-cm">// 10.0</span>
+<span class="tok-kw">double</span> d = <span class="tok-num">9.78</span>;
+<span class="tok-kw">int</span> e = (<span class="tok-kw">int</span>) d;              <span class="tok-cm">// narrowing: explicit cast, decimal part dropped → 9</span>
+<span class="tok-kw">int</span> x = <span class="tok-num">7</span> / <span class="tok-num">2</span>;                <span class="tok-cm">// 3 (integer division drops the remainder)</span>
+<span class="tok-kw">double</span> y = <span class="tok-num">7</span> / <span class="tok-num">2.0</span>;           <span class="tok-cm">// 3.5</span>
+<span class="tok-kw">int</span> n = Integer.parseInt(<span class="tok-str">&quot;42&quot;</span>);          <span class="tok-cm">// String → int</span>
+String s = String.valueOf(<span class="tok-num">42</span>);           <span class="tok-cm">// int → String</span></code></pre></div>
+<h4 id="a24-operators">A2.4 Operators<a class="heading-anchor" href="#a24-operators" aria-label="Link to section">#</a></h4>
+<div class="table-wrap"><table><thead><tr><th>Kind</th><th>Operators</th><th>Example</th></tr></thead><tbody><tr><td>Arithmetic</td><td><code>+ - * / %</code></td><td><code>10 % 3</code> → 1 (remainder)</td></tr><tr><td>Assignment</td><td><code>= += -= *= /=</code></td><td><code>total += price;</code></td></tr><tr><td>Increment/decrement</td><td><code>++ --</code></td><td><code>i++</code> (use then add), <code>++i</code> (add then use)</td></tr><tr><td>Comparison</td><td><code>== != &gt; &lt; &gt;= &lt;=</code></td><td><code>age &gt;= 18</code></td></tr><tr><td>Logical</td><td><code>&amp;&amp;</code> (and), `\</td><td>\</td></tr><tr><td>Ternary</td><td><code>cond ? a : b</code></td><td><code>String label = age &gt;= 18 ? &quot;adult&quot; : &quot;minor&quot;;</code></td></tr></tbody></table></div>
+<p><strong>Important:</strong> compare <code>String</code>s with <code>.equals()</code>, not <code>==</code>:</p>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code>String a = <span class="tok-str">&quot;hi&quot;</span>, b = <span class="tok-kw">new</span> String(<span class="tok-str">&quot;hi&quot;</span>);
+System.out.println(a == b);        <span class="tok-cm">// false (different objects)</span>
+System.out.println(a.equals(b));   <span class="tok-cm">// true (same text)</span></code></pre></div>
+<h4 id="a25-reading-input-for-practice-programs">A2.5 Reading input (for practice programs)<a class="heading-anchor" href="#a25-reading-input-for-practice-programs" aria-label="Link to section">#</a></h4>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">import</span> java.util.Scanner;
+
+<span class="tok-kw">public</span> <span class="tok-kw">class</span> Greeting {
+    <span class="tok-kw">public</span> <span class="tok-kw">static</span> <span class="tok-kw">void</span> main(String[] args) {
+        Scanner sc = <span class="tok-kw">new</span> Scanner(System.in);
+        System.out.print(<span class="tok-str">&quot;Enter your name: &quot;</span>);
+        String name = sc.nextLine();
+        System.out.print(<span class="tok-str">&quot;Enter your age: &quot;</span>);
+        <span class="tok-kw">int</span> age = sc.nextInt();
+        System.out.printf(<span class="tok-str">&quot;Hello %s, next year you will be %d%n&quot;</span>, name, age + <span class="tok-num">1</span>);   <span class="tok-cm">// formatted output</span>
+    }
+}</code></pre></div>
+<hr>
+<h3 id="a3-conditions-and-loops">A3. Conditions and loops<a class="heading-anchor" href="#a3-conditions-and-loops" aria-label="Link to section">#</a></h3>
+<h4 id="a31-if-else-if-else">A3.1 if / else if / else<a class="heading-anchor" href="#a31-if-else-if-else" aria-label="Link to section">#</a></h4>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">int</span> marks = <span class="tok-num">72</span>;
+<span class="tok-kw">if</span> (marks &gt;= <span class="tok-num">90</span>) {
+    System.out.println(<span class="tok-str">&quot;Grade A&quot;</span>);
+} <span class="tok-kw">else</span> <span class="tok-kw">if</span> (marks &gt;= <span class="tok-num">75</span>) {
+    System.out.println(<span class="tok-str">&quot;Grade B&quot;</span>);
+} <span class="tok-kw">else</span> <span class="tok-kw">if</span> (marks &gt;= <span class="tok-num">50</span>) {
+    System.out.println(<span class="tok-str">&quot;Grade C&quot;</span>);
+} <span class="tok-kw">else</span> {
+    System.out.println(<span class="tok-str">&quot;Fail&quot;</span>);
+}</code></pre></div>
+<h4 id="a32-switch">A3.2 switch<a class="heading-anchor" href="#a32-switch" aria-label="Link to section">#</a></h4>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code>String day = <span class="tok-str">&quot;SAT&quot;</span>;
+<span class="tok-cm">// Modern switch expression (Java 14+): no fall-through, returns a value</span>
+String type = <span class="tok-kw">switch</span> (day) {
+    <span class="tok-kw">case</span> <span class="tok-str">&quot;SAT&quot;</span>, <span class="tok-str">&quot;SUN&quot;</span> -&gt; <span class="tok-str">&quot;Weekend&quot;</span>;
+    <span class="tok-kw">case</span> <span class="tok-str">&quot;MON&quot;</span>, <span class="tok-str">&quot;TUE&quot;</span>, <span class="tok-str">&quot;WED&quot;</span>, <span class="tok-str">&quot;THU&quot;</span>, <span class="tok-str">&quot;FRI&quot;</span> -&gt; <span class="tok-str">&quot;Weekday&quot;</span>;
+    <span class="tok-kw">default</span> -&gt; <span class="tok-str">&quot;Unknown&quot;</span>;
+};</code></pre></div>
+<p>(Old-style <code>switch</code> with <code>case X: ... break;</code> still exists; forgetting <code>break</code> causes &quot;fall-through&quot; bugs.)</p>
+<h4 id="a33-loops">A3.3 Loops<a class="heading-anchor" href="#a33-loops" aria-label="Link to section">#</a></h4>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">for</span> (<span class="tok-kw">int</span> i = <span class="tok-num">1</span>; i &lt;= <span class="tok-num">5</span>; i++) {               <span class="tok-cm">// for: when you know how many times</span>
+    System.out.println(<span class="tok-str">&quot;Count &quot;</span> + i);
+}
+
+<span class="tok-kw">int</span> n = <span class="tok-num">10</span>;
+<span class="tok-kw">while</span> (n &gt; <span class="tok-num">0</span>) {                               <span class="tok-cm">// while: repeat while a condition is true</span>
+    n -= <span class="tok-num">3</span>;
+}
+
+<span class="tok-kw">int</span> choice;
+do {                                          <span class="tok-cm">// do-while: runs at least once</span>
+    choice = readMenuChoice();
+} <span class="tok-kw">while</span> (choice != <span class="tok-num">0</span>);
+
+<span class="tok-kw">int</span>[] nums = {<span class="tok-num">4</span>, <span class="tok-num">8</span>, <span class="tok-num">15</span>};
+<span class="tok-kw">for</span> (<span class="tok-kw">int</span> num : nums) {                        <span class="tok-cm">// for-each: go through every element</span>
+    System.out.println(num);
+}</code></pre></div>
+<ul>
+<li><code>break</code> exits the loop; <code>continue</code> skips to the next iteration.
+</li>
+<li>An infinite loop (<code>while (true)</code>) needs a <code>break</code> somewhere.
+</li></ul>
+<h4 id="a34-practice-exercises-with-solutions">A3.4 Practice exercises (with solutions)<a class="heading-anchor" href="#a34-practice-exercises-with-solutions" aria-label="Link to section">#</a></h4>
+<p><strong>1. FizzBuzz:</strong> print 1-20; multiples of 3 → &quot;Fizz&quot;, of 5 → &quot;Buzz&quot;, both → &quot;FizzBuzz&quot;.</p>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">for</span> (<span class="tok-kw">int</span> i = <span class="tok-num">1</span>; i &lt;= <span class="tok-num">20</span>; i++) {
+    <span class="tok-kw">if</span> (i % <span class="tok-num">15</span> == <span class="tok-num">0</span>) System.out.println(<span class="tok-str">&quot;FizzBuzz&quot;</span>);
+    <span class="tok-kw">else</span> <span class="tok-kw">if</span> (i % <span class="tok-num">3</span> == <span class="tok-num">0</span>) System.out.println(<span class="tok-str">&quot;Fizz&quot;</span>);
+    <span class="tok-kw">else</span> <span class="tok-kw">if</span> (i % <span class="tok-num">5</span> == <span class="tok-num">0</span>) System.out.println(<span class="tok-str">&quot;Buzz&quot;</span>);
+    <span class="tok-kw">else</span> System.out.println(i);
+}</code></pre></div>
+<p><strong>2. Reverse a number</strong> (1234 → 4321)</p>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">int</span> num = <span class="tok-num">1234</span>, rev = <span class="tok-num">0</span>;
+<span class="tok-kw">while</span> (num &gt; <span class="tok-num">0</span>) {
+    <span class="tok-kw">int</span> digit = num % <span class="tok-num">10</span>;      <span class="tok-cm">// last digit</span>
+    rev = rev * <span class="tok-num">10</span> + digit;
+    num = num / <span class="tok-num">10</span>;            <span class="tok-cm">// remove last digit</span>
+}
+System.out.println(rev);       <span class="tok-cm">// 4321</span></code></pre></div>
+<p><strong>3. Check if a number is prime</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">static</span> <span class="tok-kw">boolean</span> isPrime(<span class="tok-kw">int</span> n) {
+    <span class="tok-kw">if</span> (n &lt; <span class="tok-num">2</span>) <span class="tok-kw">return</span> <span class="tok-kw">false</span>;
+    <span class="tok-kw">for</span> (<span class="tok-kw">int</span> i = <span class="tok-num">2</span>; i * i &lt;= n; i++) {     <span class="tok-cm">// only check up to √n</span>
+        <span class="tok-kw">if</span> (n % i == <span class="tok-num">0</span>) <span class="tok-kw">return</span> <span class="tok-kw">false</span>;
+    }
+    <span class="tok-kw">return</span> <span class="tok-kw">true</span>;
+}</code></pre></div>
+<p><strong>4. Sum of digits, factorial, Fibonacci</strong> are good next exercises.</p>
+<hr>
+<h3 id="a4-methods-functions">A4. Methods (functions)<a class="heading-anchor" href="#a4-methods-functions" aria-label="Link to section">#</a></h3>
+<h4 id="a41-writing-methods">A4.1 Writing methods<a class="heading-anchor" href="#a41-writing-methods" aria-label="Link to section">#</a></h4>
+<p>A method is a named block of code you can call many times.</p>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">public</span> <span class="tok-kw">class</span> Calculator {
+    <span class="tok-cm">// returnType name(parameters)</span>
+    <span class="tok-kw">static</span> <span class="tok-kw">int</span> add(<span class="tok-kw">int</span> a, <span class="tok-kw">int</span> b) {
+        <span class="tok-kw">return</span> a + b;
+    }
+    <span class="tok-kw">static</span> <span class="tok-kw">double</span> average(<span class="tok-kw">int</span>[] numbers) {
+        <span class="tok-kw">if</span> (numbers.length == <span class="tok-num">0</span>) <span class="tok-kw">return</span> <span class="tok-num">0</span>;
+        <span class="tok-kw">int</span> sum = <span class="tok-num">0</span>;
+        <span class="tok-kw">for</span> (<span class="tok-kw">int</span> n : numbers) sum += n;
+        <span class="tok-kw">return</span> (<span class="tok-kw">double</span>) sum / numbers.length;
+    }
+    <span class="tok-kw">static</span> <span class="tok-kw">void</span> greet(String name) {           <span class="tok-cm">// void = returns nothing</span>
+        System.out.println(<span class="tok-str">&quot;Hi &quot;</span> + name);
+    }
+    <span class="tok-kw">public</span> <span class="tok-kw">static</span> <span class="tok-kw">void</span> main(String[] args) {
+        <span class="tok-kw">int</span> total = add(<span class="tok-num">5</span>, <span class="tok-num">7</span>);                 <span class="tok-cm">// call the method → 12</span>
+        greet(<span class="tok-str">&quot;Asha&quot;</span>);
+        System.out.println(average(<span class="tok-kw">new</span> <span class="tok-kw">int</span>[]{<span class="tok-num">2</span>, <span class="tok-num">4</span>, <span class="tok-num">6</span>}));   <span class="tok-cm">// 4.0</span>
+    }
+}</code></pre></div>
+<ul>
+<li><strong>Parameters</strong> are the inputs in the definition; <strong>arguments</strong> are the values you pass.
+</li>
+<li><strong>Overloading:</strong> same name, different parameters (<code>add(int, int)</code> and <code>add(double, double)</code>).
+</li>
+<li><strong>Recursion:</strong> a method calling itself, with a base case to stop:
+</li></ul>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">static</span> <span class="tok-kw">long</span> factorial(<span class="tok-kw">int</span> n) {
+    <span class="tok-kw">if</span> (n &lt;= <span class="tok-num">1</span>) <span class="tok-kw">return</span> <span class="tok-num">1</span>;          <span class="tok-cm">// base case</span>
+    <span class="tok-kw">return</span> n * factorial(n - <span class="tok-num">1</span>);   <span class="tok-cm">// recursive case</span>
+}</code></pre></div>
+<ul>
+<li><strong><code>static</code> methods</strong> belong to the class and can be called without creating an object (<code>Calculator.add(1, 2)</code>). Non-static (instance) methods need an object (covered in A6).
+</li></ul>
+<h4 id="a42-pass-by-value-beginner-version">A4.2 Pass-by-value (beginner version)<a class="heading-anchor" href="#a42-pass-by-value-beginner-version" aria-label="Link to section">#</a></h4>
+<p>Java copies the value of each argument into the method. For primitives, the method gets a copy of the number (changing it inside does not affect the caller). For objects, the method gets a copy of the <strong>reference</strong>, so it can change the object&#x27;s contents, but cannot make the caller&#x27;s variable point to a different object.</p>
+<hr>
+<h3 id="a5-arrays-and-strings">A5. Arrays and Strings<a class="heading-anchor" href="#a5-arrays-and-strings" aria-label="Link to section">#</a></h3>
+<h4 id="a51-arrays">A5.1 Arrays<a class="heading-anchor" href="#a51-arrays" aria-label="Link to section">#</a></h4>
+<p>An array stores a <strong>fixed number</strong> of values of the same type.</p>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">int</span>[] scores = <span class="tok-kw">new</span> <span class="tok-kw">int</span>[<span class="tok-num">5</span>];             <span class="tok-cm">// 5 slots, all 0</span>
+scores[<span class="tok-num">0</span>] = <span class="tok-num">90</span>;                         <span class="tok-cm">// index starts at 0</span>
+<span class="tok-kw">int</span>[] primes = {<span class="tok-num">2</span>, <span class="tok-num">3</span>, <span class="tok-num">5</span>, <span class="tok-num">7</span>};
+System.out.println(primes.length);      <span class="tok-cm">// 4 (no parentheses for arrays)</span>
+System.out.println(primes[primes.length - <span class="tok-num">1</span>]);   <span class="tok-cm">// last element: 7</span>
+<span class="tok-cm">// primes[4] → ArrayIndexOutOfBoundsException</span>
+
+<span class="tok-kw">int</span>[][] grid = <span class="tok-kw">new</span> <span class="tok-kw">int</span>[<span class="tok-num">3</span>][<span class="tok-num">3</span>];           <span class="tok-cm">// 2D array (3 rows, 3 columns)</span>
+grid[<span class="tok-num">1</span>][<span class="tok-num">2</span>] = <span class="tok-num">5</span>;
+
+<span class="tok-cm">// needs `import java.util.Arrays;` at the top of the file</span>
+Arrays.sort(primes);
+System.out.println(Arrays.toString(primes));     <span class="tok-cm">// [2, 3, 5, 7]</span></code></pre></div>
+<h4 id="a52-strings">A5.2 Strings<a class="heading-anchor" href="#a52-strings" aria-label="Link to section">#</a></h4>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code>String s = <span class="tok-str">&quot;Hello World&quot;</span>;
+s.length();                 <span class="tok-cm">// 11</span>
+s.charAt(<span class="tok-num">0</span>);                <span class="tok-cm">// &#x27;H&#x27;</span>
+s.toUpperCase();            <span class="tok-cm">// &quot;HELLO WORLD&quot;</span>
+s.substring(<span class="tok-num">0</span>, <span class="tok-num">5</span>);          <span class="tok-cm">// &quot;Hello&quot; (start inclusive, end exclusive)</span>
+s.indexOf(<span class="tok-str">&quot;World&quot;</span>);         <span class="tok-cm">// 6</span>
+s.contains(<span class="tok-str">&quot;lo&quot;</span>);           <span class="tok-cm">// true</span>
+s.replace(<span class="tok-str">&quot;World&quot;</span>, <span class="tok-str">&quot;Java&quot;</span>); <span class="tok-cm">// &quot;Hello Java&quot;</span>
+s.split(<span class="tok-str">&quot; &quot;</span>);               <span class="tok-cm">// [&quot;Hello&quot;, &quot;World&quot;]</span>
+s.trim();                   <span class="tok-cm">// remove spaces at both ends (strip() handles Unicode spaces)</span>
+s.isEmpty(); s.isBlank();   <span class="tok-cm">// &quot;&quot; → both true; &quot;  &quot; → isBlank true</span>
+String.join(<span class="tok-str">&quot;-&quot;</span>, <span class="tok-str">&quot;a&quot;</span>, <span class="tok-str">&quot;b&quot;</span>); <span class="tok-cm">// &quot;a-b&quot;</span></code></pre></div>
+<p>Strings are <strong>immutable</strong>: methods return new strings; the original never changes. For building strings in loops use <code>StringBuilder</code>:</p>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code>StringBuilder sb = <span class="tok-kw">new</span> StringBuilder();
+<span class="tok-kw">for</span> (<span class="tok-kw">int</span> i = <span class="tok-num">0</span>; i &lt; <span class="tok-num">5</span>; i++) sb.append(i).append(<span class="tok-str">&quot;,&quot;</span>);
+String result = sb.toString();     <span class="tok-cm">// &quot;0,1,2,3,4,&quot;</span></code></pre></div>
+<h4 id="a53-practice-exercises-with-solutions">A5.3 Practice exercises (with solutions)<a class="heading-anchor" href="#a53-practice-exercises-with-solutions" aria-label="Link to section">#</a></h4>
+<p><strong>1. Reverse a string</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code>String reversed = <span class="tok-kw">new</span> StringBuilder(<span class="tok-str">&quot;java&quot;</span>).reverse().toString();   <span class="tok-cm">// &quot;avaj&quot;</span></code></pre></div>
+<p><strong>2. Palindrome check</strong> (&quot;madam&quot; → true)</p>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">static</span> <span class="tok-kw">boolean</span> isPalindrome(String s) {
+    <span class="tok-kw">int</span> i = <span class="tok-num">0</span>, j = s.length() - <span class="tok-num">1</span>;
+    <span class="tok-kw">while</span> (i &lt; j) {
+        <span class="tok-kw">if</span> (s.charAt(i) != s.charAt(j)) <span class="tok-kw">return</span> <span class="tok-kw">false</span>;
+        i++; j--;
+    }
+    <span class="tok-kw">return</span> <span class="tok-kw">true</span>;
+}</code></pre></div>
+<p><strong>3. Count vowels</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">int</span> count = <span class="tok-num">0</span>;
+<span class="tok-kw">for</span> (char c : <span class="tok-str">&quot;Programming&quot;</span>.toLowerCase().toCharArray()) {
+    <span class="tok-kw">if</span> (<span class="tok-str">&quot;aeiou&quot;</span>.indexOf(c) &gt;= <span class="tok-num">0</span>) count++;
+}</code></pre></div>
+<p><strong>4. Find the largest number in an array</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">int</span> max = Integer.MIN_VALUE;
+<span class="tok-kw">for</span> (<span class="tok-kw">int</span> n : <span class="tok-kw">new</span> <span class="tok-kw">int</span>[]{<span class="tok-num">3</span>, <span class="tok-num">9</span>, <span class="tok-num">2</span>}) max = Math.max(max, n);</code></pre></div>
+<p><strong>5. Count character frequency</strong> → use a <code>HashMap</code> (A7).</p>
+<hr>
+<h3 id="a6-object-oriented-programming-quick-start">A6. Object-oriented programming: quick start<a class="heading-anchor" href="#a6-object-oriented-programming-quick-start" aria-label="Link to section">#</a></h3>
+<p>Java is an object-oriented language: you model programs with <strong>classes</strong> (blueprints) and <strong>objects</strong> (things created from them). The LLD guide, section 2, explains OOP in depth; this is the minimum you need to start.</p>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">public</span> <span class="tok-kw">class</span> BankAccount {
+    <span class="tok-cm">// 1. Fields (data). private = only this class can touch them</span>
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> String owner;
+    <span class="tok-kw">private</span> <span class="tok-kw">double</span> balance;
+
+    <span class="tok-cm">// 2. Constructor: runs when you create an object with `new`</span>
+    <span class="tok-kw">public</span> BankAccount(String owner, <span class="tok-kw">double</span> openingBalance) {
+        <span class="tok-kw">this</span>.owner = owner;                 <span class="tok-cm">// `this.owner` is the field; `owner` is the parameter</span>
+        <span class="tok-kw">this</span>.balance = openingBalance;
+    }
+
+    <span class="tok-cm">// 3. Methods (behavior)</span>
+    <span class="tok-kw">public</span> <span class="tok-kw">void</span> deposit(<span class="tok-kw">double</span> amount) {
+        <span class="tok-kw">if</span> (amount &lt;= <span class="tok-num">0</span>) <span class="tok-kw">throw</span> <span class="tok-kw">new</span> IllegalArgumentException(<span class="tok-str">&quot;Amount must be positive&quot;</span>);
+        balance += amount;
+    }
+    <span class="tok-kw">public</span> <span class="tok-kw">void</span> withdraw(<span class="tok-kw">double</span> amount) {
+        <span class="tok-kw">if</span> (amount &gt; balance) <span class="tok-kw">throw</span> <span class="tok-kw">new</span> IllegalStateException(<span class="tok-str">&quot;Insufficient balance&quot;</span>);
+        balance -= amount;
+    }
+    <span class="tok-cm">// 4. Getter: read-only access to private data</span>
+    <span class="tok-kw">public</span> <span class="tok-kw">double</span> getBalance() { <span class="tok-kw">return</span> balance; }
+    <span class="tok-kw">public</span> String getOwner() { <span class="tok-kw">return</span> owner; }
+}
+
+<span class="tok-kw">public</span> <span class="tok-kw">class</span> Main {
+    <span class="tok-kw">public</span> <span class="tok-kw">static</span> <span class="tok-kw">void</span> main(String[] args) {
+        BankAccount acc = <span class="tok-kw">new</span> BankAccount(<span class="tok-str">&quot;Vipul&quot;</span>, <span class="tok-num">1000</span>);   <span class="tok-cm">// create an object</span>
+        acc.deposit(<span class="tok-num">500</span>);
+        acc.withdraw(<span class="tok-num">200</span>);
+        System.out.println(acc.getOwner() + <span class="tok-str">&quot;: &quot;</span> + acc.getBalance());   <span class="tok-cm">// Vipul: 1300.0</span>
+    }
+}</code></pre></div>
+<p><strong>The four ideas in one line each</strong></p>
+<ul>
+<li><strong>Encapsulation:</strong> keep fields <code>private</code> and change them only through methods that check rules (<code>withdraw</code> refuses overdrafts).
+</li>
+<li><strong>Inheritance:</strong> <code>class SavingsAccount extends BankAccount</code> reuses and extends a class.
+</li>
+<li><strong>Polymorphism:</strong> different classes respond to the same method call in their own way.
+</li>
+<li><strong>Abstraction:</strong> an <code>interface</code> says <em>what</em> can be done; classes decide <em>how</em>.
+</li></ul>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">interface</span> PaymentMethod {                 <span class="tok-cm">// interface = a contract</span>
+    <span class="tok-kw">void</span> pay(<span class="tok-kw">double</span> amount);
+}
+<span class="tok-kw">class</span> UpiPayment <span class="tok-kw">implements</span> PaymentMethod {
+    <span class="tok-kw">public</span> <span class="tok-kw">void</span> pay(<span class="tok-kw">double</span> amount) { System.out.println(<span class="tok-str">&quot;Paid &quot;</span> + amount + <span class="tok-str">&quot; via UPI&quot;</span>); }
+}
+<span class="tok-kw">class</span> CardPayment <span class="tok-kw">implements</span> PaymentMethod {
+    <span class="tok-kw">public</span> <span class="tok-kw">void</span> pay(<span class="tok-kw">double</span> amount) { System.out.println(<span class="tok-str">&quot;Paid &quot;</span> + amount + <span class="tok-str">&quot; via card&quot;</span>); }
+}
+PaymentMethod p = <span class="tok-kw">new</span> UpiPayment();       <span class="tok-cm">// variable of interface type</span>
+p.pay(<span class="tok-num">250</span>);                               <span class="tok-cm">// &quot;Paid 250.0 via UPI&quot;</span></code></pre></div>
+<p>Interfaces like this are exactly how Spring Boot code is organized later (services and repositories).</p>
+<p><strong>Other basics you will see everywhere</strong></p>
+<ul>
+<li><code>toString()</code>: override it to print objects nicely.
+</li>
+<li><code>equals()</code> and <code>hashCode()</code>: override them together when two objects with the same data should be &quot;equal&quot;.
+</li>
+<li><strong>Records</strong> (Java 16+): a short way to write data classes: <code>public record Point(int x, int y) {}</code> gives you a constructor, getters (<code>x()</code>, <code>y()</code>), <code>equals</code>, <code>hashCode</code>, and <code>toString</code> automatically.
+</li>
+<li><strong>Enums:</strong> a fixed set of constants: <code>enum OrderStatus { PENDING, PAID, SHIPPED }</code>.
+</li></ul>
+<hr>
+<h3 id="a7-collections-basics-lists-maps-sets">A7. Collections basics (lists, maps, sets)<a class="heading-anchor" href="#a7-collections-basics-lists-maps-sets" aria-label="Link to section">#</a></h3>
+<p>Arrays have a fixed size. <strong>Collections</strong> grow and shrink and come with useful methods. The <code>&lt;String&gt;</code> part is a <strong>generic</strong> type: it says what the collection holds.</p>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">import</span> java.util.*;
+
+<span class="tok-cm">// ArrayList: ordered list, allows duplicates</span>
+List&lt;String&gt; fruits = <span class="tok-kw">new</span> ArrayList&lt;&gt;();
+fruits.add(<span class="tok-str">&quot;apple&quot;</span>); fruits.add(<span class="tok-str">&quot;banana&quot;</span>); fruits.add(<span class="tok-str">&quot;apple&quot;</span>);
+fruits.get(<span class="tok-num">0</span>);              <span class="tok-cm">// &quot;apple&quot;</span>
+fruits.size();              <span class="tok-cm">// 3</span>
+fruits.remove(<span class="tok-str">&quot;banana&quot;</span>);
+fruits.contains(<span class="tok-str">&quot;apple&quot;</span>);   <span class="tok-cm">// true</span>
+<span class="tok-kw">for</span> (String f : fruits) System.out.println(f);
+Collections.sort(fruits);
+
+<span class="tok-cm">// HashMap: key → value pairs, keys unique</span>
+Map&lt;String, Integer&gt; stock = <span class="tok-kw">new</span> HashMap&lt;&gt;();
+stock.put(<span class="tok-str">&quot;apple&quot;</span>, <span class="tok-num">10</span>);
+stock.put(<span class="tok-str">&quot;banana&quot;</span>, <span class="tok-num">5</span>);
+stock.get(<span class="tok-str">&quot;apple&quot;</span>);                       <span class="tok-cm">// 10</span>
+stock.getOrDefault(<span class="tok-str">&quot;mango&quot;</span>, <span class="tok-num">0</span>);           <span class="tok-cm">// 0 (key missing)</span>
+stock.containsKey(<span class="tok-str">&quot;banana&quot;</span>);              <span class="tok-cm">// true</span>
+<span class="tok-kw">for</span> (Map.Entry&lt;String, Integer&gt; e : stock.entrySet()) {
+    System.out.println(e.getKey() + <span class="tok-str">&quot; = &quot;</span> + e.getValue());
+}
+
+<span class="tok-cm">// HashSet: unique values, no order</span>
+Set&lt;String&gt; tags = <span class="tok-kw">new</span> HashSet&lt;&gt;(List.of(<span class="tok-str">&quot;java&quot;</span>, <span class="tok-str">&quot;spring&quot;</span>, <span class="tok-str">&quot;java&quot;</span>));
+tags.size();                              <span class="tok-cm">// 2</span>
+
+<span class="tok-cm">// Primitives must use wrapper classes in collections: List&lt;Integer&gt;, not List&lt;int&gt;</span>
+List&lt;Integer&gt; numbers = <span class="tok-kw">new</span> ArrayList&lt;&gt;(List.of(<span class="tok-num">5</span>, <span class="tok-num">3</span>, <span class="tok-num">8</span>));</code></pre></div>
+<p><strong>Exercise: word frequency (very common)</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code>String text = <span class="tok-str">&quot;the cat and the hat&quot;</span>;
+Map&lt;String, Integer&gt; freq = <span class="tok-kw">new</span> HashMap&lt;&gt;();
+<span class="tok-kw">for</span> (String word : text.split(<span class="tok-str">&quot; &quot;</span>)) {
+    freq.put(word, freq.getOrDefault(word, <span class="tok-num">0</span>) + <span class="tok-num">1</span>);   <span class="tok-cm">// or freq.merge(word, 1, Integer::sum)</span>
+}
+System.out.println(freq);   <span class="tok-cm">// {the=2, cat=1, and=1, hat=1} (order may differ)</span></code></pre></div>
+<p><strong>Which one to use?</strong> <code>ArrayList</code> for ordered items, <code>HashMap</code> to look things up by a key, <code>HashSet</code> to keep unique items. Section 4 explains how they work internally (interview level).</p>
+<p><strong>A small taste of streams</strong> (section 5 goes deeper):</p>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code>List&lt;Integer&gt; evensDoubled = numbers.stream()
+    .filter(n -&gt; n % <span class="tok-num">2</span> == <span class="tok-num">0</span>)     <span class="tok-cm">// keep even numbers</span>
+    .map(n -&gt; n * <span class="tok-num">2</span>)             <span class="tok-cm">// double them</span>
+    .toList();                   <span class="tok-cm">// [16]</span></code></pre></div>
+<p><code>n -&gt; n * 2</code> is a <strong>lambda</strong>: a short anonymous function.</p>
+<hr>
+<h3 id="a8-exceptions-basics">A8. Exceptions basics<a class="heading-anchor" href="#a8-exceptions-basics" aria-label="Link to section">#</a></h3>
+<p>An <strong>exception</strong> is an error that happens while the program runs (dividing by zero, a missing file, a null value).</p>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">public</span> <span class="tok-kw">class</span> Demo {
+    <span class="tok-kw">public</span> <span class="tok-kw">static</span> <span class="tok-kw">void</span> main(String[] args) {
+        <span class="tok-kw">try</span> {
+            <span class="tok-kw">int</span>[] arr = {<span class="tok-num">1</span>, <span class="tok-num">2</span>, <span class="tok-num">3</span>};
+            System.out.println(arr[<span class="tok-num">5</span>]);                  <span class="tok-cm">// throws ArrayIndexOutOfBoundsException</span>
+        } <span class="tok-kw">catch</span> (ArrayIndexOutOfBoundsException e) {
+            System.out.println(<span class="tok-str">&quot;Bad index: &quot;</span> + e.getMessage());
+        } <span class="tok-kw">finally</span> {
+            System.out.println(<span class="tok-str">&quot;This always runs&quot;</span>);     <span class="tok-cm">// cleanup code</span>
+        }
+    }
+}</code></pre></div>
+<ul>
+<li><code>throw new IllegalArgumentException(&quot;message&quot;)</code> raises an exception yourself.
+</li>
+<li><strong>Custom exception:</strong>
+</li></ul>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">public</span> <span class="tok-kw">class</span> InsufficientBalanceException <span class="tok-kw">extends</span> RuntimeException {
+    <span class="tok-kw">public</span> InsufficientBalanceException(String message) { <span class="tok-kw">super</span>(message); }
+}</code></pre></div>
+<ul>
+<li><strong>Most common beginner exception:</strong> <code>NullPointerException</code>: you called a method on a variable that is <code>null</code> (<code>String s = null; s.length();</code>). Check where the value should have been set.
+</li>
+<li><strong>Checked vs unchecked:</strong> checked exceptions (like <code>IOException</code>) must be handled or declared with <code>throws</code>; unchecked (<code>RuntimeException</code> and subclasses) do not. Section 3.5 goes deeper.
+</li></ul>
+<hr>
+<h3 id="a9-packages-access-modifiers-and-maven">A9. Packages, access modifiers, and Maven<a class="heading-anchor" href="#a9-packages-access-modifiers-and-maven" aria-label="Link to section">#</a></h3>
+<h4 id="a91-packages-and-imports">A9.1 Packages and imports<a class="heading-anchor" href="#a91-packages-and-imports" aria-label="Link to section">#</a></h4>
+<p>Packages are folders that group related classes and avoid name clashes.</p>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">package</span> com.vipul.shop.service;                 <span class="tok-cm">// first line: where this class lives</span>
+
+<span class="tok-kw">import</span> com.vipul.shop.model.Product;            <span class="tok-cm">// use a class from another package</span>
+<span class="tok-kw">import</span> java.util.List;
+
+<span class="tok-kw">public</span> <span class="tok-kw">class</span> ProductService { ... }</code></pre></div>
+<p>Folder structure matches the package: <code>src/main/java/com/vipul/shop/service/ProductService.java</code>.</p>
+<h4 id="a92-access-modifiers">A9.2 Access modifiers<a class="heading-anchor" href="#a92-access-modifiers" aria-label="Link to section">#</a></h4>
+<div class="table-wrap"><table><thead><tr><th>Modifier</th><th>Who can access</th></tr></thead><tbody><tr><td><code>private</code></td><td>Only the same class</td></tr><tr><td>(no modifier)</td><td>Same package</td></tr><tr><td><code>protected</code></td><td>Same package + subclasses</td></tr><tr><td><code>public</code></td><td>Everyone</td></tr></tbody></table></div>
+<p>Rule of thumb: fields <code>private</code>, methods <code>public</code> only when other classes need them.</p>
+<h4 id="a93-maven-building-projects-and-downloading-libraries">A9.3 Maven: building projects and downloading libraries<a class="heading-anchor" href="#a93-maven-building-projects-and-downloading-libraries" aria-label="Link to section">#</a></h4>
+<p>Real projects use many libraries (Spring, database drivers, JSON). <strong>Maven</strong> downloads them and builds your project, using a file called <code>pom.xml</code>.</p>
+<div class="code-card"><div class="code-header"><span class="code-lang">xml</span><button class="copy-btn" type="button">Copy</button></div><pre><code>&lt;project&gt;
+  &lt;groupId&gt;com.vipul&lt;/groupId&gt;             <span class="tok-cm">&lt;!-- your organization --&gt;</span>
+  &lt;artifactId&gt;shop&lt;/artifactId&gt;            <span class="tok-cm">&lt;!-- project name --&gt;</span>
+  &lt;version&gt;<span class="tok-num">0.0</span>.<span class="tok-num">1</span>-SNAPSHOT&lt;/version&gt;
+  &lt;dependencies&gt;
+    &lt;dependency&gt;                           <span class="tok-cm">&lt;!-- a library your code needs --&gt;</span>
+      &lt;groupId&gt;org.springframework.boot&lt;/groupId&gt;
+      &lt;artifactId&gt;spring-boot-starter-web&lt;/artifactId&gt;
+    &lt;/dependency&gt;
+  &lt;/dependencies&gt;
+&lt;/project&gt;</code></pre></div>
+<p><strong>Standard project layout</strong></p>
+<div class="schema-card"><div class="code-header"><span class="code-lang">Reference Snippet</span><button class="copy-btn" type="button">Copy</button></div><pre><code>shop/
+  pom.xml
+  src/main/java/...        ← your Java code
+  src/main/resources/...   ← configuration files (application.properties)
+  src/test/java/...        ← tests
+  target/                  ← build output (generated, do not edit)</code></pre></div>
+<p><strong>Common commands</strong> (Spring projects include a wrapper <code>./mvnw</code>, so you do not need Maven installed):</p>
+<div class="code-card"><div class="code-header"><span class="code-lang">bash</span><button class="copy-btn" type="button">Copy</button></div><pre><code>./mvnw clean package        <span class="tok-cm"># compile, run tests, create a .jar in target/</span>
+./mvnw spring-boot:run      <span class="tok-cm"># run a Spring Boot app</span>
+./mvnw test                 <span class="tok-cm"># run tests</span></code></pre></div>
+<p><strong>Gradle</strong> is an alternative build tool (<code>build.gradle</code>); concepts are the same.</p>
+<hr>
+<h3 id="a10-how-the-web-works-before-spring-boot">A10. How the web works (before Spring Boot)<a class="heading-anchor" href="#a10-how-the-web-works-before-spring-boot" aria-label="Link to section">#</a></h3>
+<h4 id="a101-client-and-server">A10.1 Client and server<a class="heading-anchor" href="#a101-client-and-server" aria-label="Link to section">#</a></h4>
+<ul>
+<li>A <strong>client</strong> (browser, mobile app, Postman) sends a <strong>request</strong>.
+</li>
+<li>A <strong>server</strong> (your Spring Boot app) processes it and sends a <strong>response</strong>.
+</li>
+<li>They talk using <strong>HTTP</strong> over the network. Your app listens on a <strong>port</strong> (Spring Boot default: <code>8080</code>), so locally it is <code>http://localhost:8080</code>.
+</li></ul>
+<h4 id="a102-http-request-and-response">A10.2 HTTP request and response<a class="heading-anchor" href="#a102-http-request-and-response" aria-label="Link to section">#</a></h4>
+<div class="schema-card"><div class="code-header"><span class="code-lang">Reference Snippet</span><button class="copy-btn" type="button">Copy</button></div><pre><code>Request:
+POST /api/students HTTP/1.1                ← method + path
+Content-Type: application/json             ← headers
+{&quot;name&quot;: &quot;Asha&quot;, &quot;email&quot;: &quot;asha@x.com&quot;}    ← body (JSON)
+
+Response:
+HTTP/1.1 201 Created                        ← status code
+Content-Type: application/json
+{&quot;id&quot;: 1, &quot;name&quot;: &quot;Asha&quot;, &quot;email&quot;: &quot;asha@x.com&quot;}</code></pre></div>
+<h4 id="a103-http-methods-crud-mapping">A10.3 HTTP methods (CRUD mapping)<a class="heading-anchor" href="#a103-http-methods-crud-mapping" aria-label="Link to section">#</a></h4>
+<div class="table-wrap"><table><thead><tr><th>Method</th><th>Meaning</th><th>CRUD</th><th>Example</th></tr></thead><tbody><tr><td><code>GET</code></td><td>Read data</td><td>Read</td><td><code>GET /api/students/1</code></td></tr><tr><td><code>POST</code></td><td>Create new data</td><td>Create</td><td><code>POST /api/students</code></td></tr><tr><td><code>PUT</code></td><td>Replace existing data</td><td>Update</td><td><code>PUT /api/students/1</code></td></tr><tr><td><code>PATCH</code></td><td>Partially update</td><td>Update</td><td><code>PATCH /api/students/1</code></td></tr><tr><td><code>DELETE</code></td><td>Remove data</td><td>Delete</td><td><code>DELETE /api/students/1</code></td></tr></tbody></table></div>
+<h4 id="a104-status-codes-you-must-know">A10.4 Status codes you must know<a class="heading-anchor" href="#a104-status-codes-you-must-know" aria-label="Link to section">#</a></h4>
+<div class="table-wrap"><table><thead><tr><th>Code</th><th>Meaning</th></tr></thead><tbody><tr><td>200 OK</td><td>Success</td></tr><tr><td>201 Created</td><td>New resource created</td></tr><tr><td>204 No Content</td><td>Success, nothing to return (often for DELETE)</td></tr><tr><td>400 Bad Request</td><td>Invalid input</td></tr><tr><td>401 Unauthorized</td><td>Not logged in</td></tr><tr><td>403 Forbidden</td><td>Logged in but not allowed</td></tr><tr><td>404 Not Found</td><td>Resource does not exist</td></tr><tr><td>409 Conflict</td><td>Duplicate or conflicting data</td></tr><tr><td>500 Internal Server Error</td><td>Bug or failure on the server</td></tr></tbody></table></div>
+<h4 id="a105-json-and-rest">A10.5 JSON and REST<a class="heading-anchor" href="#a105-json-and-rest" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>JSON</strong> is the text format used to send data: <code>{&quot;id&quot;: 1, &quot;name&quot;: &quot;Asha&quot;, &quot;skills&quot;: [&quot;java&quot;, &quot;sql&quot;], &quot;active&quot;: true}</code>.
+</li>
+<li>A <strong>REST API</strong> uses URLs for resources (<code>/api/students</code>) and HTTP methods for actions.
+</li>
+<li>Try a public API: <code>curl https://jsonplaceholder.typicode.com/users/1</code>.
+</li></ul>
+<hr>
+<h3 id="a11-databases-and-sql-from-zero">A11. Databases and SQL from zero<a class="heading-anchor" href="#a11-databases-and-sql-from-zero" aria-label="Link to section">#</a></h3>
+<h4 id="a111-what-a-database-is">A11.1 What a database is<a class="heading-anchor" href="#a111-what-a-database-is" aria-label="Link to section">#</a></h4>
+<p>A <strong>relational database</strong> (PostgreSQL, MySQL) stores data in <strong>tables</strong>, like spreadsheets:</p>
+<div class="schema-card"><div class="code-header"><span class="code-lang">Reference Snippet</span><button class="copy-btn" type="button">Copy</button></div><pre><code>students
+| id | name  | email        | age |
+|----|-------|--------------|-----|
+| 1  | Asha  | asha@x.com   | 21  |
+| 2  | Ravi  | ravi@x.com   | 23  |</code></pre></div>
+<ul>
+<li><strong>Table:</strong> a collection of related data (students). <strong>Row:</strong> one record (Asha). <strong>Column:</strong> one attribute (email).
+</li>
+<li><strong>Primary key:</strong> a column that uniquely identifies each row (<code>id</code>).
+</li>
+<li><strong>Foreign key:</strong> a column that points to another table&#x27;s primary key (an <code>enrollments.student_id</code> points to <code>students.id</code>).
+</li>
+<li><strong>SQL</strong> (Structured Query Language) is the language used to talk to the database.
+</li></ul>
+<h4 id="a112-start-postgresql-quickly">A11.2 Start PostgreSQL quickly<a class="heading-anchor" href="#a112-start-postgresql-quickly" aria-label="Link to section">#</a></h4>
+<div class="code-card"><div class="code-header"><span class="code-lang">bash</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-cm"># Option 1: Docker (easiest if you have Docker Desktop)</span>
+docker run --name pg -e POSTGRES_PASSWORD=secret -e POSTGRES_DB=school -p <span class="tok-num">5432</span>:<span class="tok-num">5432</span> -d postgres:<span class="tok-num">16</span>
+docker exec -it pg psql -U postgres -d school      <span class="tok-cm"># open the SQL console</span>
+
+<span class="tok-cm"># Option 2: Homebrew on Mac</span>
+brew install postgresql@<span class="tok-num">16</span> &amp;&amp; brew services start postgresql@<span class="tok-num">16</span>
+createdb school &amp;&amp; psql school</code></pre></div>
+<p>GUI tools (optional): DBeaver, pgAdmin, or IntelliJ&#x27;s Database tab.</p>
+<h4 id="a113-basic-sql-type-and-run-each">A11.3 Basic SQL (type and run each)<a class="heading-anchor" href="#a113-basic-sql-type-and-run-each" aria-label="Link to section">#</a></h4>
+<div class="code-card"><div class="code-header"><span class="code-lang">sql</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-cm">-- Create a table</span>
+<span class="tok-kw">CREATE</span> <span class="tok-kw">TABLE</span> students (
+  id SERIAL <span class="tok-kw">PRIMARY KEY</span>,                <span class="tok-cm">-- auto-incrementing number</span>
+  name VARCHAR(<span class="tok-num">100</span>) <span class="tok-kw">NOT NULL</span>,           <span class="tok-cm">-- text, required</span>
+  email VARCHAR(<span class="tok-num">150</span>) <span class="tok-kw">UNIQUE</span> <span class="tok-kw">NOT NULL</span>,   <span class="tok-cm">-- must be unique</span>
+  age INT CHECK (age &gt; <span class="tok-num">0</span>),
+  created_at TIMESTAMP DEFAULT now()
+);
+
+<span class="tok-cm">-- CREATE (insert rows)</span>
+<span class="tok-kw">INSERT</span> <span class="tok-kw">INTO</span> students (name, email, age) <span class="tok-kw">VALUES</span> (<span class="tok-str">&#x27;Asha&#x27;</span>, <span class="tok-str">&#x27;asha@x.com&#x27;</span>, <span class="tok-num">21</span>);
+<span class="tok-kw">INSERT</span> <span class="tok-kw">INTO</span> students (name, email, age) <span class="tok-kw">VALUES</span> (<span class="tok-str">&#x27;Ravi&#x27;</span>, <span class="tok-str">&#x27;ravi@x.com&#x27;</span>, <span class="tok-num">23</span>), (<span class="tok-str">&#x27;Meera&#x27;</span>, <span class="tok-str">&#x27;meera@x.com&#x27;</span>, <span class="tok-num">20</span>);
+
+<span class="tok-cm">-- READ (select)</span>
+<span class="tok-kw">SELECT</span> * <span class="tok-kw">FROM</span> students;                                 <span class="tok-cm">-- all columns, all rows</span>
+<span class="tok-kw">SELECT</span> name, age <span class="tok-kw">FROM</span> students <span class="tok-kw">WHERE</span> age &gt; <span class="tok-num">20</span>;          <span class="tok-cm">-- filter</span>
+<span class="tok-kw">SELECT</span> * <span class="tok-kw">FROM</span> students <span class="tok-kw">ORDER BY</span> age <span class="tok-kw">DESC</span> <span class="tok-kw">LIMIT</span> <span class="tok-num">2</span>;       <span class="tok-cm">-- sort and limit</span>
+<span class="tok-kw">SELECT</span> * <span class="tok-kw">FROM</span> students <span class="tok-kw">WHERE</span> name LIKE <span class="tok-str">&#x27;A%&#x27;</span>;            <span class="tok-cm">-- names starting with A</span>
+<span class="tok-kw">SELECT</span> count(*) <span class="tok-kw">FROM</span> students;                          <span class="tok-cm">-- how many rows</span>
+<span class="tok-kw">SELECT</span> avg(age) <span class="tok-kw">FROM</span> students;                          <span class="tok-cm">-- average</span>
+
+<span class="tok-cm">-- UPDATE</span>
+<span class="tok-kw">UPDATE</span> students <span class="tok-kw">SET</span> age = <span class="tok-num">22</span> <span class="tok-kw">WHERE</span> id = <span class="tok-num">1</span>;              <span class="tok-cm">-- always use WHERE, or every row changes!</span>
+
+<span class="tok-cm">-- DELETE</span>
+<span class="tok-kw">DELETE</span> <span class="tok-kw">FROM</span> students <span class="tok-kw">WHERE</span> id = <span class="tok-num">3</span>;                      <span class="tok-cm">-- always use WHERE, or every row is deleted!</span></code></pre></div>
+<h4 id="a114-two-tables-and-a-join">A11.4 Two tables and a JOIN<a class="heading-anchor" href="#a114-two-tables-and-a-join" aria-label="Link to section">#</a></h4>
+<div class="code-card"><div class="code-header"><span class="code-lang">sql</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">CREATE</span> <span class="tok-kw">TABLE</span> courses (
+  id SERIAL <span class="tok-kw">PRIMARY KEY</span>,
+  title VARCHAR(<span class="tok-num">100</span>) <span class="tok-kw">NOT NULL</span>
+);
+<span class="tok-kw">CREATE</span> <span class="tok-kw">TABLE</span> enrollments (
+  student_id INT <span class="tok-kw">REFERENCES</span> students(id),     <span class="tok-cm">-- foreign key</span>
+  course_id INT <span class="tok-kw">REFERENCES</span> courses(id),
+  <span class="tok-kw">PRIMARY KEY</span> (student_id, course_id)
+);
+<span class="tok-kw">INSERT</span> <span class="tok-kw">INTO</span> courses (title) <span class="tok-kw">VALUES</span> (<span class="tok-str">&#x27;Java&#x27;</span>), (<span class="tok-str">&#x27;SQL&#x27;</span>);
+<span class="tok-kw">INSERT</span> <span class="tok-kw">INTO</span> enrollments <span class="tok-kw">VALUES</span> (<span class="tok-num">1</span>, <span class="tok-num">1</span>), (<span class="tok-num">1</span>, <span class="tok-num">2</span>), (<span class="tok-num">2</span>, <span class="tok-num">1</span>);
+
+<span class="tok-cm">-- Which courses is each student taking?</span>
+<span class="tok-kw">SELECT</span> s.name, c.title
+<span class="tok-kw">FROM</span> students s
+<span class="tok-kw">JOIN</span> enrollments e <span class="tok-kw">ON</span> e.student_id = s.id
+<span class="tok-kw">JOIN</span> courses c <span class="tok-kw">ON</span> c.id = e.course_id;
+
+<span class="tok-cm">-- How many students per course?</span>
+<span class="tok-kw">SELECT</span> c.title, count(e.student_id) <span class="tok-kw">AS</span> total
+<span class="tok-kw">FROM</span> courses c
+<span class="tok-kw">LEFT</span> <span class="tok-kw">JOIN</span> enrollments e <span class="tok-kw">ON</span> e.course_id = c.id
+<span class="tok-kw">GROUP BY</span> c.title;</code></pre></div>
+<ul>
+<li><code>JOIN</code> (inner join): only rows that match in both tables.
+</li>
+<li><code>LEFT JOIN</code>: all rows from the left table, even if there is no match (count = 0).
+</li>
+<li><code>GROUP BY</code>: group rows to compute totals per group; <code>HAVING</code> filters groups (<code>HAVING count(*) &gt; 1</code>).
+</li></ul>
+<h4 id="a115-sql-practice-exercises">A11.5 SQL practice exercises<a class="heading-anchor" href="#a115-sql-practice-exercises" aria-label="Link to section">#</a></h4>
+<ol>
+<li>List students older than 20, sorted by name.
+</li>
+<li>Find the youngest student.
+</li>
+<li>Count how many students have an email ending with <code>@x.com</code>.
+</li>
+<li>List courses with no students.
+</li>
+<li>List students taking more than one course.
+</li></ol>
+<p>&lt;details&gt;&lt;summary&gt;Answers&lt;/summary&gt;</p>
+<div class="code-card"><div class="code-header"><span class="code-lang">sql</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">SELECT</span> * <span class="tok-kw">FROM</span> students <span class="tok-kw">WHERE</span> age &gt; <span class="tok-num">20</span> <span class="tok-kw">ORDER BY</span> name;
+<span class="tok-kw">SELECT</span> * <span class="tok-kw">FROM</span> students <span class="tok-kw">ORDER BY</span> age <span class="tok-kw">ASC</span> <span class="tok-kw">LIMIT</span> <span class="tok-num">1</span>;
+<span class="tok-kw">SELECT</span> count(*) <span class="tok-kw">FROM</span> students <span class="tok-kw">WHERE</span> email LIKE <span class="tok-str">&#x27;%@x.com&#x27;</span>;
+<span class="tok-kw">SELECT</span> c.* <span class="tok-kw">FROM</span> courses c <span class="tok-kw">LEFT</span> <span class="tok-kw">JOIN</span> enrollments e <span class="tok-kw">ON</span> e.course_id = c.id <span class="tok-kw">WHERE</span> e.course_id IS NULL;
+<span class="tok-kw">SELECT</span> s.name, count(*) <span class="tok-kw">FROM</span> students s <span class="tok-kw">JOIN</span> enrollments e <span class="tok-kw">ON</span> e.student_id = s.id <span class="tok-kw">GROUP BY</span> s.name <span class="tok-kw">HAVING</span> count(*) &gt; <span class="tok-num">1</span>;</code></pre></div>
+<p>&lt;/details&gt;</p>
+<p>Sections 19-24 take SQL and databases to interview level (window functions, indexes, transactions).</p>
+<hr>
+<h3 id="a12-spring-boot-from-zero">A12. Spring Boot from zero<a class="heading-anchor" href="#a12-spring-boot-from-zero" aria-label="Link to section">#</a></h3>
+<h4 id="a121-what-spring-and-spring-boot-are">A12.1 What Spring and Spring Boot are<a class="heading-anchor" href="#a121-what-spring-and-spring-boot-are" aria-label="Link to section">#</a></h4>
+<ul>
+<li>Writing a web server in plain Java means handling network sockets, HTTP parsing, JSON conversion, database connections, and much more by hand.
+</li>
+<li><strong>Spring</strong> is a framework that provides these building blocks and <strong>creates and connects your objects for you</strong> (this is called <em>Dependency Injection</em>).
+</li>
+<li><strong>Spring Boot</strong> makes Spring easy to start: it configures sensible defaults automatically, includes a built-in web server (Tomcat), and lets you run the app with one command.
+</li></ul>
+<p><strong>Analogy: a restaurant</strong></p>
+<div class="table-wrap"><table><thead><tr><th>Restaurant</th><th>Spring Boot app</th></tr></thead><tbody><tr><td>Customer places an order</td><td>Client sends an HTTP request</td></tr><tr><td><strong>Waiter</strong> takes the order and brings food back</td><td><strong>Controller</strong>: receives requests, returns responses</td></tr><tr><td><strong>Chef</strong> follows recipes and business rules</td><td><strong>Service</strong>: business logic</td></tr><tr><td><strong>Storage room</strong></td><td><strong>Repository</strong>: reads/writes the database</td></tr><tr><td>Order slip</td><td><strong>DTO</strong> (Data Transfer Object): the data sent in/out</td></tr><tr><td>Ingredients on the shelf</td><td><strong>Entity</strong>: Java class mapped to a database table</td></tr><tr><td>Restaurant manager who hires and assigns staff</td><td><strong>Spring container</strong>: creates objects (beans) and connects them</td></tr></tbody></table></div>
+<div class="diagram-mount" data-spec="{&quot;type&quot;: &quot;arch&quot;, &quot;title&quot;: &quot;Spring Boot Layered Request Flow&quot;, &quot;nodeW&quot;: 146, &quot;colGap&quot;: 56, &quot;nodes&quot;: [{&quot;id&quot;: &quot;c&quot;, &quot;label&quot;: &quot;Client&quot;, &quot;sub&quot;: &quot;Browser / Postman&quot;, &quot;role&quot;: &quot;client&quot;, &quot;col&quot;: 0, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;ct&quot;, &quot;label&quot;: &quot;Controller&quot;, &quot;sub&quot;: &quot;@RestController&quot;, &quot;role&quot;: &quot;edge&quot;, &quot;col&quot;: 1, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;sv&quot;, &quot;label&quot;: &quot;Service&quot;, &quot;sub&quot;: &quot;Business rules&quot;, &quot;role&quot;: &quot;service&quot;, &quot;col&quot;: 2, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;rp&quot;, &quot;label&quot;: &quot;Repository&quot;, &quot;sub&quot;: &quot;Spring Data JPA&quot;, &quot;role&quot;: &quot;worker&quot;, &quot;col&quot;: 3, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;db&quot;, &quot;label&quot;: &quot;Database&quot;, &quot;sub&quot;: &quot;PostgreSQL / MySQL&quot;, &quot;role&quot;: &quot;db&quot;, &quot;col&quot;: 4, &quot;row&quot;: 0}], &quot;edges&quot;: [{&quot;from&quot;: &quot;c&quot;, &quot;to&quot;: &quot;ct&quot;, &quot;bi&quot;: true, &quot;label&quot;: &quot;HTTP/JSON&quot;}, {&quot;from&quot;: &quot;ct&quot;, &quot;to&quot;: &quot;sv&quot;, &quot;bi&quot;: true}, {&quot;from&quot;: &quot;sv&quot;, &quot;to&quot;: &quot;rp&quot;, &quot;bi&quot;: true}, {&quot;from&quot;: &quot;rp&quot;, &quot;to&quot;: &quot;db&quot;, &quot;bi&quot;: true, &quot;label&quot;: &quot;SQL&quot;}], &quot;steps&quot;: [{&quot;nodes&quot;: [&quot;c&quot;, &quot;ct&quot;], &quot;edges&quot;: [0], &quot;text&quot;: &quot;Client sends an HTTP/JSON request to the @RestController.&quot;}, {&quot;nodes&quot;: [&quot;ct&quot;, &quot;sv&quot;], &quot;edges&quot;: [1], &quot;text&quot;: &quot;Controller validates input and calls the Service layer holding business logic.&quot;}, {&quot;nodes&quot;: [&quot;sv&quot;, &quot;rp&quot;, &quot;db&quot;], &quot;edges&quot;: [2, 3], &quot;text&quot;: &quot;Repository executes SQL against the database and returns entities/DTOs back up the chain.&quot;}]}" data-ascii="Client ──HTTP/JSON──▶ Controller ──▶ Service ──▶ Repository ──SQL──▶ Database
+       ◀──JSON──────            ◀──          ◀──             ◀──"></div>
+<h4 id="a122-create-a-project">A12.2 Create a project<a class="heading-anchor" href="#a122-create-a-project" aria-label="Link to section">#</a></h4>
+<ol>
+<li>Open <strong>https://start.spring.io</strong>.
+</li>
+<li>Choose: <strong>Maven</strong>, <strong>Java</strong>, latest <strong>Spring Boot 3.x</strong>, Group <code>com.vipul</code>, Artifact <code>school</code>, Packaging <strong>Jar</strong>, Java <strong>21</strong>.
+</li>
+<li>Add dependencies:
+<ul>
+<li><strong>Spring Web</strong> (REST APIs)
+</li>
+<li><strong>Spring Data JPA</strong> (database access)
+</li>
+<li><strong>PostgreSQL Driver</strong> (or <strong>H2 Database</strong> for an in-memory DB with zero setup)
+</li>
+<li><strong>Validation</strong> (check request data)
+</li>
+<li><strong>Lombok</strong> (optional: removes boilerplate getters/setters; you can skip it while learning)
+</li></ul>
+</li>
+<li>Click <strong>Generate</strong>, unzip, open the folder in IntelliJ (it imports Maven automatically).
+</li></ol>
+<p>IntelliJ Ultimate also has a built-in Spring Initializr wizard.</p>
+<h4 id="a123-project-structure-explained">A12.3 Project structure explained<a class="heading-anchor" href="#a123-project-structure-explained" aria-label="Link to section">#</a></h4>
+<div class="schema-card"><div class="code-header"><span class="code-lang">Reference Snippet</span><button class="copy-btn" type="button">Copy</button></div><pre><code>school/
+  pom.xml                                   ← dependencies and build config
+  mvnw, mvnw.cmd                            ← Maven wrapper (run builds without installing Maven)
+  src/main/java/com/vipul/school/
+      SchoolApplication.java                ← entry point (main method)
+  src/main/resources/
+      application.properties                ← configuration (port, DB URL, etc.)
+      static/, templates/                   ← web assets (not needed for REST APIs)
+  src/test/java/com/vipul/school/
+      SchoolApplicationTests.java           ← starter test</code></pre></div>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code>@SpringBootApplication                       <span class="tok-cm">// turns on auto-configuration and component scanning</span>
+<span class="tok-kw">public</span> <span class="tok-kw">class</span> SchoolApplication {
+    <span class="tok-kw">public</span> <span class="tok-kw">static</span> <span class="tok-kw">void</span> main(String[] args) {
+        SpringApplication.run(SchoolApplication.<span class="tok-kw">class</span>, args);   <span class="tok-cm">// starts Spring and the web server</span>
+    }
+}</code></pre></div>
+<p><code>@SpringBootApplication</code> makes Spring scan this package and all sub-packages for your classes, so put your code <strong>under</strong> <code>com.vipul.school</code>.</p>
+<h4 id="a124-your-first-endpoint">A12.4 Your first endpoint<a class="heading-anchor" href="#a124-your-first-endpoint" aria-label="Link to section">#</a></h4>
+<p>Create <code>src/main/java/com/vipul/school/HelloController.java</code>:</p>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">package</span> com.vipul.school;
+
+<span class="tok-kw">import</span> org.springframework.web.bind.annotation.*;
+
+@RestController                         <span class="tok-cm">// this class handles HTTP requests and returns JSON/text</span>
+<span class="tok-kw">public</span> <span class="tok-kw">class</span> HelloController {
+
+    @GetMapping(<span class="tok-str">&quot;/hello&quot;</span>)               <span class="tok-cm">// handles GET http://localhost:8080/hello</span>
+    <span class="tok-kw">public</span> String hello(@RequestParam(defaultValue = <span class="tok-str">&quot;World&quot;</span>) String name) {
+        <span class="tok-kw">return</span> <span class="tok-str">&quot;Hello, &quot;</span> + name + <span class="tok-str">&quot;!&quot;</span>;
+    }
+}</code></pre></div>
+<p>Run <code>SchoolApplication</code> (green ▶) or <code>./mvnw spring-boot:run</code>, then:</p>
+<div class="code-card"><div class="code-header"><span class="code-lang">bash</span><button class="copy-btn" type="button">Copy</button></div><pre><code>curl <span class="tok-str">&quot;http://localhost:8080/hello?name=Vipul&quot;</span>     <span class="tok-cm"># Hello, Vipul!</span></code></pre></div>
+<p><strong>Annotations</strong> (<code>@Something</code>) are labels that tell Spring what to do with a class or method. You will use these constantly:</p>
+<div class="table-wrap"><table><thead><tr><th>Annotation</th><th>Meaning</th></tr></thead><tbody><tr><td><code>@RestController</code></td><td>Class handles web requests; return values become the response body (JSON)</td></tr><tr><td><code>@RequestMapping(&quot;/api/x&quot;)</code></td><td>Base URL for all methods in the controller</td></tr><tr><td><code>@GetMapping</code>, <code>@PostMapping</code>, <code>@PutMapping</code>, <code>@DeleteMapping</code></td><td>Map a method to an HTTP method + path</td></tr><tr><td><code>@PathVariable</code></td><td>Value from the URL path (<code>/students/{id}</code>)</td></tr><tr><td><code>@RequestParam</code></td><td>Value from the query string (<code>?name=x</code>)</td></tr><tr><td><code>@RequestBody</code></td><td>Convert the JSON body into a Java object</td></tr><tr><td><code>@Service</code></td><td>Business logic class (Spring creates one instance)</td></tr><tr><td><code>@Repository</code></td><td>Data access class</td></tr><tr><td><code>@Entity</code></td><td>Class mapped to a database table</td></tr><tr><td><code>@Valid</code></td><td>Validate the incoming object</td></tr><tr><td><code>@Transactional</code></td><td>Run the method inside a database transaction</td></tr></tbody></table></div>
+<h4 id="a125-dependency-injection-in-plain-words">A12.5 Dependency Injection in plain words<a class="heading-anchor" href="#a125-dependency-injection-in-plain-words" aria-label="Link to section">#</a></h4>
+<p>You do <strong>not</strong> write <code>new StudentService()</code> yourself. You ask for it in the constructor, and Spring provides it:</p>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code>@RestController
+<span class="tok-kw">public</span> <span class="tok-kw">class</span> StudentController {
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> StudentService service;
+    <span class="tok-kw">public</span> StudentController(StudentService service) {   <span class="tok-cm">// Spring passes the StudentService object here</span>
+        <span class="tok-kw">this</span>.service = service;
+    }
+}</code></pre></div>
+<p>Spring creates one <code>StudentService</code> (a <strong>bean</strong>) at startup and gives it to every class that needs it. Benefits: less wiring code, easy to replace with a fake in tests, consistent configuration. Section 9 explains this in depth.</p>
+<h4 id="a126-configuration-applicationproperties">A12.6 Configuration: application.properties<a class="heading-anchor" href="#a126-configuration-applicationproperties" aria-label="Link to section">#</a></h4>
+<div class="code-card"><div class="code-header"><span class="code-lang">properties</span><button class="copy-btn" type="button">Copy</button></div><pre><code>server.port=<span class="tok-num">8080</span>
+
+<span class="tok-cm"># PostgreSQL (from A11.2)</span>
+spring.datasource.url=jdbc:postgresql://localhost:<span class="tok-num">5432</span>/school
+spring.datasource.username=postgres
+spring.datasource.password=secret
+
+<span class="tok-cm"># JPA/Hibernate settings for learning</span>
+<span class="tok-cm"># create/update tables from entities (learning only; use migrations in real projects)</span>
+spring.jpa.hibernate.ddl-auto=update
+<span class="tok-cm"># print SQL queries to the console</span>
+spring.jpa.show-sql=true
+<span class="tok-cm"># recommended (explained in section 12.5)</span>
+spring.jpa.open-in-view=false</code></pre></div>
+<p><strong>Zero-setup alternative with H2 (in-memory database):</strong> add the H2 dependency and use:</p>
+<div class="code-card"><div class="code-header"><span class="code-lang">properties</span><button class="copy-btn" type="button">Copy</button></div><pre><code>spring.datasource.url=jdbc:h2:mem:school
+<span class="tok-cm"># then open http://localhost:8080/h2-console</span>
+spring.h2.console.enabled=true</code></pre></div>
+<p>(Data disappears when the app stops; good for first experiments.)</p>
+<p><strong>Note:</strong> in <code>.properties</code> files, <code>#</code> starts a comment only at the beginning of a line. Do not put comments at the end of a value line, or they become part of the value.</p>
+<p>The same settings can be written in <code>application.yml</code> (YAML) format; both work.</p>
+<hr>
+<h3 id="a13-build-your-first-crud-rest-api-step-by-step">A13. Build your first CRUD REST API, step by step<a class="heading-anchor" href="#a13-build-your-first-crud-rest-api-step-by-step" aria-label="Link to section">#</a></h3>
+<p>Goal: a <strong>Student</strong> API that can create, read, update, and delete students, stored in PostgreSQL (or H2).</p>
+<div class="schema-card"><div class="code-header"><span class="code-lang">Reference Snippet</span><button class="copy-btn" type="button">Copy</button></div><pre><code>POST   /api/students         create
+GET    /api/students         list all
+GET    /api/students/{id}    get one
+PUT    /api/students/{id}    update
+DELETE /api/students/{id}    delete</code></pre></div>
+<p>Final package layout:</p>
+<div class="schema-card"><div class="code-header"><span class="code-lang">Reference Snippet</span><button class="copy-btn" type="button">Copy</button></div><pre><code>com.vipul.school
+  ├── SchoolApplication.java
+  ├── student/
+  │     ├── Student.java                 (entity)
+  │     ├── StudentRepository.java       (repository)
+  │     ├── StudentService.java          (service)
+  │     ├── StudentController.java       (controller)
+  │     ├── StudentRequest.java          (input DTO)
+  │     └── StudentResponse.java         (output DTO)
+  └── common/
+        ├── NotFoundException.java
+        └── GlobalExceptionHandler.java</code></pre></div>
+<h4 id="step-1-entity-maps-to-the-students-table">Step 1: Entity (maps to the <code>students</code> table)<a class="heading-anchor" href="#step-1-entity-maps-to-the-students-table" aria-label="Link to section">#</a></h4>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">package</span> com.vipul.school.student;
+
+<span class="tok-kw">import</span> jakarta.persistence.*;
+<span class="tok-kw">import</span> java.time.Instant;
+
+@Entity                                        <span class="tok-cm">// this class is a database table</span>
+@Table(name = <span class="tok-str">&quot;students&quot;</span>)
+<span class="tok-kw">public</span> <span class="tok-kw">class</span> Student {
+
+    @Id                                        <span class="tok-cm">// primary key</span>
+    @GeneratedValue(strategy = GenerationType.IDENTITY)   <span class="tok-cm">// database generates the id</span>
+    <span class="tok-kw">private</span> Long id;
+
+    @Column(nullable = <span class="tok-kw">false</span>, length = <span class="tok-num">100</span>)
+    <span class="tok-kw">private</span> String name;
+
+    @Column(nullable = <span class="tok-kw">false</span>, unique = <span class="tok-kw">true</span>, length = <span class="tok-num">150</span>)
+    <span class="tok-kw">private</span> String email;
+
+    <span class="tok-kw">private</span> Integer age;
+
+    <span class="tok-kw">private</span> Instant createdAt = Instant.now();
+
+    <span class="tok-kw">protected</span> Student() {}                     <span class="tok-cm">// JPA needs a no-argument constructor</span>
+
+    <span class="tok-kw">public</span> Student(String name, String email, Integer age) {
+        <span class="tok-kw">this</span>.name = name; <span class="tok-kw">this</span>.email = email; <span class="tok-kw">this</span>.age = age;
+    }
+
+    <span class="tok-kw">public</span> <span class="tok-kw">void</span> update(String name, String email, Integer age) {
+        <span class="tok-kw">this</span>.name = name; <span class="tok-kw">this</span>.email = email; <span class="tok-kw">this</span>.age = age;
+    }
+
+    <span class="tok-kw">public</span> Long getId() { <span class="tok-kw">return</span> id; }
+    <span class="tok-kw">public</span> String getName() { <span class="tok-kw">return</span> name; }
+    <span class="tok-kw">public</span> String getEmail() { <span class="tok-kw">return</span> email; }
+    <span class="tok-kw">public</span> Integer getAge() { <span class="tok-kw">return</span> age; }
+    <span class="tok-kw">public</span> Instant getCreatedAt() { <span class="tok-kw">return</span> createdAt; }
+}</code></pre></div>
+<h4 id="step-2-repository-database-access-no-sql-needed-for-basic-operations">Step 2: Repository (database access, no SQL needed for basic operations)<a class="heading-anchor" href="#step-2-repository-database-access-no-sql-needed-for-basic-operations" aria-label="Link to section">#</a></h4>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">package</span> com.vipul.school.student;
+
+<span class="tok-kw">import</span> org.springframework.data.jpa.repository.JpaRepository;
+<span class="tok-kw">import</span> java.util.List;
+<span class="tok-kw">import</span> java.util.Optional;
+
+<span class="tok-kw">public</span> <span class="tok-kw">interface</span> StudentRepository <span class="tok-kw">extends</span> JpaRepository&lt;Student, Long&gt; {
+    <span class="tok-cm">// Spring generates the implementation automatically.</span>
+    <span class="tok-cm">// Built-in methods: save, findById, findAll, deleteById, existsById, count ...</span>
+    Optional&lt;Student&gt; findByEmail(String email);                 <span class="tok-cm">// generated from the method name</span>
+    List&lt;Student&gt; findByAgeGreaterThanOrderByNameAsc(<span class="tok-kw">int</span> age);   <span class="tok-cm">// WHERE age &gt; ? ORDER BY name</span>
+    <span class="tok-kw">boolean</span> existsByEmail(String email);
+}</code></pre></div>
+<p><strong>This is the magic of Spring Data JPA:</strong> you write an interface, and Spring writes the SQL from the method names.</p>
+<h4 id="step-3-dtos-what-the-api-accepts-and-returns">Step 3: DTOs (what the API accepts and returns)<a class="heading-anchor" href="#step-3-dtos-what-the-api-accepts-and-returns" aria-label="Link to section">#</a></h4>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">package</span> com.vipul.school.student;
+
+<span class="tok-kw">import</span> jakarta.validation.constraints.*;
+
+<span class="tok-cm">// Input: what the client sends. Validation rules live here.</span>
+<span class="tok-kw">public</span> <span class="tok-kw">record</span> StudentRequest(
+        @NotBlank(message = <span class="tok-str">&quot;Name is required&quot;</span>) @Size(max = <span class="tok-num">100</span>) String name,
+        @NotBlank @Email(message = <span class="tok-str">&quot;Email must be valid&quot;</span>) String email,
+        @Min(value = <span class="tok-num">1</span>, message = <span class="tok-str">&quot;Age must be positive&quot;</span>) @Max(<span class="tok-num">120</span>) Integer age) {}</code></pre></div>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">package</span> com.vipul.school.student;
+
+<span class="tok-kw">import</span> java.time.Instant;
+
+<span class="tok-cm">// Output: what the API returns (do not return the entity directly)</span>
+<span class="tok-kw">public</span> <span class="tok-kw">record</span> StudentResponse(Long id, String name, String email, Integer age, Instant createdAt) {
+    <span class="tok-kw">static</span> StudentResponse from(Student s) {
+        <span class="tok-kw">return</span> <span class="tok-kw">new</span> StudentResponse(s.getId(), s.getName(), s.getEmail(), s.getAge(), s.getCreatedAt());
+    }
+}</code></pre></div>
+<p><strong>Why DTOs?</strong> The API should not expose every database field, and the database structure can change without breaking clients.</p>
+<h4 id="step-4-service-business-logic">Step 4: Service (business logic)<a class="heading-anchor" href="#step-4-service-business-logic" aria-label="Link to section">#</a></h4>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">package</span> com.vipul.school.student;
+
+<span class="tok-kw">import</span> com.vipul.school.common.NotFoundException;
+<span class="tok-kw">import</span> org.springframework.stereotype.Service;
+<span class="tok-kw">import</span> org.springframework.transaction.annotation.Transactional;
+<span class="tok-kw">import</span> java.util.List;
+
+@Service
+<span class="tok-kw">public</span> <span class="tok-kw">class</span> StudentService {
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> StudentRepository repo;
+
+    <span class="tok-kw">public</span> StudentService(StudentRepository repo) { <span class="tok-kw">this</span>.repo = repo; }
+
+    @Transactional
+    <span class="tok-kw">public</span> StudentResponse create(StudentRequest req) {
+        <span class="tok-kw">if</span> (repo.existsByEmail(req.email())) {
+            <span class="tok-kw">throw</span> <span class="tok-kw">new</span> IllegalArgumentException(<span class="tok-str">&quot;Email already registered: &quot;</span> + req.email());
+        }
+        Student saved = repo.save(<span class="tok-kw">new</span> Student(req.name(), req.email(), req.age()));
+        <span class="tok-kw">return</span> StudentResponse.from(saved);
+    }
+
+    @Transactional(readOnly = <span class="tok-kw">true</span>)
+    <span class="tok-kw">public</span> List&lt;StudentResponse&gt; findAll() {
+        <span class="tok-kw">return</span> repo.findAll().stream().map(StudentResponse::from).toList();
+    }
+
+    @Transactional(readOnly = <span class="tok-kw">true</span>)
+    <span class="tok-kw">public</span> StudentResponse findById(Long id) {
+        <span class="tok-kw">return</span> StudentResponse.from(getOrThrow(id));
+    }
+
+    @Transactional
+    <span class="tok-kw">public</span> StudentResponse update(Long id, StudentRequest req) {
+        Student s = getOrThrow(id);
+        s.update(req.name(), req.email(), req.age());   <span class="tok-cm">// no save() needed: changes are saved at commit</span>
+        <span class="tok-kw">return</span> StudentResponse.from(s);
+    }
+
+    @Transactional
+    <span class="tok-kw">public</span> <span class="tok-kw">void</span> delete(Long id) {
+        <span class="tok-kw">if</span> (!repo.existsById(id)) <span class="tok-kw">throw</span> <span class="tok-kw">new</span> NotFoundException(<span class="tok-str">&quot;Student &quot;</span> + id + <span class="tok-str">&quot; not found&quot;</span>);
+        repo.deleteById(id);
+    }
+
+    <span class="tok-kw">private</span> Student getOrThrow(Long id) {
+        <span class="tok-kw">return</span> repo.findById(id).orElseThrow(() -&gt; <span class="tok-kw">new</span> NotFoundException(<span class="tok-str">&quot;Student &quot;</span> + id + <span class="tok-str">&quot; not found&quot;</span>));
+    }
+}</code></pre></div>
+<h4 id="step-5-controller-http-endpoints">Step 5: Controller (HTTP endpoints)<a class="heading-anchor" href="#step-5-controller-http-endpoints" aria-label="Link to section">#</a></h4>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">package</span> com.vipul.school.student;
+
+<span class="tok-kw">import</span> jakarta.validation.Valid;
+<span class="tok-kw">import</span> org.springframework.http.HttpStatus;
+<span class="tok-kw">import</span> org.springframework.web.bind.annotation.*;
+<span class="tok-kw">import</span> java.util.List;
+
+@RestController
+@RequestMapping(<span class="tok-str">&quot;/api/students&quot;</span>)
+<span class="tok-kw">public</span> <span class="tok-kw">class</span> StudentController {
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> StudentService service;
+
+    <span class="tok-kw">public</span> StudentController(StudentService service) { <span class="tok-kw">this</span>.service = service; }
+
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)                       <span class="tok-cm">// return 201 instead of 200</span>
+    <span class="tok-kw">public</span> StudentResponse create(@Valid @RequestBody StudentRequest req) { <span class="tok-kw">return</span> service.create(req); }
+
+    @GetMapping
+    <span class="tok-kw">public</span> List&lt;StudentResponse&gt; list() { <span class="tok-kw">return</span> service.findAll(); }
+
+    @GetMapping(<span class="tok-str">&quot;/{id}&quot;</span>)
+    <span class="tok-kw">public</span> StudentResponse get(@PathVariable Long id) { <span class="tok-kw">return</span> service.findById(id); }
+
+    @PutMapping(<span class="tok-str">&quot;/{id}&quot;</span>)
+    <span class="tok-kw">public</span> StudentResponse update(@PathVariable Long id, @Valid @RequestBody StudentRequest req) {
+        <span class="tok-kw">return</span> service.update(id, req);
+    }
+
+    @DeleteMapping(<span class="tok-str">&quot;/{id}&quot;</span>)
+    @ResponseStatus(HttpStatus.NO_CONTENT)                    <span class="tok-cm">// 204</span>
+    <span class="tok-kw">public</span> <span class="tok-kw">void</span> delete(@PathVariable Long id) { service.delete(id); }
+}</code></pre></div>
+<h4 id="step-6-error-handling-friendly-error-responses">Step 6: Error handling (friendly error responses)<a class="heading-anchor" href="#step-6-error-handling-friendly-error-responses" aria-label="Link to section">#</a></h4>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">package</span> com.vipul.school.common;
+
+<span class="tok-kw">public</span> <span class="tok-kw">class</span> NotFoundException <span class="tok-kw">extends</span> RuntimeException {
+    <span class="tok-kw">public</span> NotFoundException(String message) { <span class="tok-kw">super</span>(message); }
+}</code></pre></div>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">package</span> com.vipul.school.common;
+
+<span class="tok-kw">import</span> org.springframework.http.*;
+<span class="tok-kw">import</span> org.springframework.web.bind.MethodArgumentNotValidException;
+<span class="tok-kw">import</span> org.springframework.web.bind.annotation.*;
+<span class="tok-kw">import</span> java.util.Map;
+
+@RestControllerAdvice                       <span class="tok-cm">// applies to all controllers</span>
+<span class="tok-kw">public</span> <span class="tok-kw">class</span> GlobalExceptionHandler {
+
+    @ExceptionHandler(NotFoundException.<span class="tok-kw">class</span>)
+    <span class="tok-kw">public</span> ProblemDetail notFound(NotFoundException ex) {
+        <span class="tok-kw">return</span> ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, ex.getMessage());   <span class="tok-cm">// 404</span>
+    }
+
+    @ExceptionHandler(IllegalArgumentException.<span class="tok-kw">class</span>)
+    <span class="tok-kw">public</span> ProblemDetail badRequest(IllegalArgumentException ex) {
+        <span class="tok-kw">return</span> ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, ex.getMessage()); <span class="tok-cm">// 400</span>
+    }
+
+    @ExceptionHandler(MethodArgumentNotValidException.<span class="tok-kw">class</span>)
+    <span class="tok-kw">public</span> ProblemDetail validation(MethodArgumentNotValidException ex) {
+        ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, <span class="tok-str">&quot;Validation failed&quot;</span>);
+        pd.setProperty(<span class="tok-str">&quot;errors&quot;</span>, ex.getBindingResult().getFieldErrors().stream()
+                .map(e -&gt; Map.of(<span class="tok-str">&quot;field&quot;</span>, e.getField(), <span class="tok-str">&quot;message&quot;</span>, String.valueOf(e.getDefaultMessage())))
+                .toList());
+        <span class="tok-kw">return</span> pd;
+    }
+}</code></pre></div>
+<h4 id="step-7-run-and-test-with-curl-or-postman">Step 7: Run and test with curl (or Postman)<a class="heading-anchor" href="#step-7-run-and-test-with-curl-or-postman" aria-label="Link to section">#</a></h4>
+<div class="code-card"><div class="code-header"><span class="code-lang">bash</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-cm"># Create</span>
+curl -i -X POST http://localhost:<span class="tok-num">8080</span>/api/students \
+  -H <span class="tok-str">&quot;Content-Type: application/json&quot;</span> \
+  -d &<span class="tok-cm">#x27;{&quot;name&quot;:&quot;Asha&quot;,&quot;email&quot;:&quot;asha@x.com&quot;,&quot;age&quot;:21}&#x27;</span>
+<span class="tok-cm"># → 201 Created {&quot;id&quot;:1,&quot;name&quot;:&quot;Asha&quot;,...}</span>
+
+<span class="tok-cm"># List</span>
+curl http://localhost:<span class="tok-num">8080</span>/api/students
+
+<span class="tok-cm"># Get one</span>
+curl http://localhost:<span class="tok-num">8080</span>/api/students/<span class="tok-num">1</span>
+
+<span class="tok-cm"># Update</span>
+curl -X PUT http://localhost:<span class="tok-num">8080</span>/api/students/<span class="tok-num">1</span> -H <span class="tok-str">&quot;Content-Type: application/json&quot;</span> \
+  -d &<span class="tok-cm">#x27;{&quot;name&quot;:&quot;Asha K&quot;,&quot;email&quot;:&quot;asha@x.com&quot;,&quot;age&quot;:22}&#x27;</span>
+
+<span class="tok-cm"># Validation error</span>
+curl -i -X POST http://localhost:<span class="tok-num">8080</span>/api/students -H <span class="tok-str">&quot;Content-Type: application/json&quot;</span> -d &<span class="tok-cm">#x27;{&quot;name&quot;:&quot;&quot;,&quot;email&quot;:&quot;bad&quot;}&#x27;</span>
+<span class="tok-cm"># → 400 with {&quot;errors&quot;:[{&quot;field&quot;:&quot;name&quot;,...},{&quot;field&quot;:&quot;email&quot;,...}]}</span>
+
+<span class="tok-cm"># Delete</span>
+curl -i -X DELETE http://localhost:<span class="tok-num">8080</span>/api/students/<span class="tok-num">1</span>     <span class="tok-cm"># → 204</span>
+curl -i http://localhost:<span class="tok-num">8080</span>/api/students/<span class="tok-num">1</span>               <span class="tok-cm"># → 404</span></code></pre></div>
+<p>Watch the IntelliJ console: with <code>show-sql=true</code> you will see the SQL that Hibernate runs (<code>insert into students ...</code>, <code>select ... from students ...</code>). Check the table in psql: <code>SELECT * FROM students;</code>.</p>
+<h4 id="step-8-your-first-test">Step 8: Your first test<a class="heading-anchor" href="#step-8-your-first-test" aria-label="Link to section">#</a></h4>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">package</span> com.vipul.school.student;
+
+<span class="tok-kw">import</span> org.junit.jupiter.api.Test;
+<span class="tok-kw">import</span> <span class="tok-kw">static</span> org.junit.jupiter.api.Assertions.*;
+<span class="tok-kw">import</span> <span class="tok-kw">static</span> org.mockito.Mockito.*;
+
+<span class="tok-kw">class</span> StudentServiceTest {
+    StudentRepository repo = mock(StudentRepository.<span class="tok-kw">class</span>);    <span class="tok-cm">// fake repository</span>
+    StudentService service = <span class="tok-kw">new</span> StudentService(repo);
+
+    @Test
+    <span class="tok-kw">void</span> rejectsDuplicateEmail() {
+        when(repo.existsByEmail(<span class="tok-str">&quot;asha@x.com&quot;</span>)).thenReturn(<span class="tok-kw">true</span>);
+        assertThrows(IllegalArgumentException.<span class="tok-kw">class</span>,
+                () -&gt; service.create(<span class="tok-kw">new</span> StudentRequest(<span class="tok-str">&quot;Asha&quot;</span>, <span class="tok-str">&quot;asha@x.com&quot;</span>, <span class="tok-num">21</span>)));
+        verify(repo, never()).save(any());
+    }
+}</code></pre></div>
+<p>Run with the green ▶ next to the test or <code>./mvnw test</code>. Unit tests check one class with its dependencies faked (Mockito). Section 16 covers controller and database tests.</p>
+<h4 id="step-9-what-each-layer-did-summary">Step 9: What each layer did (summary)<a class="heading-anchor" href="#step-9-what-each-layer-did-summary" aria-label="Link to section">#</a></h4>
+<div class="table-wrap"><table><thead><tr><th>Layer</th><th>File</th><th>Responsibility</th></tr></thead><tbody><tr><td>Controller</td><td><code>StudentController</code></td><td>URLs, HTTP methods, status codes, validation trigger (<code>@Valid</code>)</td></tr><tr><td>DTO</td><td><code>StudentRequest</code>/<code>Response</code></td><td>Shape and validation of API data</td></tr><tr><td>Service</td><td><code>StudentService</code></td><td>Business rules (unique email), transactions</td></tr><tr><td>Repository</td><td><code>StudentRepository</code></td><td>Database queries</td></tr><tr><td>Entity</td><td><code>Student</code></td><td>Mapping between Java object and table row</td></tr><tr><td>Exception handler</td><td><code>GlobalExceptionHandler</code></td><td>Converting errors into proper HTTP responses</td></tr></tbody></table></div>
+<h4 id="step-10-extend-it-practice-tasks">Step 10: Extend it (practice tasks)<a class="heading-anchor" href="#step-10-extend-it-practice-tasks" aria-label="Link to section">#</a></h4>
+<ol>
+<li>Add <code>GET /api/students/search?minAge=20</code> using <code>findByAgeGreaterThanOrderByNameAsc</code>.
+</li>
+<li>Add pagination: <code>GET /api/students?page=0&amp;size=10</code> with <code>Pageable</code> and <code>repo.findAll(pageable)</code>.
+</li>
+<li>Add a <code>Course</code> entity and a many-to-many enrollment (<code>@ManyToMany</code> or an <code>Enrollment</code> entity), and <code>POST /api/students/{id}/courses/{courseId}</code>.
+</li>
+<li>Return <code>409 Conflict</code> for a duplicate email by creating a custom <code>DuplicateEmailException</code>.
+</li>
+<li>Add Flyway migrations instead of <code>ddl-auto=update</code> (section 24.2).
+</li>
+<li>Write a controller test with <code>@WebMvcTest</code> (section 16).
+</li></ol>
+<hr>
+<h3 id="a14-common-beginner-errors-and-how-to-fix-them">A14. Common beginner errors and how to fix them<a class="heading-anchor" href="#a14-common-beginner-errors-and-how-to-fix-them" aria-label="Link to section">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>Error message (or symptom)</th><th>What it means</th><th>Fix</th></tr></thead><tbody><tr><td><code>Port 8080 was already in use</code></td><td>Another app (or an old run) uses the port</td><td>Stop the other app, or set <code>server.port=8081</code>; on Mac: <code>lsof -i :8080</code> then <code>kill &lt;pid&gt;</code></td></tr><tr><td><code>Whitelabel Error Page</code> / 404</td><td>No controller handles that URL</td><td>Check <code>@RequestMapping</code> paths, HTTP method, and that the controller is under the main application package</td></tr><tr><td><code>Failed to configure a DataSource: &#x27;url&#x27; attribute is not specified</code></td><td>JPA is on the classpath but no DB configured</td><td>Add <code>spring.datasource.*</code> properties or the H2 dependency</td></tr><tr><td><code>Connection to localhost:5432 refused</code></td><td>PostgreSQL is not running or wrong port</td><td>Start PostgreSQL/Docker container; check URL, username, password</td></tr><tr><td><code>password authentication failed for user</code></td><td>Wrong DB credentials</td><td>Fix <code>spring.datasource.username/password</code></td></tr><tr><td><code>Field repo in ... required a bean of type &#x27;...&#x27; that could not be found</code></td><td>Spring did not create that class</td><td>Add <code>@Service</code>/<code>@Repository</code>/<code>@Component</code>, or move the class under the main package</td></tr><tr><td><code>415 Unsupported Media Type</code></td><td>Request body sent without JSON header</td><td>Add <code>-H &quot;Content-Type: application/json&quot;</code></td></tr><tr><td><code>400 Bad Request</code> with <code>JSON parse error</code></td><td>Invalid JSON or wrong field types</td><td>Check quotes, commas, and that numbers are not strings</td></tr><tr><td><code>NullPointerException</code></td><td>Using a variable that is <code>null</code></td><td>Read the stack trace line in your code; check that values are set and Optional handled</td></tr><tr><td><code>could not execute statement; constraint [...]</code> / <code>duplicate key value violates unique constraint</code></td><td>DB rule broken (unique email)</td><td>Validate before saving and handle the exception (409)</td></tr><tr><td><code>No default constructor for entity</code></td><td>JPA needs a no-arg constructor</td><td>Add <code>protected Student() {}</code></td></tr><tr><td><code>LazyInitializationException</code></td><td>Accessed related data after the DB session closed</td><td>See section 12.5 (fetch it in the service or use DTOs)</td></tr><tr><td><code>cannot find symbol</code> (compile error)</td><td>Typo or missing import</td><td>Check spelling and add the import (IntelliJ: Alt+Enter / Option+Enter)</td></tr><tr><td><code>java: invalid source release: 21</code></td><td>Project JDK lower than configured</td><td>IntelliJ → Project Structure → SDK = 21; <code>java -version</code></td></tr><tr><td>Infinite JSON / <code>StackOverflowError</code> when returning entities</td><td>Bidirectional relations serialize each other forever</td><td>Return DTOs instead of entities</td></tr><tr><td>Changes in code not reflected</td><td>App not restarted</td><td>Restart, or add <code>spring-boot-devtools</code> for automatic restarts</td></tr></tbody></table></div>
+<p><strong>How to read a stack trace:</strong> look for the first line that mentions <strong>your package</strong> (<code>com.vipul.school...</code>); that is where to start. The top line gives the exception type and message.</p>
+<hr>
+<h3 id="a15-beginner-glossary">A15. Beginner glossary<a class="heading-anchor" href="#a15-beginner-glossary" aria-label="Link to section">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>Term</th><th>Meaning in simple words</th></tr></thead><tbody><tr><td>JDK</td><td>Toolkit to write and run Java (compiler + JVM + tools)</td></tr><tr><td>JVM</td><td>The program that runs compiled Java bytecode</td></tr><tr><td>Bytecode</td><td>The <code>.class</code> files produced by <code>javac</code></td></tr><tr><td>Class / object</td><td>Blueprint / a thing created from the blueprint</td></tr><tr><td>Method</td><td>A function inside a class</td></tr><tr><td>Interface</td><td>A contract listing methods a class must provide</td></tr><tr><td>Annotation</td><td>A label like <code>@Service</code> that tells frameworks how to treat code</td></tr><tr><td>Maven / Gradle</td><td>Build tools that download libraries and build the project</td></tr><tr><td>Dependency</td><td>A library your project uses</td></tr><tr><td>Framework</td><td>A set of tools that structures your app and calls your code (Spring)</td></tr><tr><td>Spring Boot</td><td>Spring with automatic setup and a built-in web server</td></tr><tr><td>Bean</td><td>An object created and managed by Spring</td></tr><tr><td>Dependency Injection</td><td>Spring passing required objects to your classes</td></tr><tr><td>Endpoint</td><td>A URL + HTTP method your API handles (<code>GET /api/students</code>)</td></tr><tr><td>REST API</td><td>A web API using URLs for resources and HTTP methods for actions</td></tr><tr><td>JSON</td><td>Text format for data (<code>{&quot;name&quot;:&quot;Asha&quot;}</code>)</td></tr><tr><td>DTO</td><td>Object used to carry data in/out of the API</td></tr><tr><td>Entity</td><td>Java class mapped to a database table</td></tr><tr><td>ORM</td><td>Object-Relational Mapping: tool that converts between objects and table rows</td></tr><tr><td>JPA / Hibernate</td><td>The Java ORM standard / its most common implementation</td></tr><tr><td>Repository</td><td>Interface for database operations</td></tr><tr><td>Transaction</td><td>A group of DB operations that succeed or fail together</td></tr><tr><td>SQL</td><td>Language to query and change relational databases</td></tr><tr><td>Primary key / foreign key</td><td>Unique row ID / column pointing to another table&#x27;s row</td></tr><tr><td>Index</td><td>A database structure that makes lookups fast</td></tr><tr><td>Unit test / integration test</td><td>Test of one class in isolation / test of several parts together</td></tr><tr><td>Mock</td><td>A fake object used in tests</td></tr></tbody></table></div>
+<hr>
+<h3 id="a16-beginner-checklist-before-moving-to-section-1">A16. Beginner checklist (before moving to section 1)<a class="heading-anchor" href="#a16-beginner-checklist-before-moving-to-section-1" aria-label="Link to section">#</a></h3>
+<ul>
+<li class="checklist-item"><input type="checkbox" data-check-id="00-beginner-foundations-c1"><span>I installed JDK 21, IntelliJ, and PostgreSQL (or Docker), and can run a Java program.</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="00-beginner-foundations-c2"><span>I can write programs with variables, if/else, loops, methods, arrays, and strings.</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="00-beginner-foundations-c3"><span>I solved the exercises in A3.4 and A5.3 without looking.</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="00-beginner-foundations-c4"><span>I can create a class with private fields, a constructor, and methods, and use an interface.</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="00-beginner-foundations-c5"><span>I can use <code>ArrayList</code>, <code>HashMap</code>, and <code>HashSet</code>, and wrote the word-frequency program.</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="00-beginner-foundations-c6"><span>I can handle exceptions with try/catch and create a custom exception.</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="00-beginner-foundations-c7"><span>I understand <code>pom.xml</code>, the Maven project layout, and <code>./mvnw spring-boot:run</code>.</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="00-beginner-foundations-c8"><span>I can explain HTTP methods, status codes, JSON, and REST.</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="00-beginner-foundations-c9"><span>I can write basic SQL: CREATE TABLE, INSERT, SELECT with WHERE/ORDER BY, UPDATE, DELETE, JOIN, GROUP BY.</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="00-beginner-foundations-c10"><span>I built the Student CRUD API (A13) myself and tested every endpoint with curl/Postman.</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="00-beginner-foundations-c11"><span>I completed at least 3 of the extension tasks in A13 step 10.</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="00-beginner-foundations-c12"><span>I can explain controller → service → repository → database in my own words.</span>
+</li></ul>
+<p><strong>Next:</strong> read section 1 (what interviewers expect), then follow the 5-week schedule in section 27. When a section feels too hard, come back to the matching Part A topic first.</p>
+<hr>
+          <footer class="chapter-footer">
+            <div class="complete-row"><span>Finished revising this chapter? Track your progress across the guide.</span><button class="complete-btn" id="complete-chapter-btn" type="button">○ Mark chapter complete</button></div>
+            <div class="prev-next"><a class="pn-card prev" href="../index.html"><span class="pn-label">← Home</span><span class="pn-title">Overview & Dashboard</span></a><a class="pn-card next" href="01-what-interviewers-expect.html"><span class="pn-label">Next →</span><span class="pn-title">What interviewers expect</span></a></div>
+          </footer>
+        </article><aside class="toc" aria-label="On this page"><div class="toc-title">On this page</div><a href="#a0-how-to-use-this-guide-as-a-beginner" class="">A0. How to use this guide as a beginner</a>
+<a href="#a1-setting-up-your-computer" class="">A1. Setting up your computer</a>
+<a href="#a11-what-you-need-to-install" class="toc-h4">A1.1 What you need to install</a>
+<a href="#a12-your-first-java-program" class="toc-h4">A1.2 Your first Java program</a>
+<a href="#a13-comments" class="toc-h4">A1.3 Comments</a>
+<a href="#a2-variables-data-types-and-operators" class="">A2. Variables, data types, and operators</a>
+<a href="#a21-variables" class="toc-h4">A2.1 Variables</a>
+<a href="#a22-primitive-data-types" class="toc-h4">A2.2 Primitive data types</a>
+<a href="#a23-type-conversion-casting" class="toc-h4">A2.3 Type conversion (casting)</a>
+<a href="#a24-operators" class="toc-h4">A2.4 Operators</a>
+<a href="#a25-reading-input-for-practice-programs" class="toc-h4">A2.5 Reading input (for practice programs)</a>
+<a href="#a3-conditions-and-loops" class="">A3. Conditions and loops</a>
+<a href="#a31-if-else-if-else" class="toc-h4">A3.1 if / else if / else</a>
+<a href="#a32-switch" class="toc-h4">A3.2 switch</a>
+<a href="#a33-loops" class="toc-h4">A3.3 Loops</a>
+<a href="#a34-practice-exercises-with-solutions" class="toc-h4">A3.4 Practice exercises (with solutions)</a>
+<a href="#a4-methods-functions" class="">A4. Methods (functions)</a>
+<a href="#a41-writing-methods" class="toc-h4">A4.1 Writing methods</a>
+<a href="#a42-pass-by-value-beginner-version" class="toc-h4">A4.2 Pass-by-value (beginner version)</a>
+<a href="#a5-arrays-and-strings" class="">A5. Arrays and Strings</a>
+<a href="#a51-arrays" class="toc-h4">A5.1 Arrays</a>
+<a href="#a52-strings" class="toc-h4">A5.2 Strings</a>
+<a href="#a53-practice-exercises-with-solutions" class="toc-h4">A5.3 Practice exercises (with solutions)</a>
+<a href="#a6-object-oriented-programming-quick-start" class="">A6. Object-oriented programming: quick start</a>
+<a href="#a7-collections-basics-lists-maps-sets" class="">A7. Collections basics (lists, maps, sets)</a>
+<a href="#a8-exceptions-basics" class="">A8. Exceptions basics</a>
+<a href="#a9-packages-access-modifiers-and-maven" class="">A9. Packages, access modifiers, and Maven</a>
+<a href="#a91-packages-and-imports" class="toc-h4">A9.1 Packages and imports</a>
+<a href="#a92-access-modifiers" class="toc-h4">A9.2 Access modifiers</a>
+<a href="#a93-maven-building-projects-and-downloading-libraries" class="toc-h4">A9.3 Maven: building projects and downloading libraries</a>
+<a href="#a10-how-the-web-works-before-spring-boot" class="">A10. How the web works (before Spring Boot)</a>
+<a href="#a101-client-and-server" class="toc-h4">A10.1 Client and server</a>
+<a href="#a102-http-request-and-response" class="toc-h4">A10.2 HTTP request and response</a>
+<a href="#a103-http-methods-crud-mapping" class="toc-h4">A10.3 HTTP methods (CRUD mapping)</a>
+<a href="#a104-status-codes-you-must-know" class="toc-h4">A10.4 Status codes you must know</a>
+<a href="#a105-json-and-rest" class="toc-h4">A10.5 JSON and REST</a>
+<a href="#a11-databases-and-sql-from-zero" class="">A11. Databases and SQL from zero</a>
+<a href="#a111-what-a-database-is" class="toc-h4">A11.1 What a database is</a>
+<a href="#a112-start-postgresql-quickly" class="toc-h4">A11.2 Start PostgreSQL quickly</a>
+<a href="#a113-basic-sql-type-and-run-each" class="toc-h4">A11.3 Basic SQL (type and run each)</a>
+<a href="#a114-two-tables-and-a-join" class="toc-h4">A11.4 Two tables and a JOIN</a>
+<a href="#a115-sql-practice-exercises" class="toc-h4">A11.5 SQL practice exercises</a>
+<a href="#a12-spring-boot-from-zero" class="">A12. Spring Boot from zero</a>
+<a href="#a121-what-spring-and-spring-boot-are" class="toc-h4">A12.1 What Spring and Spring Boot are</a>
+<a href="#a122-create-a-project" class="toc-h4">A12.2 Create a project</a></aside></main>
+  </div>
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/nav.js"></script>
+  <script src="../assets/diagrams.js"></script>
+</body>
+</html>

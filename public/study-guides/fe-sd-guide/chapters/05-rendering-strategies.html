@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>5. Rendering strategies — Frontend System Design Guide</title>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <script>
+    (function(){
+      var t = localStorage.getItem('fe-sd-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+</head>
+<body data-chapter="05-rendering-strategies">
+  <div class="reading-progress" id="reading-progress"></div>
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Toggle menu">☰</button>
+    <a class="topbar-brand" href="../index.html">
+      <span class="brand-badge">FE</span>
+      <span>Frontend System Design · SDE-2</span>
+    </a>
+    <div class="topbar-spacer"></div>
+    <button class="search-trigger js-open-search" type="button" aria-label="Search chapters and diagrams">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Search chapters &amp; diagrams...</span>
+      <kbd>/</kbd>
+    </button>
+    <button class="icon-btn" id="theme-toggle" type="button">🌙 Dark</button>
+  </header>
+
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+  <div class="shell">
+    <nav class="sidebar" id="sidebar" aria-label="Chapters"></nav>
+    <main class="main">
+      
+        <article class="article">
+          <div class="chapter-meta">
+            <span class="pill">Chapter 5 of 29</span>
+            <span class="pill pill-muted">Foundations &amp; Browser</span>
+            <span class="pill pill-muted">⏱ 5 min read</span>
+            <span class="pill pill-success">⚡ 1 animated diagram</span>
+          </div>
+          <h1>5. Rendering strategies: CSR, SSR, SSG, ISR, streaming, RSC</h1>
+          <h3 id="51-the-options">5.1 The options<a class="heading-anchor" href="#51-the-options" aria-label="Link to section">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>Strategy</th><th>How</th><th>Pros</th><th>Cons</th><th>Use for</th></tr></thead><tbody><tr><td><strong>CSR</strong> (client-side rendering)</td><td>Server sends a mostly empty HTML + JS bundle; JS fetches data and renders</td><td>Simple hosting (static files + CDN), rich interactivity, cheap servers</td><td>Slow first paint on slow devices, poor SEO without extra work, blank page until JS loads</td><td>Logged-in dashboards, internal tools, apps behind login</td></tr><tr><td><strong>SSR</strong> (server-side rendering)</td><td>Server renders HTML per request; JS <strong>hydrates</strong> it to make it interactive</td><td>Fast first contentful paint, SEO-friendly, works with personalized data</td><td>Server cost, TTFB depends on data fetching, hydration cost, complexity</td><td>E-commerce product pages, news, social feeds needing SEO</td></tr><tr><td><strong>SSG</strong> (static site generation)</td><td>HTML generated at build time</td><td>Fastest, cheapest (CDN only), very reliable</td><td>Rebuild needed for changes; not for per-user content</td><td>Docs, blogs, marketing pages</td></tr><tr><td><strong>ISR</strong> (incremental static regeneration)</td><td>Static pages regenerated in the background after a TTL or on demand</td><td>Static speed + freshness</td><td>Slightly stale content; framework-specific</td><td>Product catalogs, listings with many pages</td></tr><tr><td><strong>Streaming SSR</strong></td><td>Server sends HTML in chunks as data resolves (React <code>renderToPipeableStream</code> + Suspense)</td><td>Faster TTFB and FCP; slow parts do not block fast parts</td><td>Complexity; headers must be decided early</td><td>Pages with mixed fast/slow data</td></tr><tr><td><strong>Edge rendering</strong></td><td>SSR at CDN edge locations</td><td>Lower latency globally</td><td>Limited runtime APIs; data may be far away</td><td>Personalization, geo-specific pages</td></tr><tr><td><strong>React Server Components (RSC)</strong></td><td>Some components run only on the server and send a serialized result; no JS shipped for them</td><td>Smaller bundles, direct data access on server</td><td>New mental model, framework-dependent (Next.js App Router)</td><td>Content-heavy pages with islands of interactivity</td></tr><tr><td><strong>Islands / partial hydration</strong></td><td>Mostly static HTML; only interactive &quot;islands&quot; hydrate (Astro)</td><td>Very little JS</td><td>Less suited to highly interactive apps</td><td>Content sites</td></tr><tr><td><strong>Resumability</strong> (Qwik)</td><td>Serializes app state so the client resumes without replaying hydration</td><td>Near-zero startup JS</td><td>Less mainstream</td><td>Very performance-sensitive sites</td></tr></tbody></table></div>
+<h3 id="52-hydration">5.2 Hydration<a class="heading-anchor" href="#52-hydration" aria-label="Link to section">#</a></h3>
+<ul>
+<li>SSR HTML is visible but not interactive until JS downloads, runs, and attaches event handlers (<strong>hydration</strong>). The gap is the &quot;uncanny valley&quot;: buttons look clickable but do nothing.
+</li>
+<li>Costs: download + parse + execute the full JS for the page, re-run components.
+</li>
+<li><strong>Hydration mismatch:</strong> client render differs from server HTML (dates, random IDs, <code>window</code> checks, locale) → warnings or broken UI. Fix by rendering deterministic output, using <code>useId</code>, and deferring client-only values to <code>useEffect</code>.
+</li>
+<li>Improvements: <strong>progressive/selective hydration</strong> (React 18 hydrates Suspense boundaries independently and prioritizes the part the user interacts with), islands, RSC.
+</li></ul>
+<h3 id="53-how-to-choose">5.3 How to choose<a class="heading-anchor" href="#53-how-to-choose" aria-label="Link to section">#</a></h3>
+<div class="diagram-mount" data-spec="{&quot;type&quot;: &quot;decision&quot;, &quot;title&quot;: &quot;Interactive Rendering Strategy Picker&quot;, &quot;items&quot;: [{&quot;q&quot;: &quot;Is this a private logged-in app with no SEO requirement?&quot;, &quot;answer&quot;: &quot;CSR (fast app shell + code splitting + skeletons)&quot;}, {&quot;q&quot;: &quot;Content is the same for everyone and changes rarely?&quot;, &quot;answer&quot;: &quot;SSG (or ISR if many pages / periodic updates)&quot;}, {&quot;q&quot;: &quot;Page is personalized or must be super fresh on every request?&quot;, &quot;answer&quot;: &quot;SSR (add Streaming if parts of the data are slow)&quot;}, {&quot;q&quot;: &quot;Mostly static content with small interactive pockets?&quot;, &quot;answer&quot;: &quot;Islands / React Server Components (RSC)&quot;}], &quot;defaultAnswer&quot;: &quot;Start with SSR or SSG for public pages and CSR for authenticated dashboards.&quot;}" data-ascii="Needs SEO or fast first paint for anonymous users?
+  ├─ No (logged-in app) ─▶ CSR with a fast app shell (+ code splitting, skeletons)
+  └─ Yes
+      ├─ Content same for everyone and changes rarely ─▶ SSG (or ISR if many pages / periodic changes)
+      ├─ Personalized or very fresh per request ─▶ SSR (streaming where some data is slow)
+      └─ Mostly content with small interactive parts ─▶ Islands / RSC"></div>
+<p><strong>Hybrid is normal:</strong> marketing pages SSG, product pages ISR/SSR, account pages CSR, all in one Next.js app.</p>
+<h3 id="54-rendering-interview-questions">5.4 Rendering interview questions<a class="heading-anchor" href="#54-rendering-interview-questions" aria-label="Link to section">#</a></h3>
+<p><strong>Q1. SSR vs CSR for an e-commerce product page?</strong> SSR (or ISR) for SEO and fast LCP on mobile; hydrate interactive parts (add to cart, gallery); cache HTML at the CDN for anonymous users.</p>
+<p><strong>Q2. What is hydration and why can it hurt performance?</strong> Attaching event handlers and React state to server-rendered HTML. It requires downloading and executing the page&#x27;s JS, which can block interaction on slow devices (poor INP and TTI).</p>
+<p><strong>Q3. What causes hydration mismatch?</strong> Non-deterministic rendering (<code>Date.now()</code>, <code>Math.random()</code>, locale/time zone differences, reading <code>window</code> during render). Render the same output on both sides and move client-only logic into effects.</p>
+<p><strong>Q4. What do React Server Components solve?</strong> They run on the server and send rendered output without shipping their JS, reducing bundle size and letting components fetch data directly on the server.</p>
+<p><strong>Q5. SSG vs ISR?</strong> SSG builds pages once at deploy. ISR regenerates pages after a revalidation interval or on demand, keeping static performance with fresher data.</p>
+<h3 id="55-seo-for-web-apps-in-depth">5.5 SEO for web apps in depth<a class="heading-anchor" href="#55-seo-for-web-apps-in-depth" aria-label="Link to section">#</a></h3>
+<p><strong>How search engines see your app</strong></p>
+<ul>
+<li>Google crawls HTML, then may render JavaScript in a second, delayed pass; other crawlers and <strong>social link previews (WhatsApp, Slack, X, LinkedIn) usually do not run JS at all</strong>. Content and meta tags should be in the server HTML.
+</li>
+<li>Core Web Vitals are part of Google&#x27;s page experience signals.
+</li></ul>
+<p><strong>Checklist</strong></p>
+<div class="table-wrap"><table><thead><tr><th>Item</th><th>Example / note</th></tr></thead><tbody><tr><td>Server-rendered content</td><td>SSR/SSG/ISR for public pages</td></tr><tr><td><code>&lt;title&gt;</code> and meta description per page</td><td>Unique, descriptive</td></tr><tr><td>Canonical URL</td><td><code>&lt;link rel=&quot;canonical&quot; href=&quot;https://shop.com/p/red-shoes&quot;&gt;</code> (avoid duplicate URLs from filters/tracking params)</td></tr><tr><td>Open Graph / Twitter cards</td><td><code>og:title</code>, <code>og:description</code>, <code>og:image</code> (1200×630), <code>twitter:card</code> for link previews</td></tr><tr><td>Structured data (JSON-LD)</td><td><code>Product</code>, <code>Offer</code>, <code>AggregateRating</code>, <code>BreadcrumbList</code>, <code>Article</code>, <code>FAQPage</code> for rich results</td></tr><tr><td>Crawlable links</td><td>Real <code>&lt;a href=&quot;/category/shoes&quot;&gt;</code>, not <code>div onClick</code> navigation</td></tr><tr><td>Correct status codes</td><td>404 page returns 404 (SPAs often return 200 for everything: &quot;soft 404s&quot;), 301 for moved pages</td></tr><tr><td>Sitemaps and robots.txt</td><td>Sitemaps for large catalogs; do not block JS/CSS needed for rendering</td></tr><tr><td>Internationalization</td><td><code>hreflang</code> for language/region variants</td></tr><tr><td>Pagination and filters</td><td>Indexable category pages; <code>noindex</code> or canonical for infinite filter combinations</td></tr><tr><td>Performance</td><td>Good LCP/CLS/INP</td></tr><tr><td>Images</td><td>Descriptive <code>alt</code>, image sitemaps for image-heavy sites</td></tr></tbody></table></div>
+<div class="code-card"><div class="code-header"><span class="code-lang">html</span><button class="copy-btn" type="button">Copy</button></div><pre><code>&lt;script type=<span class="tok-str">&quot;application/ld+json&quot;</span>&gt;
+{ <span class="tok-str">&quot;@context&quot;</span>: <span class="tok-str">&quot;https://schema.org&quot;</span>, <span class="tok-str">&quot;@type&quot;</span>: <span class="tok-str">&quot;Product&quot;</span>, <span class="tok-str">&quot;name&quot;</span>: <span class="tok-str">&quot;Red Running Shoes&quot;</span>,
+  <span class="tok-str">&quot;image&quot;</span>: [<span class="tok-str">&quot;https://cdn.shop.com/p/123-1200.jpg&quot;</span>], <span class="tok-str">&quot;sku&quot;</span>: <span class="tok-str">&quot;RS-123&quot;</span>,
+  <span class="tok-str">&quot;offers&quot;</span>: { <span class="tok-str">&quot;@type&quot;</span>: <span class="tok-str">&quot;Offer&quot;</span>, <span class="tok-str">&quot;price&quot;</span>: <span class="tok-str">&quot;2999&quot;</span>, <span class="tok-str">&quot;priceCurrency&quot;</span>: <span class="tok-str">&quot;INR&quot;</span>, <span class="tok-str">&quot;availability&quot;</span>: <span class="tok-str">&quot;https://schema.org/InStock&quot;</span> },
+  <span class="tok-str">&quot;aggregateRating&quot;</span>: { <span class="tok-str">&quot;@type&quot;</span>: <span class="tok-str">&quot;AggregateRating&quot;</span>, <span class="tok-str">&quot;ratingValue&quot;</span>: <span class="tok-str">&quot;4.4&quot;</span>, <span class="tok-str">&quot;reviewCount&quot;</span>: <span class="tok-str">&quot;812&quot;</span> } }
+&lt;/script&gt;</code></pre></div>
+<p><strong>Production SEO bugs</strong></p>
+<ul>
+<li>Every route returns HTTP 200 with &quot;Not found&quot; text → Google indexes junk pages. Fix: SSR returns real 404 status.
+</li>
+<li>Link previews show the generic homepage title → OG tags set only client-side. Fix: render OG tags on the server per URL.
+</li>
+<li>Filtered URLs (<code>?color=red&amp;size=9&amp;sort=price</code>) explode into millions of indexed pages. Fix: canonical to the base category, <code>noindex</code> for low-value combinations, clean URLs only for important filters.
+</li>
+<li>A staging <code>robots.txt</code> with <code>Disallow: /</code> was deployed to production. Fix: environment-specific robots and a deploy check.
+</li></ul>
+<hr>
+          <footer class="chapter-footer">
+            <div class="complete-row">
+              <span>Finished revising this chapter? Track your progress across the guide.</span>
+              <button class="complete-btn" id="complete-chapter-btn" type="button">○ Mark chapter complete</button>
+            </div>
+            <div class="prev-next"><a class="pn-card prev" href="04-networking-for-frontend.html"><span class="pn-label">← Previous</span><span class="pn-title">4. Networking for frontend</span></a><a class="pn-card next" href="06-application-architecture.html"><span class="pn-label">Next →</span><span class="pn-title">6. Application architecture</span></a></div>
+          </footer>
+        </article>
+        <aside class="toc" aria-label="On this page"><div class="toc-title">On this page</div><a href="#51-the-options" class="">5.1 The options</a>
+<a href="#52-hydration" class="">5.2 Hydration</a>
+<a href="#53-how-to-choose" class="">5.3 How to choose</a>
+<a href="#54-rendering-interview-questions" class="">5.4 Rendering interview questions</a>
+<a href="#55-seo-for-web-apps-in-depth" class="">5.5 SEO for web apps in depth</a></aside>
+        
+    </main>
+  </div>
+
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/nav.js"></script>
+  <script src="../assets/diagrams.js"></script>
+</body>
+</html>

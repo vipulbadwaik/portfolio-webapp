@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>22. React performance — JavaScript &amp; React Guide</title>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <script>
+    (function(){
+      var t = localStorage.getItem('js-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+</head>
+<body data-chapter="22-react-performance">
+  <div class="reading-progress" id="reading-progress"></div>
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Toggle menu">☰</button>
+    <a class="topbar-brand" href="../index.html">
+      <span class="brand-badge">JS</span>
+      <span>JavaScript &amp; React · SDE-2</span>
+    </a>
+    <div class="topbar-spacer"></div>
+    <button class="search-trigger js-open-search" type="button" aria-label="Search chapters and diagrams">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Search chapters &amp; diagrams...</span>
+      <kbd>/</kbd>
+    </button>
+    <button class="icon-btn" id="theme-toggle" type="button">🌙 Dark</button>
+  </header>
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+  <div class="shell">
+    <nav class="sidebar" id="sidebar" aria-label="Chapters"></nav>
+    <main class="main">
+        <article class="article">
+          <div class="chapter-meta"><span class="pill">Chapter 22 of 31</span><span class="pill pill-muted">React Deep Dive</span><span class="pill pill-muted">⏱ 2 min read</span></div>
+          <h1>22. React performance</h1>
+          <h3 id="221-why-components-re-render-and-how-to-stop-unnecessary-ones">22.1 Why components re-render (and how to stop unnecessary ones)<a class="heading-anchor" href="#221-why-components-re-render-and-how-to-stop-unnecessary-ones" aria-label="Link to section">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>Cause</th><th>Fix</th></tr></thead><tbody><tr><td>Parent re-renders</td><td><code>React.memo(Child)</code> if props are stable; move state down; pass children as props (they keep identity)</td></tr><tr><td>New object/array/function props every render</td><td><code>useMemo</code>/<code>useCallback</code>, define constants outside the component</td></tr><tr><td>Context value changes</td><td>Memoize value; split contexts; selectors via stores</td></tr><tr><td>Store subscriptions too broad</td><td>Select only needed fields</td></tr><tr><td>State lifted too high</td><td>Colocate state where it is used</td></tr><tr><td>Expensive render work</td><td><code>useMemo</code>, virtualization, move work to workers</td></tr></tbody></table></div>
+<p><strong><code>React.memo</code></strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">jsx</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">const</span> Row = React.memo(<span class="tok-kw">function</span> Row({ item, onSelect }) { <span class="tok-kw">return</span> &lt;li onClick={() =&gt; onSelect(item.id)}&gt;{item.name}&lt;/li&gt;; });
+<span class="tok-cm">// parent</span>
+<span class="tok-kw">const</span> onSelect = useCallback((id) =&gt; setSelected(id), []);
+{items.map(i =&gt; &lt;Row key={i.id} item={i} onSelect={onSelect} /&gt;)}</code></pre></div>
+<p><code>React.memo</code> does a shallow props comparison; if any prop is a new object each render, it does not help.</p>
+<p><strong>&quot;Move state down&quot; trick (no memo needed)</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">jsx</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-cm">// Before: typing re-renders ExpensiveTree</span>
+<span class="tok-kw">function</span> Page() { <span class="tok-kw">const</span> [text, setText] = useState(<span class="tok-str">&#x27;&#x27;</span>); <span class="tok-kw">return</span> &lt;&gt;&lt;input value={text} onChange={e =&gt; setText(e.target.value)} /&gt;&lt;ExpensiveTree /&gt;&lt;/&gt;; }
+<span class="tok-cm">// After: isolate state in its own component</span>
+<span class="tok-kw">function</span> SearchInput() { <span class="tok-kw">const</span> [text, setText] = useState(<span class="tok-str">&#x27;&#x27;</span>); <span class="tok-kw">return</span> &lt;input value={text} onChange={e =&gt; setText(e.target.value)} /&gt;; }
+<span class="tok-kw">function</span> Page() { <span class="tok-kw">return</span> &lt;&gt;&lt;SearchInput /&gt;&lt;ExpensiveTree /&gt;&lt;/&gt;; }</code></pre></div>
+<h3 id="222-other-techniques">22.2 Other techniques<a class="heading-anchor" href="#222-other-techniques" aria-label="Link to section">#</a></h3>
+<ul>
+<li><strong>Virtualize</strong> long lists (react-window, TanStack Virtual).
+</li>
+<li><strong>Code split</strong> routes and heavy components with <code>lazy</code> + <code>Suspense</code>.
+</li>
+<li><strong>Transitions</strong> for expensive non-urgent updates; <code>useDeferredValue</code> for heavy children.
+</li>
+<li><strong>Debounce</strong> inputs that trigger heavy work.
+</li>
+<li><strong>Avoid layout thrashing</strong> in effects; batch DOM reads/writes.
+</li>
+<li><strong>Keys:</strong> stable keys avoid remounting.
+</li>
+<li><strong>Images:</strong> lazy-load, correct sizes.
+</li>
+<li><strong>Production build:</strong> development mode is much slower; profile production builds (<code>react-dom/profiling</code>).
+</li></ul>
+<h3 id="223-measuring">22.3 Measuring<a class="heading-anchor" href="#223-measuring" aria-label="Link to section">#</a></h3>
+<ul>
+<li>React DevTools <strong>Profiler</strong>: commits, render durations, &quot;why did this render&quot;.
+</li>
+<li>Chrome Performance panel for long tasks and layout.
+</li>
+<li><code>&lt;Profiler id=&quot;Feed&quot; onRender={...}&gt;</code> API for custom measurement.
+</li>
+<li>Web Vitals (INP especially) in production RUM.
+</li></ul>
+<hr>
+          <footer class="chapter-footer">
+            <div class="complete-row"><span>Finished revising this chapter? Track your progress across the guide.</span><button class="complete-btn" id="complete-chapter-btn" type="button">○ Mark chapter complete</button></div>
+            <div class="prev-next"><a class="pn-card prev" href="21-data-fetching-in-react.html"><span class="pn-label">← Previous</span><span class="pn-title">21. Data fetching in React</span></a><a class="pn-card next" href="23-forms-routing-nextjs.html"><span class="pn-label">Next →</span><span class="pn-title">23. Forms, routing &amp; Next.js</span></a></div>
+          </footer>
+        </article><aside class="toc" aria-label="On this page"><div class="toc-title">On this page</div><a href="#221-why-components-re-render-and-how-to-stop-unnecessary-ones" class="">22.1 Why components re-render (and how to stop unnecessary ones)</a>
+<a href="#222-other-techniques" class="">22.2 Other techniques</a>
+<a href="#223-measuring" class="">22.3 Measuring</a></aside></main>
+  </div>
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/nav.js"></script>
+  <script src="../assets/diagrams.js"></script>
+</body>
+</html>

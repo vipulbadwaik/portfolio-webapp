@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Caching, async &amp; resilience — Java, Spring Boot &amp; DB Guide</title>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <script>
+    (function(){
+      var t = localStorage.getItem('java-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+</head>
+<body data-chapter="15-caching-async-resilience">
+  <div class="reading-progress" id="reading-progress"></div>
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Toggle menu">☰</button>
+    <a class="topbar-brand" href="../index.html">
+      <span class="brand-badge">JVM</span>
+      <span>Java · Spring Boot · DB</span>
+    </a>
+    <div class="topbar-spacer"></div>
+    <button class="search-trigger js-open-search" type="button" aria-label="Search chapters and diagrams">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Search chapters &amp; diagrams...</span>
+      <kbd>/</kbd>
+    </button>
+    <button class="icon-btn" id="theme-toggle" type="button">🌙 Dark</button>
+  </header>
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+  <div class="shell">
+    <nav class="sidebar" id="sidebar" aria-label="Chapters"></nav>
+    <main class="main">
+        <article class="article">
+          <div class="chapter-meta"><span class="pill">Chapter 15 of 30</span><span class="pill pill-muted">Spring &amp; Spring Boot</span><span class="pill pill-muted">⏱ 2 min read</span></div>
+          <h1>15. Caching, async, scheduling, messaging, resilience</h1>
+          <h3 id="151-spring-cache">15.1 Spring Cache<a class="heading-anchor" href="#151-spring-cache" aria-label="Link to section">#</a></h3>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code>@EnableCaching
+@Configuration <span class="tok-kw">class</span> CacheConfig { <span class="tok-cm">/* Caffeine (local) or Redis (distributed) via spring-boot-starter-data-redis */</span> }
+
+@Service
+<span class="tok-kw">class</span> ProductService {
+    @Cacheable(cacheNames = <span class="tok-str">&quot;products&quot;</span>, key = <span class="tok-str">&quot;#id&quot;</span>, unless = <span class="tok-str">&quot;#result == null&quot;</span>)
+    <span class="tok-kw">public</span> ProductDto get(<span class="tok-kw">long</span> id) { <span class="tok-kw">return</span> repo.findById(id).map(mapper::toDto).orElse(<span class="tok-kw">null</span>); }
+
+    @CacheEvict(cacheNames = <span class="tok-str">&quot;products&quot;</span>, key = <span class="tok-str">&quot;#dto.id&quot;</span>)
+    @Transactional
+    <span class="tok-kw">public</span> ProductDto update(ProductDto dto) { ... }
+}</code></pre></div>
+<ul>
+<li>Same proxy limitations (self-invocation).
+</li>
+<li>Always set TTLs and size limits; local caches (Caffeine) are per instance (inconsistent across pods): use short TTLs or Redis for shared caches, plus invalidation events.
+</li>
+<li>Cache stampede protection: <code>@Cacheable(sync = true)</code> (per-instance lock).
+</li></ul>
+<h3 id="152-async-and-scheduled">15.2 <code>@Async</code> and <code>@Scheduled</code><a class="heading-anchor" href="#152-async-and-scheduled" aria-label="Link to section">#</a></h3>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code>@EnableAsync @EnableScheduling @Configuration
+<span class="tok-kw">class</span> AsyncConfig {
+    @Bean(name = <span class="tok-str">&quot;emailExecutor&quot;</span>)
+    ThreadPoolTaskExecutor emailExecutor() {
+        <span class="tok-kw">var</span> ex = <span class="tok-kw">new</span> ThreadPoolTaskExecutor();
+        ex.setCorePoolSize(<span class="tok-num">4</span>); ex.setMaxPoolSize(<span class="tok-num">8</span>); ex.setQueueCapacity(<span class="tok-num">500</span>);
+        ex.setThreadNamePrefix(<span class="tok-str">&quot;email-&quot;</span>); ex.initialize();
+        <span class="tok-kw">return</span> ex;
+    }
+}
+@Async(<span class="tok-str">&quot;emailExecutor&quot;</span>) <span class="tok-kw">public</span> CompletableFuture&lt;Void&gt; sendWelcome(String email) { ... }
+@Scheduled(cron = <span class="tok-str">&quot;0 0 2 * * *&quot;</span>, zone = <span class="tok-str">&quot;Asia/Kolkata&quot;</span>) <span class="tok-kw">public</span> <span class="tok-kw">void</span> nightlyCleanup() { ... }</code></pre></div>
+<ul>
+<li><code>@Async</code> without a configured executor may use a default that is not ideal; configure bounded pools.
+</li>
+<li>Exceptions in <code>void</code> async methods go to <code>AsyncUncaughtExceptionHandler</code>; return <code>CompletableFuture</code> to propagate.
+</li>
+<li><code>@Scheduled</code> runs on <strong>every instance</strong>: in multi-pod deployments, use a distributed lock (ShedLock) or a single scheduler service to avoid duplicate runs.
+</li></ul>
+<h3 id="153-messaging-with-kafka-spring-kafka">15.3 Messaging with Kafka (spring-kafka)<a class="heading-anchor" href="#153-messaging-with-kafka-spring-kafka" aria-label="Link to section">#</a></h3>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code>@Service
+@RequiredArgsConstructor
+<span class="tok-kw">class</span> OrderEventsPublisher {
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> KafkaTemplate&lt;String, OrderEvent&gt; kafka;
+    <span class="tok-kw">public</span> <span class="tok-kw">void</span> publish(OrderEvent e) { kafka.send(<span class="tok-str">&quot;orders&quot;</span>, e.orderId(), e); }   <span class="tok-cm">// key = orderId → ordering per order</span>
+}
+
+@Component
+<span class="tok-kw">class</span> InventoryListener {
+    @KafkaListener(topics = <span class="tok-str">&quot;orders&quot;</span>, groupId = <span class="tok-str">&quot;inventory-service&quot;</span>, concurrency = <span class="tok-str">&quot;3&quot;</span>)
+    <span class="tok-kw">public</span> <span class="tok-kw">void</span> onOrder(OrderEvent e, Acknowledgment ack) {
+        <span class="tok-kw">if</span> (processedRepo.existsById(e.eventId())) { ack.acknowledge(); <span class="tok-kw">return</span>; }   <span class="tok-cm">// idempotent consumer</span>
+        inventory.reserve(e);
+        processedRepo.save(<span class="tok-kw">new</span> ProcessedEvent(e.eventId()));
+        ack.acknowledge();                                                             <span class="tok-cm">// manual ack after processing</span>
+    }
+}</code></pre></div>
+<ul>
+<li>Configure retries and a dead-letter topic (<code>DefaultErrorHandler</code> + <code>DeadLetterPublishingRecoverer</code>).
+</li>
+<li>Use the outbox pattern for reliable publishing from DB transactions.
+</li>
+<li>Kafka concepts in depth: HLD guide, section 11.3.
+</li></ul>
+<h3 id="154-resilience4j-retries-circuit-breaker-bulkhead-rate-limiter-timeouts">15.4 Resilience4j (retries, circuit breaker, bulkhead, rate limiter, timeouts)<a class="heading-anchor" href="#154-resilience4j-retries-circuit-breaker-bulkhead-rate-limiter-timeouts" aria-label="Link to section">#</a></h3>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code>@CircuitBreaker(name = <span class="tok-str">&quot;inventory&quot;</span>, fallbackMethod = <span class="tok-str">&quot;inventoryFallback&quot;</span>)
+@Retry(name = <span class="tok-str">&quot;inventory&quot;</span>)
+@Bulkhead(name = <span class="tok-str">&quot;inventory&quot;</span>)
+<span class="tok-kw">public</span> Availability check(String sku) { <span class="tok-kw">return</span> inventoryClient.check(sku); }
+
+<span class="tok-kw">private</span> Availability inventoryFallback(String sku, Throwable t) { <span class="tok-kw">return</span> Availability.unknown(sku); }</code></pre></div>
+<div class="code-card"><div class="code-header"><span class="code-lang">yaml</span><button class="copy-btn" type="button">Copy</button></div><pre><code>resilience4j:
+  circuitbreaker:
+    instances:
+      inventory: { slidingWindowSize: <span class="tok-num">20</span>, failureRateThreshold: <span class="tok-num">50</span>, waitDurationInOpenState: 30s }
+  retry:
+    instances:
+      inventory: { maxAttempts: <span class="tok-num">3</span>, waitDuration: 200ms, enableExponentialBackoff: true }</code></pre></div>
+<ul>
+<li>Retry only idempotent operations; combine with timeouts; order of decorators matters (retry inside or outside the circuit breaker).
+</li></ul>
+<hr>
+          <footer class="chapter-footer">
+            <div class="complete-row"><span>Finished revising this chapter? Track your progress across the guide.</span><button class="complete-btn" id="complete-chapter-btn" type="button">○ Mark chapter complete</button></div>
+            <div class="prev-next"><a class="pn-card prev" href="14-spring-security.html"><span class="pn-label">← Previous</span><span class="pn-title">Spring Security</span></a><a class="pn-card next" href="16-testing-spring-apps.html"><span class="pn-label">Next →</span><span class="pn-title">Testing Spring apps</span></a></div>
+          </footer>
+        </article><aside class="toc" aria-label="On this page"><div class="toc-title">On this page</div><a href="#151-spring-cache" class="">15.1 Spring Cache</a>
+<a href="#152-async-and-scheduled" class="">15.2 @Async and @Scheduled</a>
+<a href="#153-messaging-with-kafka-spring-kafka" class="">15.3 Messaging with Kafka (spring-kafka)</a>
+<a href="#154-resilience4j-retries-circuit-breaker-bulkhead-rate-limiter-timeouts" class="">15.4 Resilience4j (retries, circuit breaker, bulkhead, rate limiter, timeouts)</a></aside></main>
+  </div>
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/nav.js"></script>
+  <script src="../assets/diagrams.js"></script>
+</body>
+</html>

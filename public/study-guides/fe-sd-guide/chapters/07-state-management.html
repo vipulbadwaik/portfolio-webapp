@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>7. State management — Frontend System Design Guide</title>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <script>
+    (function(){
+      var t = localStorage.getItem('fe-sd-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+</head>
+<body data-chapter="07-state-management">
+  <div class="reading-progress" id="reading-progress"></div>
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Toggle menu">☰</button>
+    <a class="topbar-brand" href="../index.html">
+      <span class="brand-badge">FE</span>
+      <span>Frontend System Design · SDE-2</span>
+    </a>
+    <div class="topbar-spacer"></div>
+    <button class="search-trigger js-open-search" type="button" aria-label="Search chapters and diagrams">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Search chapters &amp; diagrams...</span>
+      <kbd>/</kbd>
+    </button>
+    <button class="icon-btn" id="theme-toggle" type="button">🌙 Dark</button>
+  </header>
+
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+  <div class="shell">
+    <nav class="sidebar" id="sidebar" aria-label="Chapters"></nav>
+    <main class="main">
+      
+        <article class="article">
+          <div class="chapter-meta">
+            <span class="pill">Chapter 7 of 29</span>
+            <span class="pill pill-muted">Architecture, State &amp; Data</span>
+            <span class="pill pill-muted">⏱ 6 min read</span>
+            
+          </div>
+          <h1>7. State management</h1>
+          <h3 id="71-types-of-state-the-most-important-idea">7.1 Types of state (the most important idea)<a class="heading-anchor" href="#71-types-of-state-the-most-important-idea" aria-label="Link to section">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>Type</th><th>Examples</th><th>Where it should live</th></tr></thead><tbody><tr><td><strong>Local UI state</strong></td><td>Is the dropdown open, input text, hover</td><td><code>useState</code> in the component</td></tr><tr><td><strong>Shared UI state</strong></td><td>Theme, sidebar collapsed, current modal</td><td>Context or a small global store</td></tr><tr><td><strong>Server state (cached remote data)</strong></td><td>Feed posts, user profile, product list</td><td>Server-state library: TanStack Query, SWR, Apollo/Relay, RTK Query</td></tr><tr><td><strong>URL state</strong></td><td>Search query, filters, page, selected tab</td><td>URL query params / route (shareable, back button works)</td></tr><tr><td><strong>Form state</strong></td><td>Field values, validation errors, touched</td><td>Form library (React Hook Form, Formik) or local state</td></tr><tr><td><strong>Persistent client state</strong></td><td>Draft messages, preferences, offline queue</td><td>localStorage / IndexedDB + store</td></tr><tr><td><strong>Derived state</strong></td><td>Filtered list, totals, counts</td><td>Computed from other state (<code>useMemo</code>, selectors); <strong>do not store</strong></td></tr></tbody></table></div>
+<p><strong>Rule:</strong> most &quot;global state&quot; in older apps was actually server state. Use a server-state cache for remote data and keep the global store small.</p>
+<h3 id="72-server-state-libraries-tanstack-query-swr">7.2 Server-state libraries (TanStack Query / SWR)<a class="heading-anchor" href="#72-server-state-libraries-tanstack-query-swr" aria-label="Link to section">#</a></h3>
+<p>What they give you: caching by key, deduping identical requests, background refetch, stale-while-revalidate, retries, pagination and infinite queries, optimistic updates, cache invalidation, garbage collection, focus/reconnect refetch.</p>
+<div class="code-card"><div class="code-header"><span class="code-lang">tsx</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">function</span> useFeed() {
+  <span class="tok-kw">return</span> useInfiniteQuery({
+    queryKey: [<span class="tok-str">&#x27;feed&#x27;</span>],
+    queryFn: ({ pageParam, signal }) =&gt; api.getFeed({ cursor: pageParam, signal }),
+    initialPageParam: <span class="tok-kw">null</span> <span class="tok-kw">as</span> string | <span class="tok-kw">null</span>,
+    getNextPageParam: (last) =&gt; last.nextCursor ?? <span class="tok-kw">undefined</span>,
+    staleTime: 30_000,                       <span class="tok-cm">// consider fresh for 30 s</span>
+  });
+}
+
+<span class="tok-kw">function</span> useLikePost() {
+  <span class="tok-kw">const</span> qc = useQueryClient();
+  <span class="tok-kw">return</span> useMutation({
+    mutationFn: (postId: string) =&gt; api.like(postId),
+    onMutate: <span class="tok-kw">async</span> (postId) =&gt; {            <span class="tok-cm">// optimistic update</span>
+      <span class="tok-kw">await</span> qc.cancelQueries({ queryKey: [<span class="tok-str">&#x27;post&#x27;</span>, postId] });
+      <span class="tok-kw">const</span> prev = qc.getQueryData&lt;Post&gt;([<span class="tok-str">&#x27;post&#x27;</span>, postId]);
+      qc.setQueryData&lt;Post&gt;([<span class="tok-str">&#x27;post&#x27;</span>, postId], p =&gt; p &amp;&amp; { ...p, liked: <span class="tok-kw">true</span>, likeCount: p.likeCount + <span class="tok-num">1</span> });
+      <span class="tok-kw">return</span> { prev };
+    },
+    onError: (_err, postId, ctx) =&gt; qc.setQueryData([<span class="tok-str">&#x27;post&#x27;</span>, postId], ctx?.prev),   <span class="tok-cm">// rollback</span>
+    onSettled: (_d, _e, postId) =&gt; qc.invalidateQueries({ queryKey: [<span class="tok-str">&#x27;post&#x27;</span>, postId] }),
+  });
+}</code></pre></div>
+<h3 id="73-global-client-stores">7.3 Global client stores<a class="heading-anchor" href="#73-global-client-stores" aria-label="Link to section">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>Library</th><th>Model</th><th>Good for</th></tr></thead><tbody><tr><td>Redux Toolkit</td><td>Single store, actions, reducers, devtools, RTK Query for server state</td><td>Large apps needing strict patterns, time-travel debugging, many contributors</td></tr><tr><td>Zustand</td><td>Small hook-based store</td><td>Simple global state with minimal boilerplate</td></tr><tr><td>Jotai / Recoil</td><td>Atoms (fine-grained pieces of state)</td><td>Many independent pieces of state, fine-grained re-renders</td></tr><tr><td>MobX</td><td>Observable objects, automatic tracking</td><td>Complex domain models, OOP style</td></tr><tr><td>React Context</td><td>Dependency injection of values</td><td>Rarely changing values (theme, auth, locale); <strong>not</strong> for high-frequency updates (every consumer re-renders)</td></tr><tr><td>XState</td><td>State machines/statecharts</td><td>Complex flows (checkout wizard, media player, upload states)</td></tr></tbody></table></div>
+<h3 id="74-normalization">7.4 Normalization<a class="heading-anchor" href="#74-normalization" aria-label="Link to section">#</a></h3>
+<p>Store entities once, by ID, and reference them by ID elsewhere. Updating a user&#x27;s name updates every post that shows it.</p>
+<div class="code-card"><div class="code-header"><span class="code-lang">ts</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-cm">// Denormalized (bad for updates): author copied into every post</span>
+posts: [{ id: <span class="tok-str">&#x27;p1&#x27;</span>, author: { id: <span class="tok-str">&#x27;u1&#x27;</span>, name: <span class="tok-str">&#x27;Asha&#x27;</span> } }, { id: <span class="tok-str">&#x27;p2&#x27;</span>, author: { id: <span class="tok-str">&#x27;u1&#x27;</span>, name: <span class="tok-str">&#x27;Asha&#x27;</span> } }]
+
+<span class="tok-cm">// Normalized</span>
+<span class="tok-kw">type</span> State = {
+  users: { byId: Record&lt;string, User&gt; };
+  posts: { byId: Record&lt;string, Post&gt;; feedIds: string[] };   <span class="tok-cm">// Post has authorId</span>
+};</code></pre></div>
+<p>Libraries: Redux Toolkit <code>createEntityAdapter</code>, Apollo/Relay normalized caches (by <code>__typename</code> + <code>id</code>).</p>
+<h3 id="75-immutability-and-re-renders">7.5 Immutability and re-renders<a class="heading-anchor" href="#75-immutability-and-re-renders" aria-label="Link to section">#</a></h3>
+<ul>
+<li>React detects changes by reference. Mutating objects in place (<code>state.items.push(x)</code>) does not trigger re-renders and causes bugs. Create new objects (<code>[...items, x]</code>) or use Immer.
+</li>
+<li>Avoid unnecessary re-renders: split context by concern, select only the slice you need (<code>useStore(s =&gt; s.count)</code>), memoize expensive children (<code>React.memo</code>), keep state as low in the tree as possible (colocation).
+</li></ul>
+<h3 id="76-state-machines-for-ui-flows">7.6 State machines for UI flows<a class="heading-anchor" href="#76-state-machines-for-ui-flows" aria-label="Link to section">#</a></h3>
+<div class="code-card"><div class="code-header"><span class="code-lang">ts</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">type</span> UploadState =
+  | { status: <span class="tok-str">&#x27;idle&#x27;</span> }
+  | { status: <span class="tok-str">&#x27;uploading&#x27;</span>; progress: number }
+  | { status: <span class="tok-str">&#x27;paused&#x27;</span>; progress: number }
+  | { status: <span class="tok-str">&#x27;success&#x27;</span>; url: string }
+  | { status: <span class="tok-str">&#x27;error&#x27;</span>; message: string; retryable: boolean };</code></pre></div>
+<p>Modeling with a discriminated union (or XState) prevents impossible states like <code>isLoading &amp;&amp; isError</code> both true.</p>
+<h3 id="77-state-management-interview-questions">7.7 State management interview questions<a class="heading-anchor" href="#77-state-management-interview-questions" aria-label="Link to section">#</a></h3>
+<p><strong>Q1. Redux or React Query?</strong> Different problems. React Query manages server state (fetching, caching, syncing). Redux (or Zustand) manages client state. Many apps need only React Query + a little local/context state.</p>
+<p><strong>Q2. Why not put everything in Context?</strong> Every consumer re-renders when the context value changes. Fine for rarely changing values; for frequently changing state use a store with selectors.</p>
+<p><strong>Q3. What should go in the URL?</strong> Anything that defines what the user is looking at and should survive reload or be shareable: search query, filters, sort, page, selected item, tab.</p>
+<p><strong>Q4. How do you avoid inconsistent data when the same entity appears in several places?</strong> Normalize by ID in one cache; components read from the cache by ID; updates and real-time events update the single entity.</p>
+<p><strong>Q5. How do optimistic updates work and what can go wrong?</strong> Update the UI immediately, send the request, and roll back on failure. Risks: conflicting concurrent updates, server-side rejections, and ordering issues; reconcile with the server response and invalidate the cache afterwards.</p>
+<h3 id="78-forms-in-depth">7.8 Forms in depth<a class="heading-anchor" href="#78-forms-in-depth" aria-label="Link to section">#</a></h3>
+<p><strong>Controlled vs uncontrolled at scale:</strong> controlling every input with React state re-renders the whole form on each keystroke; large forms feel slow. React Hook Form uses uncontrolled inputs with refs and re-renders only what changes.</p>
+<p><strong>Validation layers</strong></p>
+<div class="table-wrap"><table><thead><tr><th>Layer</th><th>Example</th><th>Notes</th></tr></thead><tbody><tr><td>HTML constraints</td><td><code>required</code>, <code>type=&quot;email&quot;</code>, <code>minLength</code>, <code>pattern</code></td><td>Free, accessible, but limited messages</td></tr><tr><td>Schema validation (client)</td><td>Zod/Yup schema per form or step</td><td>Shared with the server where possible</td></tr><tr><td>Async validation</td><td>&quot;Username taken?&quot;</td><td>Debounce, cancel stale checks, show pending state</td></tr><tr><td>Server validation</td><td>Business rules, uniqueness, authorization</td><td>Always required; map server errors to fields</td></tr></tbody></table></div>
+<div class="code-card"><div class="code-header"><span class="code-lang">tsx</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">const</span> schema = z.object({
+  email: z.string().email(<span class="tok-str">&#x27;Enter a valid email&#x27;</span>),
+  password: z.string().min(<span class="tok-num">8</span>, <span class="tok-str">&#x27;At least 8 characters&#x27;</span>),
+  confirm: z.string(),
+}).refine(d =&gt; d.password === d.confirm, { path: [<span class="tok-str">&#x27;confirm&#x27;</span>], message: <span class="tok-str">&#x27;Passwords do not match&#x27;</span> });
+
+<span class="tok-kw">function</span> SignupForm() {
+  <span class="tok-kw">const</span> { register, handleSubmit, setError, formState: { errors, isSubmitting } } =
+    useForm&lt;z.infer&lt;<span class="tok-kw">typeof</span> schema&gt;&gt;({ resolver: zodResolver(schema), mode: <span class="tok-str">&#x27;onBlur&#x27;</span> });
+  <span class="tok-kw">const</span> onSubmit = <span class="tok-kw">async</span> (data: z.infer&lt;<span class="tok-kw">typeof</span> schema&gt;) =&gt; {
+    <span class="tok-kw">const</span> res = <span class="tok-kw">await</span> api.signup(data, { idempotencyKey: crypto.randomUUID() });
+    <span class="tok-kw">if</span> (res.fieldErrors) Object.entries(res.fieldErrors).forEach(([f, m]) =&gt; setError(f <span class="tok-kw">as</span> any, { message: m }));
+  };
+  <span class="tok-kw">return</span> (
+    &lt;form onSubmit={handleSubmit(onSubmit)} noValidate&gt;
+      &lt;label htmlFor=<span class="tok-str">&quot;email&quot;</span>&gt;Email&lt;/label&gt;
+      &lt;input id=<span class="tok-str">&quot;email&quot;</span> <span class="tok-kw">type</span>=<span class="tok-str">&quot;email&quot;</span> autoComplete=<span class="tok-str">&quot;email&quot;</span> aria-invalid={!!errors.email}
+             aria-describedby=<span class="tok-str">&quot;email-err&quot;</span> {...register(<span class="tok-str">&#x27;email&#x27;</span>)} /&gt;
+      {errors.email &amp;&amp; &lt;p id=<span class="tok-str">&quot;email-err&quot;</span> role=<span class="tok-str">&quot;alert&quot;</span>&gt;{errors.email.message}&lt;/p&gt;}
+      {<span class="tok-cm">/* password + confirm similarly */</span>}
+      &lt;button disabled={isSubmitting}&gt;{isSubmitting ? <span class="tok-str">&#x27;Creating…&#x27;</span> : <span class="tok-str">&#x27;Create account&#x27;</span>}&lt;/button&gt;
+    &lt;/form&gt;
+  );
+}</code></pre></div>
+<p><strong>UX rules:</strong> validate on blur (not on every keystroke) and on submit; show errors next to fields and a summary; focus the first invalid field; keep user input on errors; use <code>autocomplete</code> attributes so password managers and autofill work; never clear the form on server failure.</p>
+<p><strong>Double submit prevention:</strong> disable the button while submitting, ignore repeated submits in the handler, and send an idempotency key so retries are safe.</p>
+<p><strong>Autosave drafts:</strong> debounce saves (e.g., 1 s), show &quot;Saving…/Saved&quot;, handle conflicts with a version number, warn on navigation with unsaved changes (<code>beforeunload</code> and router blockers).</p>
+<p><strong>Production form bugs</strong></p>
+<ul>
+<li>Users double-click &quot;Pay&quot; and get charged twice → no disabled state and no idempotency key.
+</li>
+<li>Autofill (Chrome) does not trigger validation, so &quot;Next&quot; stays disabled → listen to <code>input</code>/<code>change</code> and validate on submit, not only on keypress.
+</li>
+<li>Typing lag in a 200-field form → controlled inputs re-rendering everything; switch to uncontrolled with field-level subscriptions.
+</li>
+<li>Number input with <code>type=&quot;number&quot;</code> loses leading zeros in phone numbers/OTP → use <code>type=&quot;tel&quot;</code> or <code>inputmode=&quot;numeric&quot;</code> with text.
+</li></ul>
+<hr>
+          <footer class="chapter-footer">
+            <div class="complete-row">
+              <span>Finished revising this chapter? Track your progress across the guide.</span>
+              <button class="complete-btn" id="complete-chapter-btn" type="button">○ Mark chapter complete</button>
+            </div>
+            <div class="prev-next"><a class="pn-card prev" href="06-application-architecture.html"><span class="pn-label">← Previous</span><span class="pn-title">6. Application architecture</span></a><a class="pn-card next" href="08-data-fetching-api-layer.html"><span class="pn-label">Next →</span><span class="pn-title">8. Data fetching &amp; API layer</span></a></div>
+          </footer>
+        </article>
+        <aside class="toc" aria-label="On this page"><div class="toc-title">On this page</div><a href="#71-types-of-state-the-most-important-idea" class="">7.1 Types of state (the most important idea)</a>
+<a href="#72-server-state-libraries-tanstack-query-swr" class="">7.2 Server-state libraries (TanStack Query / SWR)</a>
+<a href="#73-global-client-stores" class="">7.3 Global client stores</a>
+<a href="#74-normalization" class="">7.4 Normalization</a>
+<a href="#75-immutability-and-re-renders" class="">7.5 Immutability and re-renders</a>
+<a href="#76-state-machines-for-ui-flows" class="">7.6 State machines for UI flows</a>
+<a href="#77-state-management-interview-questions" class="">7.7 State management interview questions</a>
+<a href="#78-forms-in-depth" class="">7.8 Forms in depth</a></aside>
+        
+    </main>
+  </div>
+
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/nav.js"></script>
+  <script src="../assets/diagrams.js"></script>
+</body>
+</html>

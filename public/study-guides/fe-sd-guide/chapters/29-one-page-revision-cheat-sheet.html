@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>29. One-page revision cheat sheet — Frontend System Design Guide</title>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <script>
+    (function(){
+      var t = localStorage.getItem('fe-sd-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+</head>
+<body data-chapter="29-one-page-revision-cheat-sheet">
+  <div class="reading-progress" id="reading-progress"></div>
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Toggle menu">☰</button>
+    <a class="topbar-brand" href="../index.html">
+      <span class="brand-badge">FE</span>
+      <span>Frontend System Design · SDE-2</span>
+    </a>
+    <div class="topbar-spacer"></div>
+    <button class="search-trigger js-open-search" type="button" aria-label="Search chapters and diagrams">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Search chapters &amp; diagrams...</span>
+      <kbd>/</kbd>
+    </button>
+    <button class="icon-btn" id="theme-toggle" type="button">🌙 Dark</button>
+  </header>
+
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+  <div class="shell">
+    <nav class="sidebar" id="sidebar" aria-label="Chapters"></nav>
+    <main class="main">
+      
+        <article class="article">
+          <div class="chapter-meta">
+            <span class="pill">Chapter 29 of 29</span>
+            <span class="pill pill-muted">Decision Guide &amp; Prep</span>
+            <span class="pill pill-muted">⏱ 2 min read</span>
+            
+          </div>
+          <h1>29. One-page revision cheat sheet</h1>
+          <p><strong>RADIO:</strong> Requirements (devices, data size, real-time, offline, SEO, a11y, i18n) → Architecture (component tree, state ownership, rendering) → Data model (normalized entities, derived data) → Interface (APIs, pagination, real-time, component props) → Optimizations (performance, network, a11y, security, errors, monitoring).</p>
+<p><strong>Numbers:</strong> 16.7 ms frame budget (60 fps); long task &gt; 50 ms; LCP ≤ 2.5 s, INP ≤ 200 ms, CLS ≤ 0.1 (p75); touch targets ≥ 44 px; contrast 4.5:1; debounce search ~250 ms.</p>
+<p><strong>Defaults</strong></p>
+<ul>
+<li>Rendering: SSR/ISR for public pages, CSR for logged-in apps.
+</li>
+<li>Data: TanStack Query for server state, local state for UI, URL for filters, small store for global UI.
+</li>
+<li>Structure: feature-based folders.
+</li>
+<li>Performance:
+<ul>
+<li>Code split by route.
+</li>
+<li>Lazy-load images except the LCP image.
+</li>
+<li>AVIF/WebP with <code>srcset</code>.
+</li>
+<li>Virtualize lists over a few hundred items.
+</li>
+<li>Debounce input.
+</li>
+<li>Use Web Workers for heavy work.
+</li></ul>
+</li>
+<li>Real-time: WebSocket for chat, SSE for notifications, polling for rare updates.
+</li>
+<li>Security: HttpOnly cookies, CSP, sanitize HTML, check <code>postMessage</code> origin.
+</li>
+<li>Accessibility: semantic HTML first, focus management, WAI-ARIA patterns.
+</li>
+<li>Deploy: hashed assets with long cache; <code>index.html</code> revalidated and deployed last; keep old chunks.
+</li></ul>
+<p><strong>Always mention</strong></p>
+<ul>
+<li>Loading, empty, and error states.
+</li>
+<li>Race conditions and request cancellation.
+</li>
+<li>Optimistic updates and rollback.
+</li>
+<li>Slow networks and offline.
+</li>
+<li>Keyboard and screen readers.
+</li>
+<li>Large data sets.
+</li>
+<li>Multi-tab consistency.
+</li>
+<li>Version skew.
+</li>
+<li>RUM and error tracking.
+</li></ul>
+<p><strong>Phrases</strong></p>
+<ul>
+<li>&quot;Server data lives in a query cache; only UI state lives in components.&quot;
+</li>
+<li>&quot;I&#x27;ll keep filters in the URL so they are shareable and survive reload.&quot;
+</li>
+<li>&quot;This list can grow large, so I&#x27;ll virtualize it and paginate with cursors.&quot;
+</li>
+<li>&quot;To protect INP, the handler does the minimum and defers the rest with startTransition.&quot;
+</li>
+<li>&quot;I&#x27;ll measure this with RUM, segmented by release and device.&quot;
+</li></ul>
+          <footer class="chapter-footer">
+            <div class="complete-row">
+              <span>Finished revising this chapter? Track your progress across the guide.</span>
+              <button class="complete-btn" id="complete-chapter-btn" type="button">○ Mark chapter complete</button>
+            </div>
+            <div class="prev-next"><a class="pn-card prev" href="28-final-readiness-checklist.html"><span class="pn-label">← Previous</span><span class="pn-title">28. Final readiness checklist</span></a><a class="pn-card next" href="../index.html"><span class="pn-label">Finished!</span><span class="pn-title">Back to Dashboard</span></a></div>
+          </footer>
+        </article>
+        
+        
+    </main>
+  </div>
+
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/nav.js"></script>
+  <script src="../assets/diagrams.js"></script>
+</body>
+</html>

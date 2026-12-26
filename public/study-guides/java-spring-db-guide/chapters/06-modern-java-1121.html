@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Modern Java (11–21) — Java, Spring Boot &amp; DB Guide</title>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <script>
+    (function(){
+      var t = localStorage.getItem('java-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+</head>
+<body data-chapter="06-modern-java-1121">
+  <div class="reading-progress" id="reading-progress"></div>
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Toggle menu">☰</button>
+    <a class="topbar-brand" href="../index.html">
+      <span class="brand-badge">JVM</span>
+      <span>Java · Spring Boot · DB</span>
+    </a>
+    <div class="topbar-spacer"></div>
+    <button class="search-trigger js-open-search" type="button" aria-label="Search chapters and diagrams">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Search chapters &amp; diagrams...</span>
+      <kbd>/</kbd>
+    </button>
+    <button class="icon-btn" id="theme-toggle" type="button">🌙 Dark</button>
+  </header>
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+  <div class="shell">
+    <nav class="sidebar" id="sidebar" aria-label="Chapters"></nav>
+    <main class="main">
+        <article class="article">
+          <div class="chapter-meta"><span class="pill">Chapter 6 of 30</span><span class="pill pill-muted">Core Java &amp; JVM</span><span class="pill pill-muted">⏱ 2 min read</span></div>
+          <h1>6. Modern Java (11-21)</h1>
+          <div class="table-wrap"><table><thead><tr><th>Version</th><th>Features to know</th></tr></thead><tbody><tr><td>9</td><td>Modules (JPMS), <code>List.of</code>/<code>Map.of</code>, <code>Optional</code> improvements, <code>private</code> interface methods</td></tr><tr><td>10</td><td><code>var</code> for local variables</td></tr><tr><td>11 (LTS)</td><td><code>HttpClient</code>, <code>String</code> methods (<code>isBlank</code>, <code>strip</code>, <code>lines</code>, <code>repeat</code>), run single-file programs</td></tr><tr><td>14</td><td>Switch expressions (standard), helpful NullPointerException messages</td></tr><tr><td>15</td><td>Text blocks</td></tr><tr><td>16</td><td><strong>Records</strong>, pattern matching for <code>instanceof</code>, <code>Stream.toList()</code></td></tr><tr><td>17 (LTS)</td><td><strong>Sealed classes</strong>, strong encapsulation of JDK internals</td></tr><tr><td>21 (LTS)</td><td><strong>Virtual threads</strong>, <strong>pattern matching for switch</strong>, <strong>record patterns</strong>, sequenced collections (<code>getFirst</code>, <code>getLast</code>, <code>reversed</code>), generational ZGC</td></tr></tbody></table></div>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-cm">// Records: immutable data carriers with equals/hashCode/toString</span>
+<span class="tok-kw">public</span> <span class="tok-kw">record</span> Money(<span class="tok-kw">long</span> amountMinor, String currency) {
+    <span class="tok-kw">public</span> Money { <span class="tok-kw">if</span> (amountMinor &lt; <span class="tok-num">0</span>) <span class="tok-kw">throw</span> <span class="tok-kw">new</span> IllegalArgumentException(<span class="tok-str">&quot;negative&quot;</span>); }   <span class="tok-cm">// compact constructor</span>
+}
+
+<span class="tok-cm">// Sealed hierarchy + pattern matching switch (exhaustive, no default needed)</span>
+sealed <span class="tok-kw">interface</span> PaymentResult permits Success, Declined, Pending {}
+<span class="tok-kw">record</span> Success(String txnId) <span class="tok-kw">implements</span> PaymentResult {}
+<span class="tok-kw">record</span> Declined(String reason) <span class="tok-kw">implements</span> PaymentResult {}
+<span class="tok-kw">record</span> Pending(String reference) <span class="tok-kw">implements</span> PaymentResult {}
+
+String message(PaymentResult r) {
+    <span class="tok-kw">return</span> <span class="tok-kw">switch</span> (r) {
+        <span class="tok-kw">case</span> Success s   -&gt; <span class="tok-str">&quot;Paid: &quot;</span> + s.txnId();
+        <span class="tok-kw">case</span> Declined d  -&gt; <span class="tok-str">&quot;Declined: &quot;</span> + d.reason();
+        <span class="tok-kw">case</span> Pending(<span class="tok-kw">var</span> ref) -&gt; <span class="tok-str">&quot;Waiting for &quot;</span> + ref;   <span class="tok-cm">// record pattern</span>
+    };
+}
+
+<span class="tok-cm">// Text block</span>
+String json = <span class="tok-str">&quot;&quot;</span><span class="tok-str">&quot;
+    {&quot;</span>name<span class="tok-str">&quot;: &quot;</span>%s<span class="tok-str">&quot;, &quot;</span>active<span class="tok-str">&quot;: true}
+    &quot;</span><span class="tok-str">&quot;&quot;</span>.formatted(name);
+
+<span class="tok-cm">// var</span>
+<span class="tok-kw">var</span> orders = <span class="tok-kw">new</span> ArrayList&lt;Order&gt;();</code></pre></div>
+<p><strong>Virtual threads (Java 21)</strong></p>
+<ul>
+<li>Lightweight threads managed by the JVM (millions possible); blocking I/O parks the virtual thread and frees the carrier OS thread.
+</li>
+<li>Great for thread-per-request servers with lots of blocking I/O (JDBC, HTTP calls): simple blocking code with high concurrency.
+</li>
+<li>Spring Boot 3.2+: <code>spring.threads.virtual.enabled=true</code>.
+</li>
+<li>Cautions: do not pool virtual threads; <code>synchronized</code> blocks around blocking I/O could <strong>pin</strong> the carrier thread in Java 21-23 (prefer <code>ReentrantLock</code>; JDK 24 removed most pinning on <code>synchronized</code>); limits move elsewhere (DB connection pool size is still the bottleneck: use semaphores/bulkheads); <code>ThreadLocal</code> heavy usage multiplies memory.
+</li></ul>
+<hr>
+          <footer class="chapter-footer">
+            <div class="complete-row"><span>Finished revising this chapter? Track your progress across the guide.</span><button class="complete-btn" id="complete-chapter-btn" type="button">○ Mark chapter complete</button></div>
+            <div class="prev-next"><a class="pn-card prev" href="05-java-8-streams-lambdas.html"><span class="pn-label">← Previous</span><span class="pn-title">Java 8+ streams &amp; lambdas</span></a><a class="pn-card next" href="07-concurrency-in-depth.html"><span class="pn-label">Next →</span><span class="pn-title">Concurrency in depth</span></a></div>
+          </footer>
+        </article></main>
+  </div>
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/nav.js"></script>
+  <script src="../assets/diagrams.js"></script>
+</body>
+</html>

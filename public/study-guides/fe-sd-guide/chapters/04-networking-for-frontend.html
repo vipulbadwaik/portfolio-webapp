@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>4. Networking for frontend — Frontend System Design Guide</title>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <script>
+    (function(){
+      var t = localStorage.getItem('fe-sd-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+</head>
+<body data-chapter="04-networking-for-frontend">
+  <div class="reading-progress" id="reading-progress"></div>
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Toggle menu">☰</button>
+    <a class="topbar-brand" href="../index.html">
+      <span class="brand-badge">FE</span>
+      <span>Frontend System Design · SDE-2</span>
+    </a>
+    <div class="topbar-spacer"></div>
+    <button class="search-trigger js-open-search" type="button" aria-label="Search chapters and diagrams">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Search chapters &amp; diagrams...</span>
+      <kbd>/</kbd>
+    </button>
+    <button class="icon-btn" id="theme-toggle" type="button">🌙 Dark</button>
+  </header>
+
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+  <div class="shell">
+    <nav class="sidebar" id="sidebar" aria-label="Chapters"></nav>
+    <main class="main">
+      
+        <article class="article">
+          <div class="chapter-meta">
+            <span class="pill">Chapter 4 of 29</span>
+            <span class="pill pill-muted">Foundations &amp; Browser</span>
+            <span class="pill pill-muted">⏱ 3 min read</span>
+            
+          </div>
+          <h1>4. Networking for frontend</h1>
+          <h3 id="41-http-versions-and-what-they-mean-for-the-frontend">4.1 HTTP versions and what they mean for the frontend<a class="heading-anchor" href="#41-http-versions-and-what-they-mean-for-the-frontend" aria-label="Link to section">#</a></h3>
+<ul>
+<li><strong>HTTP/1.1:</strong> ~6 connections per origin; bundling and domain sharding were workarounds.
+</li>
+<li><strong>HTTP/2:</strong> multiplexing many requests over one connection; many small files are fine; domain sharding hurts.
+</li>
+<li><strong>HTTP/3 (QUIC):</strong> better on lossy mobile networks; connection migration.
+</li></ul>
+<h3 id="42-resource-hints">4.2 Resource hints<a class="heading-anchor" href="#42-resource-hints" aria-label="Link to section">#</a></h3>
+<div class="code-card"><div class="code-header"><span class="code-lang">html</span><button class="copy-btn" type="button">Copy</button></div><pre><code>&lt;link rel=<span class="tok-str">&quot;preconnect&quot;</span> href=<span class="tok-str">&quot;https://api.example.com&quot;</span> crossorigin&gt;   <span class="tok-cm">&lt;!-- DNS + TCP + TLS early --&gt;</span>
+&lt;link rel=<span class="tok-str">&quot;dns-prefetch&quot;</span> href=<span class="tok-str">&quot;https://cdn.example.com&quot;</span>&gt;             <span class="tok-cm">&lt;!-- DNS only, cheap --&gt;</span>
+&lt;link rel=<span class="tok-str">&quot;preload&quot;</span> href=<span class="tok-str">&quot;/fonts/inter.woff2&quot;</span> as=<span class="tok-str">&quot;font&quot;</span> type=<span class="tok-str">&quot;font/woff2&quot;</span> crossorigin&gt;  <span class="tok-cm">&lt;!-- needed now --&gt;</span>
+&lt;link rel=<span class="tok-str">&quot;preload&quot;</span> href=<span class="tok-str">&quot;/hero.avif&quot;</span> as=<span class="tok-str">&quot;image&quot;</span> fetchpriority=<span class="tok-str">&quot;high&quot;</span>&gt;
+&lt;link rel=<span class="tok-str">&quot;modulepreload&quot;</span> href=<span class="tok-str">&quot;/assets/app.js&quot;</span>&gt;                     <span class="tok-cm">&lt;!-- ES module + deps --&gt;</span>
+&lt;link rel=<span class="tok-str">&quot;prefetch&quot;</span> href=<span class="tok-str">&quot;/assets/checkout.js&quot;</span>&gt;                     <span class="tok-cm">&lt;!-- likely next navigation, low priority --&gt;</span></code></pre></div>
+<ul>
+<li><strong>preload:</strong> this page needs it soon (fonts, hero image, critical JS).
+</li>
+<li><strong>prefetch:</strong> a future navigation probably needs it.
+</li>
+<li><strong>fetchpriority=&quot;high&quot;/&quot;low&quot;</strong> on images and fetches to hint priority (LCP image high, below-the-fold low).
+</li>
+<li><strong>Speculation Rules API</strong> (Chromium): prefetch or prerender likely next pages.
+</li></ul>
+<h3 id="43-http-caching-for-frontend-assets">4.3 HTTP caching for frontend assets<a class="heading-anchor" href="#43-http-caching-for-frontend-assets" aria-label="Link to section">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>Asset</th><th>Header</th><th>Why</th></tr></thead><tbody><tr><td><code>index.html</code> (app shell)</td><td><code>Cache-Control: no-cache</code> (revalidate with ETag)</td><td>Always get the latest references to hashed assets</td></tr><tr><td>Hashed JS/CSS (<code>app.3f9a1c.js</code>)</td><td><code>Cache-Control: public, max-age=31536000, immutable</code></td><td>Content never changes for a URL</td></tr><tr><td>Images with versioned URLs</td><td>Long max-age</td><td>Same</td></tr><tr><td>API responses</td><td>Usually <code>no-store</code> or short <code>max-age</code> + <code>ETag</code>; <code>private</code> for user data</td><td>Freshness and privacy</td></tr></tbody></table></div>
+<p><strong>Cache busting:</strong> content hash in file names. Deploy new files, then update HTML. Keep old hashed files for a while so users with an old HTML can still load their chunks (see production scenario 3 in section 22).</p>
+<h3 id="44-compression-and-payload-size">4.4 Compression and payload size<a class="heading-anchor" href="#44-compression-and-payload-size" aria-label="Link to section">#</a></h3>
+<ul>
+<li>Text assets compressed with <strong>Brotli</strong> (better) or gzip at the CDN.
+</li>
+<li>Minify JS/CSS/HTML; remove source maps from public responses (upload them to the error tracker instead).
+</li>
+<li>API payloads: send only needed fields (GraphQL, sparse fieldsets), paginate, compress, avoid deeply nested duplication.
+</li></ul>
+<h3 id="45-cors-from-the-frontends-point-of-view">4.5 CORS from the frontend&#x27;s point of view<a class="heading-anchor" href="#45-cors-from-the-frontends-point-of-view" aria-label="Link to section">#</a></h3>
+<ul>
+<li>Browser blocks reading cross-origin responses unless the server sends <code>Access-Control-Allow-Origin</code>.
+</li>
+<li>Non-simple requests (JSON body, custom headers, PUT/DELETE) send an <strong>OPTIONS preflight</strong> first. Cache it with <code>Access-Control-Max-Age</code> or avoid it by serving the API from the same origin (reverse proxy <code>/api</code> → backend).
+</li>
+<li>Cookies cross-origin need <code>credentials: &#x27;include&#x27;</code> + <code>Access-Control-Allow-Credentials: true</code> + a specific origin (not <code>*</code>) + <code>SameSite=None; Secure</code> cookies.
+</li></ul>
+<h3 id="46-networking-interview-questions">4.6 Networking interview questions<a class="heading-anchor" href="#46-networking-interview-questions" aria-label="Link to section">#</a></h3>
+<p><strong>Q1. preload vs prefetch?</strong> Preload: high priority, for the current page. Prefetch: low priority, for a likely future navigation.</p>
+<p><strong>Q2. Why is domain sharding bad with HTTP/2?</strong> HTTP/2 multiplexes on one connection; extra domains add DNS/TLS costs and split prioritization.</p>
+<p><strong>Q3. How do you avoid CORS preflight latency?</strong> Serve the API on the same origin (proxy), use simple requests where possible, and cache preflights with <code>Access-Control-Max-Age</code>.</p>
+<p><strong>Q4. How should <code>index.html</code> be cached in an SPA?</strong> Revalidate every time (<code>no-cache</code> with ETag) or a very short TTL, while hashed assets are cached for a year.</p>
+<hr>
+          <footer class="chapter-footer">
+            <div class="complete-row">
+              <span>Finished revising this chapter? Track your progress across the guide.</span>
+              <button class="complete-btn" id="complete-chapter-btn" type="button">○ Mark chapter complete</button>
+            </div>
+            <div class="prev-next"><a class="pn-card prev" href="03-how-the-browser-works.html"><span class="pn-label">← Previous</span><span class="pn-title">3. How the browser works</span></a><a class="pn-card next" href="05-rendering-strategies.html"><span class="pn-label">Next →</span><span class="pn-title">5. Rendering strategies</span></a></div>
+          </footer>
+        </article>
+        <aside class="toc" aria-label="On this page"><div class="toc-title">On this page</div><a href="#41-http-versions-and-what-they-mean-for-the-frontend" class="">4.1 HTTP versions and what they mean for the frontend</a>
+<a href="#42-resource-hints" class="">4.2 Resource hints</a>
+<a href="#43-http-caching-for-frontend-assets" class="">4.3 HTTP caching for frontend assets</a>
+<a href="#44-compression-and-payload-size" class="">4.4 Compression and payload size</a>
+<a href="#45-cors-from-the-frontends-point-of-view" class="">4.5 CORS from the frontend&#x27;s point of view</a>
+<a href="#46-networking-interview-questions" class="">4.6 Networking interview questions</a></aside>
+        
+    </main>
+  </div>
+
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/nav.js"></script>
+  <script src="../assets/diagrams.js"></script>
+</body>
+</html>

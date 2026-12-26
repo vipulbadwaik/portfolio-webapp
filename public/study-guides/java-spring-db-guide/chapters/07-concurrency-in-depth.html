@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Concurrency in depth — Java, Spring Boot &amp; DB Guide</title>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <script>
+    (function(){
+      var t = localStorage.getItem('java-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+</head>
+<body data-chapter="07-concurrency-in-depth">
+  <div class="reading-progress" id="reading-progress"></div>
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Toggle menu">☰</button>
+    <a class="topbar-brand" href="../index.html">
+      <span class="brand-badge">JVM</span>
+      <span>Java · Spring Boot · DB</span>
+    </a>
+    <div class="topbar-spacer"></div>
+    <button class="search-trigger js-open-search" type="button" aria-label="Search chapters and diagrams">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Search chapters &amp; diagrams...</span>
+      <kbd>/</kbd>
+    </button>
+    <button class="icon-btn" id="theme-toggle" type="button">🌙 Dark</button>
+  </header>
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+  <div class="shell">
+    <nav class="sidebar" id="sidebar" aria-label="Chapters"></nav>
+    <main class="main">
+        <article class="article">
+          <div class="chapter-meta"><span class="pill">Chapter 7 of 30</span><span class="pill pill-muted">Core Java &amp; JVM</span><span class="pill pill-muted">⏱ 4 min read</span></div>
+          <h1>7. Concurrency in depth</h1>
+          <p>(Basics, classic problems, and code are in the LLD guide, section 7. This section adds depth for backend services.)</p>
+<h3 id="71-threads-and-thread-states">7.1 Threads and thread states<a class="heading-anchor" href="#71-threads-and-thread-states" aria-label="Link to section">#</a></h3>
+<p>States: <code>NEW → RUNNABLE ↔ BLOCKED (waiting for monitor) / WAITING (wait/join/park) / TIMED_WAITING (sleep, timed wait) → TERMINATED</code>. Thread dumps show these states; many threads <code>BLOCKED</code> on the same lock indicate contention.</p>
+<h3 id="72-the-java-memory-model-jmm-and-happens-before">7.2 The Java Memory Model (JMM) and happens-before<a class="heading-anchor" href="#72-the-java-memory-model-jmm-and-happens-before" aria-label="Link to section">#</a></h3>
+<p>Without synchronization, threads may see stale values or reordered writes (CPU caches, compiler reordering). The JMM defines <strong>happens-before</strong> rules that guarantee visibility:</p>
+<ul>
+<li>Unlocking a monitor happens-before every subsequent lock of the same monitor.
+</li>
+<li>A write to a <code>volatile</code> field happens-before every subsequent read of it.
+</li>
+<li><code>Thread.start()</code> happens-before actions in the started thread; actions in a thread happen-before another thread&#x27;s successful <code>join()</code>.
+</li>
+<li>Writes to <code>final</code> fields in a constructor are visible after the constructor finishes (if <code>this</code> did not escape).
+</li>
+<li>Completing a <code>Future</code> happens-before <code>get()</code> returns; putting into a concurrent collection happens-before taking from it.
+</li></ul>
+<h3 id="73-synchronized-vs-volatile-vs-atomics-vs-locks">7.3 <code>synchronized</code> vs <code>volatile</code> vs atomics vs locks<a class="heading-anchor" href="#73-synchronized-vs-volatile-vs-atomics-vs-locks" aria-label="Link to section">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>Tool</th><th>Guarantees</th><th>Use</th></tr></thead><tbody><tr><td><code>volatile</code></td><td>Visibility and ordering of a single variable; <strong>not</strong> atomicity of compound actions</td><td>Flags (<code>running</code>), publishing immutable objects, double-checked locking</td></tr><tr><td><code>synchronized</code></td><td>Mutual exclusion + visibility</td><td>Simple critical sections</td></tr><tr><td><code>AtomicInteger</code>/<code>AtomicLong</code>/<code>AtomicReference</code></td><td>Lock-free atomic updates via CAS</td><td>Counters, compare-and-set state machines</td></tr><tr><td><code>LongAdder</code></td><td>High-contention counters</td><td>Metrics counters</td></tr><tr><td><code>ReentrantLock</code></td><td>Mutual exclusion with <code>tryLock</code>, timeouts, fairness, conditions</td><td>Complex locking, avoid pinning virtual threads</td></tr><tr><td><code>ReentrantReadWriteLock</code> / <code>StampedLock</code></td><td>Many readers, one writer</td><td>Read-heavy shared state</td></tr></tbody></table></div>
+<h3 id="74-executors-and-thread-pools">7.4 Executors and thread pools<a class="heading-anchor" href="#74-executors-and-thread-pools" aria-label="Link to section">#</a></h3>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code>ExecutorService pool = <span class="tok-kw">new</span> ThreadPoolExecutor(
+    <span class="tok-num">16</span>, <span class="tok-num">32</span>,                                   <span class="tok-cm">// core and max threads</span>
+    <span class="tok-num">60</span>, TimeUnit.SECONDS,                     <span class="tok-cm">// keep-alive for extra threads</span>
+    <span class="tok-kw">new</span> ArrayBlockingQueue&lt;&gt;(<span class="tok-num">1000</span>),           <span class="tok-cm">// BOUNDED queue</span>
+    <span class="tok-kw">new</span> ThreadFactoryBuilder().setNameFormat(<span class="tok-str">&quot;order-worker-%d&quot;</span>).build(),   <span class="tok-cm">// Guava; or a custom ThreadFactory</span>
+    <span class="tok-kw">new</span> ThreadPoolExecutor.CallerRunsPolicy() <span class="tok-cm">// backpressure when saturated</span>
+);</code></pre></div>
+<ul>
+<li><code>Executors.newFixedThreadPool</code> uses an <strong>unbounded</strong> queue (memory risk under load); <code>newCachedThreadPool</code> can create unbounded threads. Prefer explicit <code>ThreadPoolExecutor</code> for servers.
+</li>
+<li>Thread pool sizing: CPU-bound ≈ number of cores; I/O-bound ≈ cores × (1 + wait time / compute time), limited by downstream capacity (DB pool).
+</li>
+<li>Always name threads (debuggable thread dumps) and handle exceptions (tasks submitted with <code>submit</code> hide exceptions inside the <code>Future</code>).
+</li>
+<li>Shut down gracefully: <code>shutdown()</code>, <code>awaitTermination</code>, then <code>shutdownNow()</code>.
+</li></ul>
+<h3 id="75-completablefuture">7.5 CompletableFuture<a class="heading-anchor" href="#75-completablefuture" aria-label="Link to section">#</a></h3>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code>CompletableFuture&lt;User&gt; user = CompletableFuture.supplyAsync(() -&gt; userClient.get(id), ioPool);
+CompletableFuture&lt;List&lt;Order&gt;&gt; orders = CompletableFuture.supplyAsync(() -&gt; orderClient.list(id), ioPool);
+
+Profile profile = user.thenCombine(orders, Profile::<span class="tok-kw">new</span>)
+    .orTimeout(<span class="tok-num">2</span>, TimeUnit.SECONDS)
+    .exceptionally(ex -&gt; Profile.fallback(id))
+    .join();
+
+CompletableFuture&lt;Void&gt; all = CompletableFuture.allOf(f1, f2, f3);</code></pre></div>
+<ul>
+<li><code>thenApply</code> (sync transform), <code>thenCompose</code> (chain another async call, flattens), <code>thenCombine</code> (combine two), <code>allOf</code>/<code>anyOf</code>, <code>exceptionally</code>/<code>handle</code>/<code>whenComplete</code>.
+</li>
+<li>Always pass an executor for blocking work (default is the common ForkJoinPool).
+</li></ul>
+<h3 id="76-threadlocal">7.6 ThreadLocal<a class="heading-anchor" href="#76-threadlocal" aria-label="Link to section">#</a></h3>
+<ul>
+<li>Per-thread variables (request context, MDC logging, transaction context in Spring).
+</li>
+<li><strong>In thread pools, always <code>remove()</code></strong> after use, otherwise values leak to the next task (wrong user context, memory leaks).
+</li></ul>
+<h3 id="77-common-concurrency-issues-in-services">7.7 Common concurrency issues in services<a class="heading-anchor" href="#77-common-concurrency-issues-in-services" aria-label="Link to section">#</a></h3>
+<ul>
+<li>Race conditions on shared mutable singletons (Spring beans are singletons: never keep request state in fields).
+</li>
+<li>Deadlocks (inconsistent lock order, DB + JVM lock combinations).
+</li>
+<li>Thread pool exhaustion (blocking calls without timeouts).
+</li>
+<li>Lost updates in the DB (two requests read-modify-write the same row; use optimistic locking or atomic updates).
+</li></ul>
+<h3 id="78-concurrency-interview-questions">7.8 Concurrency interview questions<a class="heading-anchor" href="#78-concurrency-interview-questions" aria-label="Link to section">#</a></h3>
+<p><strong>Q1. volatile vs synchronized?</strong> <code>volatile</code> ensures visibility and ordering of one variable but not atomicity of compound operations; <code>synchronized</code> provides mutual exclusion and visibility.</p>
+<p><strong>Q2. Why is <code>count++</code> not thread-safe even with volatile?</strong> It is read-modify-write (three steps); two threads can read the same value. Use <code>AtomicInteger</code> or a lock.</p>
+<p><strong>Q3. Why are Spring singleton beans a concurrency risk?</strong> One instance serves all requests concurrently; mutable instance fields become shared state. Keep beans stateless or use thread-safe structures.</p>
+<p><strong>Q4. How do you size a thread pool?</strong> CPU-bound: about the number of cores. I/O-bound: more threads, based on wait/compute ratio, capped by downstream limits; measure under load.</p>
+<p><strong>Q5. What are virtual threads and when would you use them?</strong> JVM-managed lightweight threads enabling thread-per-request with blocking I/O at high concurrency. Use for I/O-heavy servers; still limit access to scarce resources like DB connections.</p>
+<hr>
+          <footer class="chapter-footer">
+            <div class="complete-row"><span>Finished revising this chapter? Track your progress across the guide.</span><button class="complete-btn" id="complete-chapter-btn" type="button">○ Mark chapter complete</button></div>
+            <div class="prev-next"><a class="pn-card prev" href="06-modern-java-1121.html"><span class="pn-label">← Previous</span><span class="pn-title">Modern Java (11–21)</span></a><a class="pn-card next" href="08-jvm-tuning-troubleshooting.html"><span class="pn-label">Next →</span><span class="pn-title">JVM tuning &amp; troubleshooting</span></a></div>
+          </footer>
+        </article><aside class="toc" aria-label="On this page"><div class="toc-title">On this page</div><a href="#71-threads-and-thread-states" class="">7.1 Threads and thread states</a>
+<a href="#72-the-java-memory-model-jmm-and-happens-before" class="">7.2 The Java Memory Model (JMM) and happens-before</a>
+<a href="#73-synchronized-vs-volatile-vs-atomics-vs-locks" class="">7.3 synchronized vs volatile vs atomics vs locks</a>
+<a href="#74-executors-and-thread-pools" class="">7.4 Executors and thread pools</a>
+<a href="#75-completablefuture" class="">7.5 CompletableFuture</a>
+<a href="#76-threadlocal" class="">7.6 ThreadLocal</a>
+<a href="#77-common-concurrency-issues-in-services" class="">7.7 Common concurrency issues in services</a>
+<a href="#78-concurrency-interview-questions" class="">7.8 Concurrency interview questions</a></aside></main>
+  </div>
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/nav.js"></script>
+  <script src="../assets/diagrams.js"></script>
+</body>
+</html>

@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>11. Questions &amp; real-life scenarios — LLD SDE-2 Study Guide</title>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <script>
+    (function(){
+      var t = localStorage.getItem('lld-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+</head>
+<body data-chapter="11-questions-real-life-scenarios">
+  <div class="reading-progress" id="reading-progress"></div>
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Toggle menu">☰</button>
+    <a class="topbar-brand" href="../index.html">
+      <span class="brand-badge">LLD</span>
+      <span>Low-Level Design Guide · SDE-2</span>
+    </a>
+    <div class="topbar-spacer"></div>
+    <button class="search-trigger js-open-search" type="button" aria-label="Search chapters and diagrams">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Search chapters &amp; diagrams...</span>
+      <kbd>/</kbd>
+    </button>
+    <button class="icon-btn" id="theme-toggle" type="button">🌙 Dark</button>
+  </header>
+
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+  <div class="shell">
+    <nav class="sidebar" id="sidebar" aria-label="Chapters"></nav>
+    <main class="main">
+      
+        <article class="article">
+          <div class="chapter-meta">
+            <span class="pill">Chapter 11 of 16</span>
+            <span class="pill pill-muted">Interviews, Quality &amp; Prep</span>
+            <span class="pill pill-muted">⏱ 11 min read</span>
+            
+          </div>
+          <h1>11. Interview question bank and real-life scenarios</h1>
+          <h3 id="111-rapid-fire-theory-with-short-answers">11.1 Rapid-fire theory (with short answers)<a class="heading-anchor" href="#111-rapid-fire-theory-with-short-answers" aria-label="Link to section">#</a></h3>
+<ol>
+<li><strong>What is the difference between LLD and HLD?</strong> HLD covers services, databases, and scale. LLD covers classes, interfaces, relationships, and code structure inside one service.
+</li>
+<li><strong>Why do we use interfaces?</strong> To decouple callers from implementations, enable swapping and mocking, and support multiple inheritance of type.
+</li>
+<li><strong>What is coupling and cohesion?</strong> Coupling is how much modules depend on each other (want low). Cohesion is how related a module&#x27;s contents are (want high).
+</li>
+<li><strong>What is dependency injection?</strong> Supplying a class&#x27;s dependencies from outside, usually via the constructor, rather than creating them inside.
+</li>
+<li><strong>What is an anti-pattern you often see in LLD?</strong> God class, anemic domain model, overuse of Singleton, deep inheritance, magic strings.
+</li>
+<li><strong>How do you keep a design testable?</strong> Depend on interfaces, inject dependencies, avoid static and global state, keep methods small and pure.
+</li>
+<li><strong>Composition vs inheritance?</strong> Prefer composition. Use inheritance only for true &quot;is-a&quot; with Liskov-compliant subtypes.
+</li>
+<li><strong>How do you decide a class&#x27;s responsibilities?</strong> The class that owns the data should own the behavior that uses it (information expert).
+</li>
+<li><strong>How do you handle errors in your design?</strong> Custom exceptions for domain failures, validate at boundaries, fail fast, never swallow exceptions.
+</li>
+<li><strong>How do you design for extensibility without over-engineering?</strong> Abstract only the parts that are likely to vary. Start simple and refactor when a second case appears.
+</li>
+<li><strong>What is an idempotent operation?</strong> One that gives the same result if applied once or many times (important for retries).
+</li>
+<li><strong>What is the Law of Demeter?</strong> An object should only call methods of itself, its fields, its parameters, and objects it creates.
+</li>
+<li><strong>What is the difference between <code>==</code> and <code>equals</code> in Java?</strong> <code>==</code> compares references (or primitives). <code>equals</code> compares logical equality as defined by the class.
+</li>
+<li><strong>Why are <code>String</code>s immutable in Java?</strong> Safe sharing across threads, hash caching, security, string pool.
+</li>
+<li><strong>What is a functional interface?</strong> An interface with one abstract method, usable as a lambda target (<code>Runnable</code>, <code>Comparator</code>).
+</li></ol>
+<h3 id="112-design-x-questions-you-should-be-ready-to-answer">11.2 &quot;Design X&quot; questions you should be ready to answer<a class="heading-anchor" href="#112-design-x-questions-you-should-be-ready-to-answer" aria-label="Link to section">#</a></h3>
+<p>Parking Lot, Elevator, Vending Machine, ATM, LRU Cache, Tic-Tac-Toe, Chess, Snake and Ladder, Library, BookMyShow, Splitwise, Uber, Swiggy, Rate Limiter, Notification Service, Logger, KV store, Task scheduler, Pub/Sub, Hotel booking, Text editor, File system, Stock exchange.</p>
+<h3 id="113-extension-questions-to-prepare-for-any-design">11.3 Extension questions to prepare for any design<a class="heading-anchor" href="#113-extension-questions-to-prepare-for-any-design" aria-label="Link to section">#</a></h3>
+<ul>
+<li>&quot;A new vehicle/payment/channel type is added. What changes?&quot; (answer: add a class, no edits)
+</li>
+<li>&quot;Now two users do this at the same time. What breaks?&quot;
+</li>
+<li>&quot;How would you make this persistent?&quot; (introduce a repository interface; swap the in-memory map for a database)
+</li>
+<li>&quot;How would you scale this to many machines?&quot; (partition state by key, move shared state to a store, discuss consistency)
+</li>
+<li>&quot;How would you test this?&quot; (unit tests with mocked interfaces, concurrency tests with many threads and a latch)
+</li>
+<li>&quot;What if requirement Y changes often?&quot; (identify the extension point, put an interface there)
+</li>
+<li>&quot;What are the trade-offs of your design?&quot; (be ready to name at least two)
+</li></ul>
+<h3 id="114-behavioral-design-questions">11.4 Behavioral-design questions<a class="heading-anchor" href="#114-behavioral-design-questions" aria-label="Link to section">#</a></h3>
+<ul>
+<li>&quot;Tell me about a design you refactored. What smell triggered it?&quot;
+</li>
+<li>&quot;When did you choose not to use a pattern?&quot;
+</li>
+<li>&quot;Describe a concurrency bug you debugged.&quot;
+</li></ul>
+<h3 id="115-coding-round-habits">11.5 Coding-round habits<a class="heading-anchor" href="#115-coding-round-habits" aria-label="Link to section">#</a></h3>
+<ul>
+<li>Write the interfaces and enums first, then implementations.
+</li>
+<li>Name things by the domain.
+</li>
+<li>Add a <code>main</code> that demonstrates the flow with two or three scenarios, including a failure case.
+</li>
+<li>Keep each method short and say what it does as you write it.
+</li>
+<li>Mention what you would add with more time (tests, logging, persistence).
+</li></ul>
+<h3 id="116-real-life-lld-scenario-questions-with-answers">11.6 Real-life LLD scenario questions (with answers)<a class="heading-anchor" href="#116-real-life-lld-scenario-questions-with-answers" aria-label="Link to section">#</a></h3>
+<p>These come up as &quot;what would you do if...&quot; questions about code you or your team own. Answer with the <strong>problem → design fix → code-level change</strong>.</p>
+<h4 id="scenario-1-a-3000-line-orderservice-does-validation-pricing-payment-inventory-emails-and-logging-every-change-breaks-something">Scenario 1: A 3,000-line <code>OrderService</code> does validation, pricing, payment, inventory, emails, and logging. Every change breaks something.<a class="heading-anchor" href="#scenario-1-a-3000-line-orderservice-does-validation-pricing-payment-inventory-emails-and-logging-every-change-breaks-something" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Problem:</strong> violates Single Responsibility; high coupling; untestable.
+</li>
+<li><strong>Fix:</strong> split by responsibility: <code>OrderValidator</code>, <code>PricingService</code> (with <code>PricingStrategy</code>/<code>DiscountRule</code>s), <code>PaymentService</code> (behind <code>PaymentGateway</code>), <code>InventoryService</code>, and publish <code>OrderPlaced</code> events for emails/analytics (Observer). <code>OrderService</code> becomes a thin orchestrator.
+</li>
+<li><strong>How to do it safely:</strong> add characterization tests around current behavior first, extract one class at a time (Extract Class / Extract Method refactorings), keep the public API stable, ship in small PRs.
+</li></ul>
+<h4 id="scenario-2-product-wants-to-add-upi-and-wallet-payments-today-code-has-if-typeequalscard-else-if-netbanking-in-five-places">Scenario 2: Product wants to add UPI and wallet payments; today code has <code>if (type.equals(&quot;CARD&quot;)) ... else if (&quot;NETBANKING&quot;) ...</code> in five places.<a class="heading-anchor" href="#scenario-2-product-wants-to-add-upi-and-wallet-payments-today-code-has-if-typeequalscard-else-if-netbanking-in-five-places" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Fix:</strong> <code>interface PaymentMethod { PaymentResult pay(PaymentRequest r); }</code> with <code>CardPayment</code>, <code>UpiPayment</code>, <code>WalletPayment</code>; a <code>PaymentMethodFactory</code> (or a <code>Map&lt;PaymentType, PaymentMethod&gt;</code> injected by DI) chooses the implementation. Each third-party SDK gets an Adapter.
+</li>
+<li><strong>Result:</strong> adding a method = one new class plus registration (Open/Closed). The duplicated <code>if</code> chains disappear.
+</li></ul>
+<h4 id="scenario-3-unit-tests-are-flaky-because-of-a-singleton-configmanagergetinstance-and-new-date-calls-everywhere">Scenario 3: Unit tests are flaky because of a Singleton <code>ConfigManager.getInstance()</code> and <code>new Date()</code> calls everywhere.<a class="heading-anchor" href="#scenario-3-unit-tests-are-flaky-because-of-a-singleton-configmanagergetinstance-and-new-date-calls-everywhere" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Problem:</strong> hidden global state shared across tests, and time-dependent logic.
+</li>
+<li><strong>Fix:</strong> inject dependencies via constructors (<code>Config config</code>, <code>Clock clock</code>); keep a single instance in the DI container instead of a hand-made Singleton; use <code>Clock.fixed(...)</code> in tests.
+</li></ul>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">class</span> SubscriptionService {
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> Clock clock;
+    SubscriptionService(Clock clock) { <span class="tok-kw">this</span>.clock = clock; }
+    <span class="tok-kw">boolean</span> isExpired(Subscription s) { <span class="tok-kw">return</span> Instant.now(clock).isAfter(s.expiresAt()); }
+}
+<span class="tok-cm">// test: new SubscriptionService(Clock.fixed(Instant.parse(&quot;2025-01-01T00:00:00Z&quot;), ZoneOffset.UTC))</span></code></pre></div>
+<h4 id="scenario-4-in-production-two-users-occasionally-get-the-same-seat-the-same-coupon-the-last-item">Scenario 4: In production, two users occasionally get the same seat / the same coupon / the last item.<a class="heading-anchor" href="#scenario-4-in-production-two-users-occasionally-get-the-same-seat-the-same-coupon-the-last-item" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Problem:</strong> check-then-act race (<code>if (available) { book(); }</code>) across threads or servers.
+</li>
+<li><strong>Fix (single JVM):</strong> make check and update atomic: <code>synchronized</code> per seat, <code>ConcurrentHashMap.putIfAbsent</code>, or <code>AtomicInteger.compareAndSet</code>.
+</li>
+<li><strong>Fix (many servers):</strong> atomic DB operation: <code>UPDATE coupons SET used_by=? WHERE code=? AND used_by IS NULL</code> and check affected rows; or a unique constraint; or Redis <code>SET NX</code>. In-JVM locks do not help across servers.
+</li></ul>
+<h4 id="scenario-5-dates-in-reports-are-randomly-wrong-under-load">Scenario 5: Dates in reports are randomly wrong under load.<a class="heading-anchor" href="#scenario-5-dates-in-reports-are-randomly-wrong-under-load" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Cause:</strong> a shared static <code>SimpleDateFormat</code> (not thread-safe) used by many threads.
+</li>
+<li><strong>Fix:</strong> <code>java.time.format.DateTimeFormatter</code> (immutable and thread-safe), or a ThreadLocal formatter. Add a concurrency test.
+</li></ul>
+<h4 id="scenario-6-the-apps-memory-grows-until-outofmemoryerror-after-a-few-days">Scenario 6: The app&#x27;s memory grows until OutOfMemoryError after a few days.<a class="heading-anchor" href="#scenario-6-the-apps-memory-grows-until-outofmemoryerror-after-a-few-days" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Common LLD causes:</strong> static <code>Map</code> used as a cache without eviction; listeners/observers registered but never removed; <code>ThreadLocal</code> values never cleared in pooled threads; unbounded queues; holding large objects in sessions.
+</li>
+<li><strong>Fix:</strong> bounded caches (Caffeine with size/TTL), <code>unsubscribe</code> methods and weak references for listeners, <code>try/finally { threadLocal.remove(); }</code>, bounded queues with rejection policies; take a heap dump to find the biggest retainers.
+</li></ul>
+<h4 id="scenario-7-a-new-requirement-send-an-sms-when-an-order-ships-and-the-shipmentservice-already-calls-email-push-analytics-and-loyalty-points-directly">Scenario 7: A new requirement: &quot;send an SMS when an order ships&quot;, and the <code>ShipmentService</code> already calls email, push, analytics, and loyalty points directly.<a class="heading-anchor" href="#scenario-7-a-new-requirement-send-an-sms-when-an-order-ships-and-the-shipmentservice-already-calls-email-push-analytics-and-loyalty-points-directly" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Fix:</strong> publish a <code>ShipmentDispatched</code> domain event; each concern is an observer/listener (in-process event bus or a message queue). <code>ShipmentService</code> no longer knows about notification channels.
+</li>
+<li><strong>Trade-off:</strong> in-process events are simple but lost on crash; for reliability, use the outbox pattern and a queue.
+</li></ul>
+<h4 id="scenario-8-a-third-party-api-changes-its-response-format-and-breaks-code-in-20-places">Scenario 8: A third-party API changes its response format and breaks code in 20 places.<a class="heading-anchor" href="#scenario-8-a-third-party-api-changes-its-response-format-and-breaks-code-in-20-places" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Fix:</strong> wrap the API behind your own interface (Adapter / anti-corruption layer). Only the adapter knows the external format; the rest of the code uses your domain model. Add contract tests for the adapter.
+</li></ul>
+<h4 id="scenario-9-your-service-occasionally-hangs-thread-dumps-show-all-threads-waiting">Scenario 9: Your service occasionally hangs; thread dumps show all threads waiting.<a class="heading-anchor" href="#scenario-9-your-service-occasionally-hangs-thread-dumps-show-all-threads-waiting" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Possible causes:</strong> deadlock (two locks acquired in different orders), thread pool starvation (tasks waiting on other tasks in the same bounded pool), blocking I/O without timeouts, <code>synchronized</code> around a slow network call.
+</li>
+<li><strong>Fix:</strong> consistent lock ordering, <code>tryLock</code> with timeout, separate pools for dependent tasks, timeouts on every I/O call, never do I/O while holding a lock.
+</li></ul>
+<h4 id="scenario-10-retries-cause-duplicate-orders-when-the-client-times-out">Scenario 10: Retries cause duplicate orders when the client times out.<a class="heading-anchor" href="#scenario-10-retries-cause-duplicate-orders-when-the-client-times-out" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Fix:</strong> idempotency key per request stored with a unique constraint; the service returns the original result for a repeated key.
+</li></ul>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code>Order place(PlaceOrderRequest r) {
+    <span class="tok-kw">return</span> orderRepo.findByIdempotencyKey(r.idempotencyKey())
+        .orElseGet(() -&gt; orderRepo.insertIfAbsent(r.idempotencyKey(), newOrder(r)));   <span class="tok-cm">// unique index on the key</span>
+}</code></pre></div>
+<h4 id="scenario-11-the-order-class-has-public-setters-and-many-places-set-status-directly-to-invalid-values-delivered-before-paid">Scenario 11: The <code>Order</code> class has public setters, and many places set <code>status</code> directly to invalid values (DELIVERED before PAID).<a class="heading-anchor" href="#scenario-11-the-order-class-has-public-setters-and-many-places-set-status-directly-to-invalid-values-delivered-before-paid" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Fix:</strong> encapsulate transitions in the entity (or a State pattern): <code>order.markPaid()</code>, <code>order.ship()</code> that validate the current state and throw on illegal transitions; remove the public <code>setStatus</code>.
+</li></ul>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">enum</span> OrderStatus {
+    CREATED, PAID, SHIPPED, DELIVERED, CANCELLED;
+    <span class="tok-kw">private</span> <span class="tok-kw">static</span> <span class="tok-kw">final</span> Map&lt;OrderStatus, Set&lt;OrderStatus&gt;&gt; NEXT = Map.of(
+        CREATED, Set.of(PAID, CANCELLED), PAID, Set.of(SHIPPED, CANCELLED),
+        SHIPPED, Set.of(DELIVERED), DELIVERED, Set.of(), CANCELLED, Set.of());
+    <span class="tok-kw">boolean</span> canMoveTo(OrderStatus s) { <span class="tok-kw">return</span> NEXT.get(<span class="tok-kw">this</span>).contains(s); }
+}
+<span class="tok-kw">class</span> Order {
+    <span class="tok-kw">private</span> OrderStatus status = OrderStatus.CREATED;
+    <span class="tok-kw">void</span> moveTo(OrderStatus next) {
+        <span class="tok-kw">if</span> (!status.canMoveTo(next)) <span class="tok-kw">throw</span> <span class="tok-kw">new</span> IllegalStateException(status + <span class="tok-str">&quot; -&gt; &quot;</span> + next + <span class="tok-str">&quot; not allowed&quot;</span>);
+        status = next;
+    }
+}</code></pre></div>
+<h4 id="scenario-12-a-switch-on-an-enum-appears-in-15-classes-adding-a-new-enum-value-requires-editing-all-of-them">Scenario 12: A <code>switch</code> on an enum appears in 15 classes; adding a new enum value requires editing all of them.<a class="heading-anchor" href="#scenario-12-a-switch-on-an-enum-appears-in-15-classes-adding-a-new-enum-value-requires-editing-all-of-them" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Fix:</strong> move behavior into the enum (constant-specific methods) or into polymorphic classes (Strategy), so the new value carries its behavior.
+</li></ul>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">enum</span> Plan {
+    FREE    { <span class="tok-kw">long</span> monthlyPrice() { <span class="tok-kw">return</span> <span class="tok-num">0</span>; } <span class="tok-kw">int</span> maxProjects() { <span class="tok-kw">return</span> <span class="tok-num">3</span>; } },
+    PRO     { <span class="tok-kw">long</span> monthlyPrice() { <span class="tok-kw">return</span> <span class="tok-num">999</span>; } <span class="tok-kw">int</span> maxProjects() { <span class="tok-kw">return</span> <span class="tok-num">50</span>; } },
+    ENTERPRISE { <span class="tok-kw">long</span> monthlyPrice() { <span class="tok-kw">return</span> <span class="tok-num">9999</span>; } <span class="tok-kw">int</span> maxProjects() { <span class="tok-kw">return</span> Integer.MAX_VALUE; } };
+    <span class="tok-kw">abstract</span> <span class="tok-kw">long</span> monthlyPrice(); <span class="tok-kw">abstract</span> <span class="tok-kw">int</span> maxProjects();
+}</code></pre></div>
+<h4 id="scenario-13-logging-the-full-request-in-production-exposed-customers-card-numbers-and-passwords">Scenario 13: Logging the full request in production exposed customers&#x27; card numbers and passwords.<a class="heading-anchor" href="#scenario-13-logging-the-full-request-in-production-exposed-customers-card-numbers-and-passwords" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Fix:</strong> structured logging with explicit fields, a masking filter/decorator for sensitive fields, <code>toString()</code> on DTOs that excludes secrets, code review checklist and automated scanning.
+</li></ul>
+<h4 id="scenario-14-a-method-takes-9-parameters-several-of-them-booleans-createusername-email-true-false-null">Scenario 14: A method takes 9 parameters, several of them booleans (<code>createUser(name, email, true, false, null, ...)</code>).<a class="heading-anchor" href="#scenario-14-a-method-takes-9-parameters-several-of-them-booleans-createusername-email-true-false-null" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Fix:</strong> introduce a parameter object or Builder; replace booleans with enums or separate methods (<code>createAdmin(...)</code> vs <code>createGuest(...)</code>).
+</li></ul>
+<h4 id="scenario-15-you-need-the-same-caching-logging-and-metrics-around-30-repository-methods">Scenario 15: You need the same caching, logging, and metrics around 30 repository methods.<a class="heading-anchor" href="#scenario-15-you-need-the-same-caching-logging-and-metrics-around-30-repository-methods" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Fix:</strong> Decorator or Proxy (<code>CachingProductRepository implements ProductRepository</code> wrapping the real one), or AOP (Spring <code>@Cacheable</code>, aspects). Keeps cross-cutting concerns out of business logic.
+</li></ul>
+<h4 id="scenario-16-a-batch-job-processes-1m-records-and-takes-6-hours-single-threaded">Scenario 16: A batch job processes 1M records and takes 6 hours single-threaded.<a class="heading-anchor" href="#scenario-16-a-batch-job-processes-1m-records-and-takes-6-hours-single-threaded" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Fix:</strong> split work into chunks, process with a bounded <code>ExecutorService</code> (or parallel streams with a custom pool), make each chunk idempotent and checkpoint progress, use batch DB writes, apply backpressure (bounded queue between reader and workers).
+</li></ul>
+<h4 id="scenario-17-the-team-argues-whether-to-use-inheritance-premiumuser-extends-user-for-user-tiers">Scenario 17: The team argues whether to use inheritance (<code>PremiumUser extends User</code>) for user tiers.<a class="heading-anchor" href="#scenario-17-the-team-argues-whether-to-use-inheritance-premiumuser-extends-user-for-user-tiers" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Answer:</strong> tiers change at runtime (a user upgrades), so inheritance is wrong (an object cannot change its class). Use composition: <code>User</code> has a <code>Plan</code>/<code>MembershipPolicy</code> strategy that can be swapped.
+</li></ul>
+<h4 id="scenario-18-an-employee-object-is-used-as-a-hashmap-key-and-lookups-sometimes-fail-after-updates">Scenario 18: An <code>Employee</code> object is used as a <code>HashMap</code> key, and lookups sometimes fail after updates.<a class="heading-anchor" href="#scenario-18-an-employee-object-is-used-as-a-hashmap-key-and-lookups-sometimes-fail-after-updates" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Cause:</strong> <code>hashCode</code> depends on mutable fields that changed after insertion.
+</li>
+<li><strong>Fix:</strong> use an immutable ID as the key (<code>employeeId</code>), or make the key class immutable.
+</li></ul>
+<h4 id="scenario-19-a-null-pointer-exception-crashes-checkout-because-a-discount-can-be-missing">Scenario 19: A null pointer exception crashes checkout because a discount can be missing.<a class="heading-anchor" href="#scenario-19-a-null-pointer-exception-crashes-checkout-because-a-discount-can-be-missing" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Fix:</strong> validate at boundaries, use <code>Optional</code> for absent return values, the Null Object pattern (<code>NoDiscount implements Discount</code>), and constructors that enforce required fields (<code>Objects.requireNonNull</code>).
+</li></ul>
+<h4 id="scenario-20-you-must-support-both-an-in-memory-store-for-tests-and-postgresql-in-production">Scenario 20: You must support both an in-memory store for tests and PostgreSQL in production.<a class="heading-anchor" href="#scenario-20-you-must-support-both-an-in-memory-store-for-tests-and-postgresql-in-production" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Fix:</strong> Repository interface (<code>OrderRepository</code>) with <code>InMemoryOrderRepository</code> and <code>JdbcOrderRepository</code>; inject the right one by configuration (Dependency Inversion). Tests run fast without a database; integration tests cover the JDBC version.
+</li></ul>
+<h3 id="117-more-lld-interview-questions-by-topic-short-answers">11.7 More LLD interview questions by topic (short answers)<a class="heading-anchor" href="#117-more-lld-interview-questions-by-topic-short-answers" aria-label="Link to section">#</a></h3>
+<p><strong>Design and modeling</strong></p>
+<ol>
+<li><strong>How do you identify classes from a problem statement?</strong> Nouns become candidate classes/enums, verbs become methods, things that vary become interfaces, lifecycles become state machines.
+</li>
+<li><strong>When do you create an interface?</strong> When there are (or will clearly be) multiple implementations, or to decouple from an external system for testing.
+</li>
+<li><strong>What is an anemic domain model?</strong> Entities with only getters/setters while all logic lives in services. Moving behavior into entities improves encapsulation.
+</li>
+<li><strong>What is a value object?</strong> Defined only by its values, immutable (<code>Money</code>, <code>Address</code>, <code>DateRange</code>), compared by value.
+</li>
+<li><strong>How do you model money?</strong> A <code>Money</code> value object with amount in minor units (<code>long</code> paise) or <code>BigDecimal</code>, plus currency; never <code>double</code>.
+</li>
+<li><strong>How do you handle IDs?</strong> Generate them in a dedicated component (UUID or Snowflake), not inside random classes; keep them immutable.
+</li></ol>
+<p><strong>Extensibility</strong></p>
+<ol>
+<li><strong>How do you add a feature without modifying existing code?</strong> Extension points: Strategy, Decorator, Observer listeners, plugins registered in a map/factory.
+</li>
+<li><strong>What is the Open/Closed trade-off?</strong> Too many extension points add complexity. Add them where change is likely (based on requirements or history).
+</li>
+<li><strong>How do you design for a requirement that may come later?</strong> Do not build it (YAGNI), but avoid designs that make it impossible (for example, keep pricing behind an interface).
+</li></ol>
+<p><strong>Error handling and robustness</strong></p>
+<ol>
+<li><strong>Where should validation happen?</strong> At system boundaries (API layer, constructors of value objects) and for invariants inside entities.
+</li>
+<li><strong>Return null, Optional, or throw?</strong> <code>Optional</code> for &quot;may be absent&quot;, exceptions for invalid states or failures, never <code>null</code> collections (return empty ones).
+</li>
+<li><strong>What is fail-fast?</strong> Detect invalid state early and stop with a clear error instead of continuing with bad data.
+</li></ol>
+<p><strong>Concurrency</strong></p>
+<ol>
+<li><strong>Where do you put locks in an object model?</strong> On the smallest object that owns the shared state (per seat, per account), and keep critical sections short.
+</li>
+<li><strong><code>synchronized</code> method vs block?</strong> A block locks only the needed part and can use a private lock object (safer than locking <code>this</code>, which outsiders can also lock).
+</li>
+<li><strong>How do you test thread safety?</strong> Many threads hitting the same object, started together with a <code>CountDownLatch</code>, then assert invariants (no double booking, counts add up); repeat many times; use tools like jcstress for low-level cases.
+</li></ol>
+<p><strong>Testing</strong></p>
+<ol>
+<li><strong>Unit vs integration test?</strong> Unit tests one class with dependencies mocked; integration tests real components together (DB, HTTP).
+</li>
+<li><strong>What makes code hard to test?</strong> Static calls, <code>new</code> inside methods for dependencies, global state, time and randomness without injection, huge methods.
+</li>
+<li><strong>What is a test double?</strong> Stub (returns fixed data), mock (verifies interactions), fake (lightweight working implementation like an in-memory repo), spy (wraps a real object).
+</li></ol>
+<hr>
+          <footer class="chapter-footer">
+            <div class="complete-row">
+              <span>Finished revising this chapter? Track your progress across the guide.</span>
+              <button class="complete-btn" id="complete-chapter-btn" type="button">○ Mark chapter complete</button>
+            </div>
+            <div class="prev-next"><a class="pn-card prev" href="10-more-practice-problems.html"><span class="pn-label">← Previous</span><span class="pn-title">10. More practice problems</span></a><a class="pn-card next" href="12-code-quality-testing.html"><span class="pn-label">Next →</span><span class="pn-title">12. Code quality &amp; testing</span></a></div>
+          </footer>
+        </article>
+        <aside class="toc" aria-label="On this page"><div class="toc-title">On this page</div><a href="#111-rapid-fire-theory-with-short-answers" class="">11.1 Rapid-fire theory (with short answers)</a>
+<a href="#112-design-x-questions-you-should-be-ready-to-answer" class="">11.2 &quot;Design X&quot; questions you should be ready to answer</a>
+<a href="#113-extension-questions-to-prepare-for-any-design" class="">11.3 Extension questions to prepare for any design</a>
+<a href="#114-behavioral-design-questions" class="">11.4 Behavioral-design questions</a>
+<a href="#115-coding-round-habits" class="">11.5 Coding-round habits</a>
+<a href="#116-real-life-lld-scenario-questions-with-answers" class="">11.6 Real-life LLD scenario questions (with answers)</a>
+<a href="#scenario-1-a-3000-line-orderservice-does-validation-pricing-payment-inventory-emails-and-logging-every-change-breaks-something" class="toc-h4">Scenario 1: A 3,000-line OrderService does validation, pricing, payment, inventory, emails, and logging. Every change breaks something.</a>
+<a href="#scenario-2-product-wants-to-add-upi-and-wallet-payments-today-code-has-if-typeequalscard-else-if-netbanking-in-five-places" class="toc-h4">Scenario 2: Product wants to add UPI and wallet payments; today code has if (type.equals(&quot;CARD&quot;)) ... else if (&quot;NETBANKING&quot;) ... in five places.</a>
+<a href="#scenario-3-unit-tests-are-flaky-because-of-a-singleton-configmanagergetinstance-and-new-date-calls-everywhere" class="toc-h4">Scenario 3: Unit tests are flaky because of a Singleton ConfigManager.getInstance() and new Date() calls everywhere.</a>
+<a href="#scenario-4-in-production-two-users-occasionally-get-the-same-seat-the-same-coupon-the-last-item" class="toc-h4">Scenario 4: In production, two users occasionally get the same seat / the same coupon / the last item.</a>
+<a href="#scenario-5-dates-in-reports-are-randomly-wrong-under-load" class="toc-h4">Scenario 5: Dates in reports are randomly wrong under load.</a>
+<a href="#scenario-6-the-apps-memory-grows-until-outofmemoryerror-after-a-few-days" class="toc-h4">Scenario 6: The app&#x27;s memory grows until OutOfMemoryError after a few days.</a>
+<a href="#scenario-7-a-new-requirement-send-an-sms-when-an-order-ships-and-the-shipmentservice-already-calls-email-push-analytics-and-loyalty-points-directly" class="toc-h4">Scenario 7: A new requirement: &quot;send an SMS when an order ships&quot;, and the ShipmentService already calls email, push, analytics, and loyalty points directly.</a>
+<a href="#scenario-8-a-third-party-api-changes-its-response-format-and-breaks-code-in-20-places" class="toc-h4">Scenario 8: A third-party API changes its response format and breaks code in 20 places.</a>
+<a href="#scenario-9-your-service-occasionally-hangs-thread-dumps-show-all-threads-waiting" class="toc-h4">Scenario 9: Your service occasionally hangs; thread dumps show all threads waiting.</a>
+<a href="#scenario-10-retries-cause-duplicate-orders-when-the-client-times-out" class="toc-h4">Scenario 10: Retries cause duplicate orders when the client times out.</a>
+<a href="#scenario-11-the-order-class-has-public-setters-and-many-places-set-status-directly-to-invalid-values-delivered-before-paid" class="toc-h4">Scenario 11: The Order class has public setters, and many places set status directly to invalid values (DELIVERED before PAID).</a>
+<a href="#scenario-12-a-switch-on-an-enum-appears-in-15-classes-adding-a-new-enum-value-requires-editing-all-of-them" class="toc-h4">Scenario 12: A switch on an enum appears in 15 classes; adding a new enum value requires editing all of them.</a>
+<a href="#scenario-13-logging-the-full-request-in-production-exposed-customers-card-numbers-and-passwords" class="toc-h4">Scenario 13: Logging the full request in production exposed customers&#x27; card numbers and passwords.</a>
+<a href="#scenario-14-a-method-takes-9-parameters-several-of-them-booleans-createusername-email-true-false-null" class="toc-h4">Scenario 14: A method takes 9 parameters, several of them booleans (createUser(name, email, true, false, null, ...)).</a>
+<a href="#scenario-15-you-need-the-same-caching-logging-and-metrics-around-30-repository-methods" class="toc-h4">Scenario 15: You need the same caching, logging, and metrics around 30 repository methods.</a>
+<a href="#scenario-16-a-batch-job-processes-1m-records-and-takes-6-hours-single-threaded" class="toc-h4">Scenario 16: A batch job processes 1M records and takes 6 hours single-threaded.</a>
+<a href="#scenario-17-the-team-argues-whether-to-use-inheritance-premiumuser-extends-user-for-user-tiers" class="toc-h4">Scenario 17: The team argues whether to use inheritance (PremiumUser extends User) for user tiers.</a>
+<a href="#scenario-18-an-employee-object-is-used-as-a-hashmap-key-and-lookups-sometimes-fail-after-updates" class="toc-h4">Scenario 18: An Employee object is used as a HashMap key, and lookups sometimes fail after updates.</a>
+<a href="#scenario-19-a-null-pointer-exception-crashes-checkout-because-a-discount-can-be-missing" class="toc-h4">Scenario 19: A null pointer exception crashes checkout because a discount can be missing.</a>
+<a href="#scenario-20-you-must-support-both-an-in-memory-store-for-tests-and-postgresql-in-production" class="toc-h4">Scenario 20: You must support both an in-memory store for tests and PostgreSQL in production.</a>
+<a href="#117-more-lld-interview-questions-by-topic-short-answers" class="">11.7 More LLD interview questions by topic (short answers)</a></aside>
+        
+    </main>
+  </div>
+
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/nav.js"></script>
+  <script src="../assets/diagrams.js"></script>
+</body>
+</html>

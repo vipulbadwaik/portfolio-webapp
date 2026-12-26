@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>9. DOM, events &amp; browser APIs — JavaScript &amp; React Guide</title>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <script>
+    (function(){
+      var t = localStorage.getItem('js-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+</head>
+<body data-chapter="09-dom-events-browser-apis">
+  <div class="reading-progress" id="reading-progress"></div>
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Toggle menu">☰</button>
+    <a class="topbar-brand" href="../index.html">
+      <span class="brand-badge">JS</span>
+      <span>JavaScript &amp; React · SDE-2</span>
+    </a>
+    <div class="topbar-spacer"></div>
+    <button class="search-trigger js-open-search" type="button" aria-label="Search chapters and diagrams">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Search chapters &amp; diagrams...</span>
+      <kbd>/</kbd>
+    </button>
+    <button class="icon-btn" id="theme-toggle" type="button">🌙 Dark</button>
+  </header>
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+  <div class="shell">
+    <nav class="sidebar" id="sidebar" aria-label="Chapters"></nav>
+    <main class="main">
+        <article class="article">
+          <div class="chapter-meta"><span class="pill">Chapter 9 of 31</span><span class="pill pill-muted">JavaScript Core</span><span class="pill pill-muted">⏱ 2 min read</span><span class="pill pill-success">⚡ 1 animated diagram</span></div>
+          <h1>9. DOM, events, and browser APIs</h1>
+          <h3 id="91-event-propagation">9.1 Event propagation<a class="heading-anchor" href="#91-event-propagation" aria-label="Link to section">#</a></h3>
+<div class="diagram-mount" data-spec="{&quot;type&quot;: &quot;arch&quot;, &quot;title&quot;: &quot;DOM Event Propagation (Capture → Target → Bubble)&quot;, &quot;nodeW&quot;: 182, &quot;colGap&quot;: 64, &quot;rowGap&quot;: 42, &quot;nodes&quot;: [{&quot;id&quot;: &quot;cap&quot;, &quot;label&quot;: &quot;1. Capture Phase&quot;, &quot;sub&quot;: &quot;window → doc → body → parent&quot;, &quot;role&quot;: &quot;edge&quot;, &quot;col&quot;: 0, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;tgt&quot;, &quot;label&quot;: &quot;2. Target Phase&quot;, &quot;sub&quot;: &quot;Element actually clicked&quot;, &quot;role&quot;: &quot;cache&quot;, &quot;col&quot;: 1, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;bub&quot;, &quot;label&quot;: &quot;3. Bubble Phase&quot;, &quot;sub&quot;: &quot;parent → body → doc → window&quot;, &quot;role&quot;: &quot;service&quot;, &quot;col&quot;: 2, &quot;row&quot;: 0}], &quot;edges&quot;: [{&quot;from&quot;: &quot;cap&quot;, &quot;to&quot;: &quot;tgt&quot;, &quot;label&quot;: &quot;downward&quot;}, {&quot;from&quot;: &quot;tgt&quot;, &quot;to&quot;: &quot;bub&quot;, &quot;label&quot;: &quot;upward&quot;}], &quot;notes&quot;: [&quot;Event delegation listens once on a parent during the bubble phase for dynamic child items.&quot;], &quot;steps&quot;: [{&quot;nodes&quot;: [&quot;cap&quot;], &quot;edges&quot;: [], &quot;text&quot;: &quot;Events travel top-down from window through ancestors to the target (addEventListener with capture: true).&quot;}, {&quot;nodes&quot;: [&quot;tgt&quot;], &quot;edges&quot;: [0], &quot;text&quot;: &quot;Listeners attached directly on the clicked target element fire next.&quot;}, {&quot;nodes&quot;: [&quot;bub&quot;], &quot;edges&quot;: [1], &quot;text&quot;: &quot;Most events then bubble back upward unless stopPropagation() halts them.&quot;}]}" data-ascii="Capture phase: window → document → html → body → ... → parent
+Target phase:  the element clicked
+Bubble phase:  parent → ... → body → html → document → window"></div>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code>parent.addEventListener(<span class="tok-str">&#x27;click&#x27;</span>, h, { capture: <span class="tok-kw">true</span> });   <span class="tok-cm">// runs during capture</span>
+child.addEventListener(<span class="tok-str">&#x27;click&#x27;</span>, e =&gt; {
+  e.stopPropagation();     <span class="tok-cm">// stop further propagation</span>
+  e.preventDefault();      <span class="tok-cm">// stop default browser action (link navigation, form submit)</span>
+});</code></pre></div>
+<p>Some events do not bubble (<code>focus</code>, <code>blur</code>, <code>mouseenter</code>); use <code>focusin</code>/<code>focusout</code> for delegation.</p>
+<h3 id="92-event-delegation">9.2 Event delegation<a class="heading-anchor" href="#92-event-delegation" aria-label="Link to section">#</a></h3>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code>document.querySelector(<span class="tok-str">&#x27;#todo-list&#x27;</span>).addEventListener(<span class="tok-str">&#x27;click&#x27;</span>, (e) =&gt; {
+  <span class="tok-kw">const</span> btn = e.target.closest(<span class="tok-str">&#x27;button[data-action=&quot;delete&quot;]&#x27;</span>);
+  <span class="tok-kw">if</span> (!btn) <span class="tok-kw">return</span>;
+  deleteTodo(btn.closest(<span class="tok-str">&#x27;li&#x27;</span>).dataset.id);
+});</code></pre></div>
+<p>One listener handles all current and future items; less memory and setup. React uses delegation at the root container.</p>
+<h3 id="93-listener-options">9.3 Listener options<a class="heading-anchor" href="#93-listener-options" aria-label="Link to section">#</a></h3>
+<ul>
+<li><code>{ once: true }</code> auto-removes after the first call.
+</li>
+<li><code>{ passive: true }</code> promises not to call <code>preventDefault</code> (lets scrolling start immediately; important for <code>touchstart</code>, <code>wheel</code>).
+</li>
+<li><code>{ signal }</code> removes the listener when the AbortController aborts.
+</li></ul>
+<h3 id="94-dom-manipulation-essentials">9.4 DOM manipulation essentials<a class="heading-anchor" href="#94-dom-manipulation-essentials" aria-label="Link to section">#</a></h3>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">const</span> el = document.createElement(<span class="tok-str">&#x27;li&#x27;</span>);
+el.textContent = userInput;                 <span class="tok-cm">// safe (no HTML parsing)</span>
+<span class="tok-cm">// el.innerHTML = userInput;                // XSS risk</span>
+list.append(el);
+<span class="tok-kw">const</span> frag = document.createDocumentFragment();   <span class="tok-cm">// batch many inserts in one reflow</span>
+items.forEach(i =&gt; { <span class="tok-kw">const</span> li = document.createElement(<span class="tok-str">&#x27;li&#x27;</span>); li.textContent = i; frag.append(li); });
+list.append(frag);</code></pre></div>
+<ul>
+<li><code>textContent</code> vs <code>innerText</code>: <code>innerText</code> is layout-aware (slower, triggers reflow).
+</li>
+<li>Read layout properties (<code>offsetHeight</code>, <code>getBoundingClientRect</code>) sparingly.
+</li></ul>
+<h3 id="95-storage-fetch-and-other-apis">9.5 Storage, fetch, and other APIs<a class="heading-anchor" href="#95-storage-fetch-and-other-apis" aria-label="Link to section">#</a></h3>
+<ul>
+<li><code>localStorage</code>/<code>sessionStorage</code> (sync, small), <code>IndexedDB</code> (async, large), cookies (sent to server). Details in the Frontend System Design guide, section 11.
+</li>
+<li><code>fetch</code> does <strong>not reject on HTTP errors</strong> (404/500); check <code>res.ok</code>. It rejects only on network errors or abort.
+</li></ul>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">const</span> res = <span class="tok-kw">await</span> fetch(<span class="tok-str">&#x27;/api/items&#x27;</span>);
+<span class="tok-kw">if</span> (!res.ok) <span class="tok-kw">throw</span> <span class="tok-kw">new</span> Error(<span class="tok-str">`HTTP ${res.status}`</span>);
+<span class="tok-kw">const</span> data = <span class="tok-kw">await</span> res.json();</code></pre></div>
+<h3 id="96-dom-interview-questions">9.6 DOM interview questions<a class="heading-anchor" href="#96-dom-interview-questions" aria-label="Link to section">#</a></h3>
+<p><strong>Q1. Event bubbling vs capturing?</strong> Capturing goes from the window down to the target; bubbling goes from the target up. Listeners run in bubbling by default.</p>
+<p><strong>Q2. <code>stopPropagation</code> vs <code>preventDefault</code>?</strong> <code>stopPropagation</code> stops the event from reaching other elements; <code>preventDefault</code> stops the browser&#x27;s default action.</p>
+<p><strong>Q3. <code>e.target</code> vs <code>e.currentTarget</code>?</strong> <code>target</code> is the element where the event started; <code>currentTarget</code> is the element whose listener is running.</p>
+<p><strong>Q4. Why does <code>fetch</code> not throw on 500?</strong> It resolves whenever an HTTP response arrives; HTTP error status codes must be checked with <code>res.ok</code>/<code>res.status</code>.</p>
+<hr>
+          <footer class="chapter-footer">
+            <div class="complete-row"><span>Finished revising this chapter? Track your progress across the guide.</span><button class="complete-btn" id="complete-chapter-btn" type="button">○ Mark chapter complete</button></div>
+            <div class="prev-next"><a class="pn-card prev" href="08-memory-performance.html"><span class="pn-label">← Previous</span><span class="pn-title">8. Memory &amp; performance</span></a><a class="pn-card next" href="10-modules-tooling.html"><span class="pn-label">Next →</span><span class="pn-title">10. Modules &amp; tooling</span></a></div>
+          </footer>
+        </article><aside class="toc" aria-label="On this page"><div class="toc-title">On this page</div><a href="#91-event-propagation" class="">9.1 Event propagation</a>
+<a href="#92-event-delegation" class="">9.2 Event delegation</a>
+<a href="#93-listener-options" class="">9.3 Listener options</a>
+<a href="#94-dom-manipulation-essentials" class="">9.4 DOM manipulation essentials</a>
+<a href="#95-storage-fetch-and-other-apis" class="">9.5 Storage, fetch, and other APIs</a>
+<a href="#96-dom-interview-questions" class="">9.6 DOM interview questions</a></aside></main>
+  </div>
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/nav.js"></script>
+  <script src="../assets/diagrams.js"></script>
+</body>
+</html>

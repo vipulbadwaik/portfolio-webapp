@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>18. Responsive &amp; mobile web — Frontend System Design Guide</title>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <script>
+    (function(){
+      var t = localStorage.getItem('fe-sd-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+</head>
+<body data-chapter="18-responsive-mobile-web">
+  <div class="reading-progress" id="reading-progress"></div>
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Toggle menu">☰</button>
+    <a class="topbar-brand" href="../index.html">
+      <span class="brand-badge">FE</span>
+      <span>Frontend System Design · SDE-2</span>
+    </a>
+    <div class="topbar-spacer"></div>
+    <button class="search-trigger js-open-search" type="button" aria-label="Search chapters and diagrams">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Search chapters &amp; diagrams...</span>
+      <kbd>/</kbd>
+    </button>
+    <button class="icon-btn" id="theme-toggle" type="button">🌙 Dark</button>
+  </header>
+
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+  <div class="shell">
+    <nav class="sidebar" id="sidebar" aria-label="Chapters"></nav>
+    <main class="main">
+      
+        <article class="article">
+          <div class="chapter-meta">
+            <span class="pill">Chapter 18 of 29</span>
+            <span class="pill pill-muted">Performance, Security &amp; Quality</span>
+            <span class="pill pill-muted">⏱ 3 min read</span>
+            
+          </div>
+          <h1>18. Responsive and mobile web</h1>
+          <ul>
+<li><strong>Mobile-first CSS:</strong> base styles for small screens, <code>min-width</code> media queries for larger ones; container queries (<code>@container</code>) for component-level responsiveness.
+</li>
+<li><strong>Viewport meta tag:</strong> <code>&lt;meta name=&quot;viewport&quot; content=&quot;width=device-width, initial-scale=1&quot;&gt;</code>.
+</li>
+<li><strong>Flexible layouts:</strong> Flexbox and Grid, relative units (<code>rem</code>, <code>%</code>, <code>vw</code>), <code>clamp()</code> for fluid typography.
+</li>
+<li><strong>Touch:</strong> targets at least ~44×44 px (Apple) / 48×48 dp (Material); no hover-only interactions; pointer events for unified mouse/touch/pen.
+</li>
+<li><strong>Low-end devices:</strong> smaller JS bundles, less work on the main thread, avoid heavy animations; consider <strong>adaptive loading</strong> based on <code>navigator.connection.effectiveType</code>, <code>navigator.deviceMemory</code>, and <code>Save-Data</code> headers (serve lighter images/features).
+</li>
+<li><strong>Safe areas</strong> on notched devices (<code>env(safe-area-inset-*)</code>), 100vh issues on mobile browsers (use <code>dvh</code>/<code>svh</code>).
+</li>
+<li><strong>Virtual keyboard</strong> handling for forms; correct <code>inputmode</code> and <code>autocomplete</code> attributes.
+</li>
+<li><strong>Images:</strong> responsive <code>srcset</code>, art direction with <code>&lt;picture&gt;</code>.
+</li>
+<li><strong>Test</strong> on real devices and throttled networks (DevTools &quot;Slow 4G&quot;, CPU 4× slowdown).
+</li></ul>
+<p><strong>Q. How do you make a heavy dashboard usable on a low-end phone?</strong> Show a simplified mobile layout, load charts lazily, virtualize tables, reduce data per request, use Web Workers for computations, adaptive loading for slow connections, and measure INP on real devices.</p>
+<h3 id="181-mobile-browser-quirks-and-production-bugs-especially-ios-safari">18.1 Mobile browser quirks and production bugs (especially iOS Safari)<a class="heading-anchor" href="#181-mobile-browser-quirks-and-production-bugs-especially-ios-safari" aria-label="Link to section">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>Issue</th><th>Cause</th><th>Fix</th></tr></thead><tbody><tr><td>Full-height layouts cut off or jump on scroll</td><td><code>100vh</code> includes the area behind dynamic toolbars</td><td>Use <code>100dvh</code> / <code>100svh</code> / <code>100lvh</code>, or JS <code>visualViewport</code></td></tr><tr><td>Page zooms when focusing an input on iOS</td><td>Input font size below 16px</td><td>Use at least 16px font size on inputs</td></tr><tr><td>Fixed header jumps when the keyboard opens</td><td>Viewport resizing behavior</td><td><code>visualViewport</code> API, avoid <code>position: fixed</code> inside scrolling forms, test keyboard flows</td></tr><tr><td>Content under the notch/home indicator</td><td>No safe-area handling</td><td><code>viewport-fit=cover</code> + <code>env(safe-area-inset-*)</code> padding</td></tr><tr><td>Videos do not autoplay</td><td>Autoplay policies</td><td><code>muted playsinline autoplay</code>; start on user gesture</td></tr><tr><td>Hover menus unusable</td><td>No hover on touch</td><td>Tap to open, <code>@media (hover: hover)</code> for hover styles</td></tr><tr><td>Scroll janky with touch listeners</td><td>Non-passive listeners</td><td><code>{ passive: true }</code></td></tr><tr><td>300 ms tap delay (old)</td><td>Legacy double-tap zoom</td><td>Viewport meta with <code>width=device-width</code> removes it in modern browsers</td></tr><tr><td>Storage cleared after 7 days on Safari</td><td>ITP caps script-writable storage for sites without user interaction</td><td>Server-side persistence for important data; installed PWAs behave differently</td></tr><tr><td>In-app browsers (Instagram/WhatsApp/Facebook) break login or payments</td><td>Limited WebView features, popup blocking, cookie isolation</td><td>Detect and offer &quot;Open in browser&quot;, use redirects instead of popups</td></tr><tr><td>Pull-to-refresh fights custom gestures</td><td>Browser overscroll behavior</td><td><code>overscroll-behavior: contain</code> on scroll containers</td></tr></tbody></table></div>
+<hr>
+          <footer class="chapter-footer">
+            <div class="complete-row">
+              <span>Finished revising this chapter? Track your progress across the guide.</span>
+              <button class="complete-btn" id="complete-chapter-btn" type="button">○ Mark chapter complete</button>
+            </div>
+            <div class="prev-next"><a class="pn-card prev" href="17-observability-monitoring.html"><span class="pn-label">← Previous</span><span class="pn-title">17. Observability &amp; monitoring</span></a><a class="pn-card next" href="19-js-react-internals.html"><span class="pn-label">Next →</span><span class="pn-title">19. JS &amp; React internals</span></a></div>
+          </footer>
+        </article>
+        
+        
+    </main>
+  </div>
+
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/nav.js"></script>
+  <script src="../assets/diagrams.js"></script>
+</body>
+</html>

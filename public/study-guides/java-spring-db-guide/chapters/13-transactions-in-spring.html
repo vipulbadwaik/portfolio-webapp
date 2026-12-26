@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Transactions in Spring — Java, Spring Boot &amp; DB Guide</title>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <script>
+    (function(){
+      var t = localStorage.getItem('java-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+</head>
+<body data-chapter="13-transactions-in-spring">
+  <div class="reading-progress" id="reading-progress"></div>
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Toggle menu">☰</button>
+    <a class="topbar-brand" href="../index.html">
+      <span class="brand-badge">JVM</span>
+      <span>Java · Spring Boot · DB</span>
+    </a>
+    <div class="topbar-spacer"></div>
+    <button class="search-trigger js-open-search" type="button" aria-label="Search chapters and diagrams">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Search chapters &amp; diagrams...</span>
+      <kbd>/</kbd>
+    </button>
+    <button class="icon-btn" id="theme-toggle" type="button">🌙 Dark</button>
+  </header>
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+  <div class="shell">
+    <nav class="sidebar" id="sidebar" aria-label="Chapters"></nav>
+    <main class="main">
+        <article class="article">
+          <div class="chapter-meta"><span class="pill">Chapter 13 of 30</span><span class="pill pill-muted">Spring &amp; Spring Boot</span><span class="pill pill-muted">⏱ 3 min read</span></div>
+          <h1>13. Transactions in Spring</h1>
+          <h3 id="131-how-transactional-works">13.1 How <code>@Transactional</code> works<a class="heading-anchor" href="#131-how-transactional-works" aria-label="Link to section">#</a></h3>
+<ul>
+<li>Spring creates a proxy around the bean. On a call, the <code>TransactionInterceptor</code> gets a connection, begins a transaction, binds it to the current thread (<code>ThreadLocal</code>), invokes the method, then commits or rolls back.
+</li>
+<li>Works only through the proxy (no self-invocation, no private methods).
+</li></ul>
+<h3 id="132-rollback-rules">13.2 Rollback rules<a class="heading-anchor" href="#132-rollback-rules" aria-label="Link to section">#</a></h3>
+<ul>
+<li>By default, rollback happens on <strong>unchecked exceptions</strong> (<code>RuntimeException</code>, <code>Error</code>), <strong>not on checked exceptions</strong>.
+</li>
+<li>Configure: <code>@Transactional(rollbackFor = Exception.class)</code> or <code>noRollbackFor = ...</code>.
+</li>
+<li>Catching an exception inside the method and not rethrowing means the transaction <strong>commits</strong>.
+</li>
+<li><strong>&quot;Transaction silently rolled back because it has been marked as rollback-only&quot;</strong> (<code>UnexpectedRollbackException</code>): an inner <code>@Transactional</code> method (REQUIRED, same transaction) threw and marked the shared transaction rollback-only; the outer method caught the exception and tried to commit.
+</li></ul>
+<h3 id="133-propagation">13.3 Propagation<a class="heading-anchor" href="#133-propagation" aria-label="Link to section">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>Propagation</th><th>Behavior</th></tr></thead><tbody><tr><td><code>REQUIRED</code> (default)</td><td>Join existing transaction or start a new one</td></tr><tr><td><code>REQUIRES_NEW</code></td><td>Suspend the current transaction and start a new independent one (e.g., audit log that must persist even if the main transaction rolls back). Uses another connection.</td></tr><tr><td><code>NESTED</code></td><td>Savepoint within the current transaction (JDBC savepoints; partial rollback)</td></tr><tr><td><code>SUPPORTS</code></td><td>Join if exists, otherwise run without a transaction</td></tr><tr><td><code>NOT_SUPPORTED</code></td><td>Suspend and run without a transaction</td></tr><tr><td><code>MANDATORY</code></td><td>Must be called within an existing transaction, else exception</td></tr><tr><td><code>NEVER</code></td><td>Must not be called within a transaction</td></tr></tbody></table></div>
+<p><strong><code>REQUIRES_NEW</code> danger:</strong> each nested call holds an extra DB connection; under load this can exhaust the pool and deadlock the application (all threads waiting for a second connection).</p>
+<h3 id="134-isolation-and-other-attributes">13.4 Isolation and other attributes<a class="heading-anchor" href="#134-isolation-and-other-attributes" aria-label="Link to section">#</a></h3>
+<ul>
+<li><code>isolation = Isolation.READ_COMMITTED/REPEATABLE_READ/SERIALIZABLE</code> (default: the database default; PostgreSQL READ COMMITTED, MySQL InnoDB REPEATABLE READ).
+</li>
+<li><code>readOnly = true</code>: optimization hint (Hibernate flush mode, read replicas routing).
+</li>
+<li><code>timeout = 5</code> (seconds).
+</li></ul>
+<h3 id="135-transaction-best-practices">13.5 Transaction best practices<a class="heading-anchor" href="#135-transaction-best-practices" aria-label="Link to section">#</a></h3>
+<ul>
+<li>Put <code>@Transactional</code> on <strong>service</strong> methods (business operations), not controllers or repositories individually.
+</li>
+<li>Keep transactions <strong>short</strong>: never call slow external APIs (payments, emails) inside a DB transaction; it holds locks and connections.
+</li>
+<li>Publish events <strong>after commit</strong> (<code>@TransactionalEventListener(phase = AFTER_COMMIT)</code>) or use the <strong>outbox pattern</strong> to send messages reliably.
+</li>
+<li>Use optimistic locking (<code>@Version</code>) for concurrent edits; catch <code>OptimisticLockException</code> and retry or return 409.
+</li>
+<li>For &quot;check then insert&quot; races, rely on <strong>unique constraints</strong> and handle <code>DataIntegrityViolationException</code>.
+</li></ul>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code>@Service
+@RequiredArgsConstructor
+<span class="tok-kw">class</span> TransferService {
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> AccountRepository accounts;
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> ApplicationEventPublisher events;
+
+    @Transactional
+    <span class="tok-kw">public</span> <span class="tok-kw">void</span> transfer(<span class="tok-kw">long</span> fromId, <span class="tok-kw">long</span> toId, <span class="tok-kw">long</span> amount) {
+        <span class="tok-cm">// lock rows in a consistent order to avoid deadlocks</span>
+        <span class="tok-kw">long</span> first = Math.min(fromId, toId), second = Math.max(fromId, toId);
+        Account a = accounts.findByIdForUpdate(first).orElseThrow();
+        Account b = accounts.findByIdForUpdate(second).orElseThrow();
+        Account from = a.getId() == fromId ? a : b, to = from == a ? b : a;
+        from.debit(amount);                      <span class="tok-cm">// throws InsufficientFundsException (unchecked) → rollback</span>
+        to.credit(amount);
+        events.publishEvent(<span class="tok-kw">new</span> TransferCompleted(fromId, toId, amount));   <span class="tok-cm">// handled AFTER_COMMIT</span>
+    }
+}
+<span class="tok-kw">interface</span> AccountRepository <span class="tok-kw">extends</span> JpaRepository&lt;Account, Long&gt; {
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query(<span class="tok-str">&quot;select a from Account a where a.id = :id&quot;</span>)
+    Optional&lt;Account&gt; findByIdForUpdate(@Param(<span class="tok-str">&quot;id&quot;</span>) <span class="tok-kw">long</span> id);    <span class="tok-cm">// SELECT ... FOR UPDATE</span>
+}</code></pre></div>
+<h3 id="136-transaction-interview-questions">13.6 Transaction interview questions<a class="heading-anchor" href="#136-transaction-interview-questions" aria-label="Link to section">#</a></h3>
+<p><strong>Q1. Why doesn&#x27;t my <code>@Transactional</code> method roll back?</strong> The exception is checked (default no rollback), it was caught and swallowed, the method was called via self-invocation, it is private/final, or the bean is not Spring-managed.</p>
+<p><strong>Q2. REQUIRED vs REQUIRES_NEW?</strong> REQUIRED joins the current transaction; REQUIRES_NEW suspends it and runs in a separate transaction that commits or rolls back independently.</p>
+<p><strong>Q3. How do you send an email only if the transaction commits?</strong> <code>@TransactionalEventListener(phase = AFTER_COMMIT)</code> or the outbox pattern (write an outbox row in the same transaction; a relay sends it).</p>
+<p><strong>Q4. Optimistic vs pessimistic locking in JPA?</strong> Optimistic: <code>@Version</code> column checked on update; conflicts throw and you retry; good for low contention. Pessimistic: <code>SELECT ... FOR UPDATE</code> locks rows; good for high contention or critical counters; risk of blocking and deadlocks.</p>
+<hr>
+          <footer class="chapter-footer">
+            <div class="complete-row"><span>Finished revising this chapter? Track your progress across the guide.</span><button class="complete-btn" id="complete-chapter-btn" type="button">○ Mark chapter complete</button></div>
+            <div class="prev-next"><a class="pn-card prev" href="12-spring-data-jpa-hibernate.html"><span class="pn-label">← Previous</span><span class="pn-title">Spring Data JPA &amp; Hibernate</span></a><a class="pn-card next" href="14-spring-security.html"><span class="pn-label">Next →</span><span class="pn-title">Spring Security</span></a></div>
+          </footer>
+        </article><aside class="toc" aria-label="On this page"><div class="toc-title">On this page</div><a href="#131-how-transactional-works" class="">13.1 How @Transactional works</a>
+<a href="#132-rollback-rules" class="">13.2 Rollback rules</a>
+<a href="#133-propagation" class="">13.3 Propagation</a>
+<a href="#134-isolation-and-other-attributes" class="">13.4 Isolation and other attributes</a>
+<a href="#135-transaction-best-practices" class="">13.5 Transaction best practices</a>
+<a href="#136-transaction-interview-questions" class="">13.6 Transaction interview questions</a></aside></main>
+  </div>
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/nav.js"></script>
+  <script src="../assets/diagrams.js"></script>
+</body>
+</html>

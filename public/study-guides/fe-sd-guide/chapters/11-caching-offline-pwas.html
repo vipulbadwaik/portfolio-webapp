@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>11. Caching, offline &amp; PWAs — Frontend System Design Guide</title>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <script>
+    (function(){
+      var t = localStorage.getItem('fe-sd-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+</head>
+<body data-chapter="11-caching-offline-pwas">
+  <div class="reading-progress" id="reading-progress"></div>
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Toggle menu">☰</button>
+    <a class="topbar-brand" href="../index.html">
+      <span class="brand-badge">FE</span>
+      <span>Frontend System Design · SDE-2</span>
+    </a>
+    <div class="topbar-spacer"></div>
+    <button class="search-trigger js-open-search" type="button" aria-label="Search chapters and diagrams">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Search chapters &amp; diagrams...</span>
+      <kbd>/</kbd>
+    </button>
+    <button class="icon-btn" id="theme-toggle" type="button">🌙 Dark</button>
+  </header>
+
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+  <div class="shell">
+    <nav class="sidebar" id="sidebar" aria-label="Chapters"></nav>
+    <main class="main">
+      
+        <article class="article">
+          <div class="chapter-meta">
+            <span class="pill">Chapter 11 of 29</span>
+            <span class="pill pill-muted">Performance, Security &amp; Quality</span>
+            <span class="pill pill-muted">⏱ 4 min read</span>
+            <span class="pill pill-success">⚡ 1 animated diagram</span>
+          </div>
+          <h1>11. Caching, storage, offline, and PWAs</h1>
+          <h3 id="111-browser-storage-options">11.1 Browser storage options<a class="heading-anchor" href="#111-browser-storage-options" aria-label="Link to section">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>Storage</th><th>Capacity (approx.)</th><th>API</th><th>Persistence</th><th>Use for</th><th>Avoid for</th></tr></thead><tbody><tr><td>Cookies</td><td>~4 KB each</td><td>Sync, sent with every request</td><td>Configurable expiry</td><td>Session IDs (HttpOnly), small server-needed data</td><td>Large data, sensitive data readable by JS</td></tr><tr><td>localStorage</td><td>~5-10 MB per origin</td><td>Sync (blocks main thread)</td><td>Until cleared</td><td>Small preferences, feature flags cache</td><td>Large data, sensitive tokens (XSS can read), hot paths</td></tr><tr><td>sessionStorage</td><td>~5 MB</td><td>Sync</td><td>Per tab, until tab closes</td><td>Per-tab temporary state</td><td>Cross-tab data</td></tr><tr><td>IndexedDB</td><td>Large (hundreds of MB+, quota-based)</td><td>Async, transactional, indexes</td><td>Until cleared/evicted</td><td>Offline data, message history, drafts, caches of API data</td><td>Tiny values where localStorage is simpler</td></tr><tr><td>Cache Storage (Cache API)</td><td>Quota-based</td><td>Async, request/response pairs</td><td>Until cleared</td><td>Service worker caching of assets and API responses</td><td>Structured queries</td></tr><tr><td>In-memory (JS)</td><td>RAM</td><td>Sync</td><td>Until reload</td><td>Runtime caches</td><td>Anything that must survive reload</td></tr></tbody></table></div>
+<p>Browsers may evict storage under pressure; request persistence with <code>navigator.storage.persist()</code> for important offline data; check usage with <code>navigator.storage.estimate()</code>.</p>
+<h3 id="112-service-workers">11.2 Service workers<a class="heading-anchor" href="#112-service-workers" aria-label="Link to section">#</a></h3>
+<p>A script that runs in the background, separate from the page, and can intercept network requests for its scope.</p>
+<ul>
+<li><strong>Lifecycle:</strong> register → install (pre-cache assets) → activate (clean old caches) → fetch events.
+</li>
+<li>A new service worker <strong>waits</strong> until all tabs using the old one close (unless <code>skipWaiting()</code> + <code>clients.claim()</code>); plan how users get updates (&quot;New version available, reload&quot;).
+</li>
+<li>Requires HTTPS (except localhost).
+</li>
+<li>Tools: Workbox simplifies routing and caching strategies.
+</li></ul>
+<p><strong>Caching strategies</strong></p>
+<div class="table-wrap"><table><thead><tr><th>Strategy</th><th>How</th><th>Use for</th></tr></thead><tbody><tr><td>Cache first</td><td>Serve from cache, fall back to network</td><td>Hashed static assets, fonts, icons</td></tr><tr><td>Network first</td><td>Try network, fall back to cache when offline/slow</td><td>HTML pages, frequently changing API data</td></tr><tr><td>Stale-while-revalidate</td><td>Serve cache immediately, update cache in background</td><td>Avatars, non-critical API data, feeds</td></tr><tr><td>Network only</td><td>Never cache</td><td>Payments, auth, sensitive data</td></tr><tr><td>Cache only</td><td>Only cache</td><td>Pre-cached app shell in offline mode</td></tr></tbody></table></div>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-cm">// sw.js (simplified)</span>
+<span class="tok-kw">const</span> ASSETS = <span class="tok-str">&#x27;assets-v42&#x27;</span>;
+self.addEventListener(<span class="tok-str">&#x27;install&#x27;</span>, e =&gt; e.waitUntil(caches.open(ASSETS).then(c =&gt; c.addAll([<span class="tok-str">&#x27;/&#x27;</span>, <span class="tok-str">&#x27;/app.js&#x27;</span>, <span class="tok-str">&#x27;/app.css&#x27;</span>]))));
+self.addEventListener(<span class="tok-str">&#x27;activate&#x27;</span>, e =&gt; e.waitUntil(
+  caches.keys().then(keys =&gt; Promise.all(keys.filter(k =&gt; k !== ASSETS).map(k =&gt; caches.delete(k))))));
+self.addEventListener(<span class="tok-str">&#x27;fetch&#x27;</span>, e =&gt; {
+  <span class="tok-kw">const</span> url = <span class="tok-kw">new</span> URL(e.request.url);
+  <span class="tok-kw">if</span> (url.pathname.startsWith(<span class="tok-str">&#x27;/api/&#x27;</span>)) {                      <span class="tok-cm">// network first for API</span>
+    e.respondWith(fetch(e.request).<span class="tok-kw">catch</span>(() =&gt; caches.match(e.request)));
+  } <span class="tok-kw">else</span> {                                                     <span class="tok-cm">// cache first for assets</span>
+    e.respondWith(caches.match(e.request).then(r =&gt; r || fetch(e.request)));
+  }
+});</code></pre></div>
+<h3 id="113-progressive-web-apps-pwa">11.3 Progressive Web Apps (PWA)<a class="heading-anchor" href="#113-progressive-web-apps-pwa" aria-label="Link to section">#</a></h3>
+<ul>
+<li><strong>Web app manifest</strong> (name, icons, start URL, display mode) → installable on home screen.
+</li>
+<li><strong>Service worker</strong> → offline support, caching, background sync, push notifications (Web Push; supported on iOS for home-screen web apps since iOS 16.4).
+</li>
+<li><strong>Background Sync</strong> (Chromium) to retry queued requests when back online; otherwise retry on the <code>online</code> event.
+</li></ul>
+<h3 id="114-offline-first-design">11.4 Offline-first design<a class="heading-anchor" href="#114-offline-first-design" aria-label="Link to section">#</a></h3>
+<ol>
+<li><strong>Local-first reads:</strong> UI reads from a local store (IndexedDB) that syncs with the server.
+</li>
+<li><strong>Outbox for writes:</strong> user actions are saved locally with a client-generated ID and status <code>pending</code>, shown optimistically, and sent when online.
+</li>
+<li><strong>Sync engine:</strong> on reconnect, push the outbox (in order, idempotently with client IDs), then pull changes since the last sync cursor.
+</li>
+<li><strong>Conflict resolution:</strong> last-write-wins by server timestamp, field-level merge, version numbers with user prompts, or CRDTs for collaborative data.
+</li>
+<li><strong>UI signals:</strong> offline banner, per-item status (sending, failed, retry).
+</li></ol>
+<div class="diagram-mount" data-spec="{&quot;type&quot;: &quot;arch&quot;, &quot;title&quot;: &quot;Offline-First Mutation &amp; Sync Flow&quot;, &quot;nodeW&quot;: 182, &quot;colGap&quot;: 64, &quot;rowGap&quot;: 48, &quot;nodes&quot;: [{&quot;id&quot;: &quot;act&quot;, &quot;label&quot;: &quot;User Action&quot;, &quot;role&quot;: &quot;client&quot;, &quot;col&quot;: 0, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;idb&quot;, &quot;label&quot;: &quot;IndexedDB Outbox&quot;, &quot;sub&quot;: &quot;status: pending + clientId&quot;, &quot;role&quot;: &quot;db&quot;, &quot;col&quot;: 1, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;ui&quot;, &quot;label&quot;: &quot;Optimistic UI Update&quot;, &quot;sub&quot;: &quot;Instant feedback&quot;, &quot;role&quot;: &quot;service&quot;, &quot;col&quot;: 2, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;srv&quot;, &quot;label&quot;: &quot;Server API&quot;, &quot;sub&quot;: &quot;Idempotent write → mark synced&quot;, &quot;role&quot;: &quot;edge&quot;, &quot;col&quot;: 2, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;bg&quot;, &quot;label&quot;: &quot;Offline / Backoff Queue&quot;, &quot;sub&quot;: &quot;&#x27;online&#x27; event · Background Sync&quot;, &quot;role&quot;: &quot;queue&quot;, &quot;col&quot;: 1, &quot;row&quot;: 1}], &quot;edges&quot;: [{&quot;from&quot;: &quot;act&quot;, &quot;to&quot;: &quot;idb&quot;}, {&quot;from&quot;: &quot;idb&quot;, &quot;to&quot;: &quot;ui&quot;}, {&quot;from&quot;: &quot;idb&quot;, &quot;to&quot;: &quot;srv&quot;, &quot;label&quot;: &quot;if online&quot;}, {&quot;from&quot;: &quot;idb&quot;, &quot;to&quot;: &quot;bg&quot;, &quot;dashed&quot;: true, &quot;label&quot;: &quot;if offline&quot;}, {&quot;from&quot;: &quot;bg&quot;, &quot;to&quot;: &quot;srv&quot;, &quot;label&quot;: &quot;retry&quot;}], &quot;steps&quot;: [{&quot;nodes&quot;: [&quot;act&quot;, &quot;idb&quot;, &quot;ui&quot;], &quot;edges&quot;: [0, 1], &quot;text&quot;: &quot;Every write saves locally in IndexedDB as &#x27;pending&#x27; first and updates the UI immediately.&quot;}, {&quot;nodes&quot;: [&quot;idb&quot;, &quot;srv&quot;], &quot;edges&quot;: [2], &quot;text&quot;: &quot;When online, send with a clientId for idempotency and swap in the server ID on success.&quot;}, {&quot;nodes&quot;: [&quot;idb&quot;, &quot;bg&quot;, &quot;srv&quot;], &quot;edges&quot;: [3, 4], &quot;text&quot;: &quot;When offline, wait for connectivity or Background Sync and retry with exponential backoff.&quot;}]}" data-ascii="User action → write to IndexedDB (status: pending) → update UI
+            → if online: send to server with clientId → on success mark synced (server ID mapping)
+            → if offline: wait for &#x27;online&#x27; event / Background Sync → retry with backoff"></div>
+<h3 id="115-interview-questions">11.5 Interview questions<a class="heading-anchor" href="#115-interview-questions" aria-label="Link to section">#</a></h3>
+<p><strong>Q1. Where would you store an auth token in the browser?</strong> Prefer an HttpOnly, Secure, SameSite cookie (not readable by JavaScript, so XSS cannot steal it), with CSRF protection. If tokens must be in JS (third-party API), keep them in memory, short-lived, with refresh via HttpOnly cookie; avoid localStorage for long-lived tokens.</p>
+<p><strong>Q2. localStorage vs IndexedDB?</strong> localStorage is synchronous, small, and string-only: good for tiny preferences. IndexedDB is asynchronous, large, structured, and indexed: good for offline data and caches.</p>
+<p><strong>Q3. How do users get a new version of a PWA?</strong> The new service worker installs and waits; the app detects <code>waiting</code>, shows &quot;Update available&quot;, and on click calls <code>skipWaiting</code> and reloads. Cache names are versioned and old caches deleted on activate.</p>
+<p><strong>Q4. How do you design offline support for a notes app?</strong> IndexedDB as the local source of truth, outbox of changes with client IDs, sync on reconnect (push then pull with a cursor), conflict handling (version numbers or CRDT), service worker caching the app shell.</p>
+<hr>
+          <footer class="chapter-footer">
+            <div class="complete-row">
+              <span>Finished revising this chapter? Track your progress across the guide.</span>
+              <button class="complete-btn" id="complete-chapter-btn" type="button">○ Mark chapter complete</button>
+            </div>
+            <div class="prev-next"><a class="pn-card prev" href="10-performance-in-depth.html"><span class="pn-label">← Previous</span><span class="pn-title">10. Performance in depth</span></a><a class="pn-card next" href="12-frontend-security.html"><span class="pn-label">Next →</span><span class="pn-title">12. Frontend security</span></a></div>
+          </footer>
+        </article>
+        <aside class="toc" aria-label="On this page"><div class="toc-title">On this page</div><a href="#111-browser-storage-options" class="">11.1 Browser storage options</a>
+<a href="#112-service-workers" class="">11.2 Service workers</a>
+<a href="#113-progressive-web-apps-pwa" class="">11.3 Progressive Web Apps (PWA)</a>
+<a href="#114-offline-first-design" class="">11.4 Offline-first design</a>
+<a href="#115-interview-questions" class="">11.5 Interview questions</a></aside>
+        
+    </main>
+  </div>
+
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/nav.js"></script>
+  <script src="../assets/diagrams.js"></script>
+</body>
+</html>

@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>19. React patterns — JavaScript &amp; React Guide</title>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <script>
+    (function(){
+      var t = localStorage.getItem('js-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+</head>
+<body data-chapter="19-react-patterns">
+  <div class="reading-progress" id="reading-progress"></div>
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Toggle menu">☰</button>
+    <a class="topbar-brand" href="../index.html">
+      <span class="brand-badge">JS</span>
+      <span>JavaScript &amp; React · SDE-2</span>
+    </a>
+    <div class="topbar-spacer"></div>
+    <button class="search-trigger js-open-search" type="button" aria-label="Search chapters and diagrams">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Search chapters &amp; diagrams...</span>
+      <kbd>/</kbd>
+    </button>
+    <button class="icon-btn" id="theme-toggle" type="button">🌙 Dark</button>
+  </header>
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+  <div class="shell">
+    <nav class="sidebar" id="sidebar" aria-label="Chapters"></nav>
+    <main class="main">
+        <article class="article">
+          <div class="chapter-meta"><span class="pill">Chapter 19 of 31</span><span class="pill pill-muted">React Deep Dive</span><span class="pill pill-muted">⏱ 3 min read</span></div>
+          <h1>19. React patterns</h1>
+          <h3 id="191-composition-and-children">19.1 Composition and <code>children</code><a class="heading-anchor" href="#191-composition-and-children" aria-label="Link to section">#</a></h3>
+<p>Prefer composing small components and passing JSX as <code>children</code> or named slots over giant configurable components.</p>
+<div class="code-card"><div class="code-header"><span class="code-lang">jsx</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">function</span> Card({ header, footer, children }) {
+  <span class="tok-kw">return</span> &lt;section className=<span class="tok-str">&quot;card&quot;</span>&gt;&lt;header&gt;{header}&lt;/header&gt;&lt;div&gt;{children}&lt;/div&gt;&lt;footer&gt;{footer}&lt;/footer&gt;&lt;/section&gt;;
+}
+&lt;Card header={&lt;h2&gt;Orders&lt;/h2&gt;} footer={&lt;Button&gt;View all&lt;/Button&gt;}&gt;&lt;OrderList /&gt;&lt;/Card&gt;</code></pre></div>
+<p>Composition also avoids <strong>prop drilling</strong>: pass the already-built component down instead of passing props through many layers.</p>
+<h3 id="192-compound-components">19.2 Compound components<a class="heading-anchor" href="#192-compound-components" aria-label="Link to section">#</a></h3>
+<div class="code-card"><div class="code-header"><span class="code-lang">jsx</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">const</span> TabsContext = createContext(<span class="tok-kw">null</span>);
+<span class="tok-kw">function</span> Tabs({ defaultValue, children }) {
+  <span class="tok-kw">const</span> [value, setValue] = useState(defaultValue);
+  <span class="tok-kw">return</span> &lt;TabsContext.Provider value={{ value, setValue }}&gt;{children}&lt;/TabsContext.Provider&gt;;
+}
+Tabs.List = ({ children }) =&gt; &lt;div role=<span class="tok-str">&quot;tablist&quot;</span>&gt;{children}&lt;/div&gt;;
+Tabs.Tab = ({ value, children }) =&gt; {
+  <span class="tok-kw">const</span> ctx = useContext(TabsContext);
+  <span class="tok-kw">return</span> &lt;button role=<span class="tok-str">&quot;tab&quot;</span> aria-selected={ctx.value === value} onClick={() =&gt; ctx.setValue(value)}&gt;{children}&lt;/button&gt;;
+};
+Tabs.Panel = ({ value, children }) =&gt; useContext(TabsContext).value === value ? &lt;div role=<span class="tok-str">&quot;tabpanel&quot;</span>&gt;{children}&lt;/div&gt; : <span class="tok-kw">null</span>;
+
+&lt;Tabs defaultValue=<span class="tok-str">&quot;profile&quot;</span>&gt;
+  &lt;Tabs.List&gt;&lt;Tabs.Tab value=<span class="tok-str">&quot;profile&quot;</span>&gt;Profile&lt;/Tabs.Tab&gt;&lt;Tabs.Tab value=<span class="tok-str">&quot;billing&quot;</span>&gt;Billing&lt;/Tabs.Tab&gt;&lt;/Tabs.List&gt;
+  &lt;Tabs.Panel value=<span class="tok-str">&quot;profile&quot;</span>&gt;&lt;Profile /&gt;&lt;/Tabs.Panel&gt;
+  &lt;Tabs.Panel value=<span class="tok-str">&quot;billing&quot;</span>&gt;&lt;Billing /&gt;&lt;/Tabs.Panel&gt;
+&lt;/Tabs&gt;</code></pre></div>
+<p>Gives flexible markup with shared behavior (used by Radix, Reach, Headless UI).</p>
+<h3 id="193-render-props-and-hocs-older-patterns-still-asked">19.3 Render props and HOCs (older patterns, still asked)<a class="heading-anchor" href="#193-render-props-and-hocs-older-patterns-still-asked" aria-label="Link to section">#</a></h3>
+<div class="code-card"><div class="code-header"><span class="code-lang">jsx</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-cm">// Render prop</span>
+&lt;MouseTracker render={({ x, y }) =&gt; &lt;p&gt;{x}, {y}&lt;/p&gt;} /&gt;
+
+<span class="tok-cm">// Higher-Order Component: function that takes a component and returns a new one</span>
+<span class="tok-kw">function</span> withAuth(Component) {
+  <span class="tok-kw">return</span> <span class="tok-kw">function</span> Wrapped(props) {
+    <span class="tok-kw">const</span> { user } = useSession();
+    <span class="tok-kw">if</span> (!user) <span class="tok-kw">return</span> &lt;Navigate to=<span class="tok-str">&quot;/login&quot;</span> /&gt;;
+    <span class="tok-kw">return</span> &lt;Component {...props} user={user} /&gt;;
+  };
+}</code></pre></div>
+<p>Today custom hooks replace most render props and HOCs (less nesting, clearer data flow). HOCs still appear for cross-cutting wrappers (auth, error boundaries, analytics).</p>
+<h3 id="194-controlleduncontrolled-hybrid-component">19.4 Controlled/uncontrolled hybrid component<a class="heading-anchor" href="#194-controlleduncontrolled-hybrid-component" aria-label="Link to section">#</a></h3>
+<div class="code-card"><div class="code-header"><span class="code-lang">jsx</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">function</span> Toggle({ checked: controlled, defaultChecked = <span class="tok-kw">false</span>, onChange }) {
+  <span class="tok-kw">const</span> [internal, setInternal] = useState(defaultChecked);
+  <span class="tok-kw">const</span> isControlled = controlled !== <span class="tok-kw">undefined</span>;
+  <span class="tok-kw">const</span> checked = isControlled ? controlled : internal;
+  <span class="tok-kw">const</span> toggle = () =&gt; { <span class="tok-kw">if</span> (!isControlled) setInternal(!checked); onChange?.(!checked); };
+  <span class="tok-kw">return</span> &lt;button role=<span class="tok-str">&quot;switch&quot;</span> aria-checked={checked} onClick={toggle}&gt;{checked ? <span class="tok-str">&#x27;On&#x27;</span> : <span class="tok-str">&#x27;Off&#x27;</span>}&lt;/button&gt;;
+}</code></pre></div>
+<h3 id="195-portals">19.5 Portals<a class="heading-anchor" href="#195-portals" aria-label="Link to section">#</a></h3>
+<p>Render children into a different DOM node (modals, tooltips, toasts) while keeping React context and event bubbling through the React tree.</p>
+<div class="code-card"><div class="code-header"><span class="code-lang">jsx</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">return</span> createPortal(&lt;div className=<span class="tok-str">&quot;modal&quot;</span>&gt;{children}&lt;/div&gt;, document.body);</code></pre></div>
+<h3 id="196-error-boundaries">19.6 Error boundaries<a class="heading-anchor" href="#196-error-boundaries" aria-label="Link to section">#</a></h3>
+<p>Class components that catch errors during rendering, lifecycle methods, and constructors of their children.</p>
+<div class="code-card"><div class="code-header"><span class="code-lang">jsx</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">class</span> ErrorBoundary <span class="tok-kw">extends</span> React.Component {
+  state = { error: <span class="tok-kw">null</span> };
+  static getDerivedStateFromError(error) { <span class="tok-kw">return</span> { error }; }
+  componentDidCatch(error, info) { reportError(error, info.componentStack); }
+  render() { <span class="tok-kw">return</span> <span class="tok-kw">this</span>.state.error ? <span class="tok-kw">this</span>.props.fallback : <span class="tok-kw">this</span>.props.children; }
+}</code></pre></div>
+<p>They do <strong>not</strong> catch errors in event handlers, async code (<code>setTimeout</code>, promises), SSR, or the boundary itself. Use <code>react-error-boundary</code> for hooks-friendly APIs and reset keys.</p>
+<h3 id="197-refs-to-child-components">19.7 Refs to child components<a class="heading-anchor" href="#197-refs-to-child-components" aria-label="Link to section">#</a></h3>
+<div class="code-card"><div class="code-header"><span class="code-lang">jsx</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-cm">// React 19: ref is a normal prop for function components</span>
+<span class="tok-kw">function</span> TextInput({ ref, ...props }) { <span class="tok-kw">return</span> &lt;input ref={ref} {...props} /&gt;; }
+<span class="tok-cm">// React 18 and earlier: forwardRef</span>
+<span class="tok-kw">const</span> TextInput18 = forwardRef((props, ref) =&gt; &lt;input ref={ref} {...props} /&gt;);
+
+<span class="tok-cm">// Expose a limited imperative API</span>
+<span class="tok-kw">function</span> VideoPlayer({ ref, src }) {
+  <span class="tok-kw">const</span> video = useRef(<span class="tok-kw">null</span>);
+  useImperativeHandle(ref, () =&gt; ({ play: () =&gt; video.current.play(), pause: () =&gt; video.current.pause() }), []);
+  <span class="tok-kw">return</span> &lt;video ref={video} src={src} /&gt;;
+}</code></pre></div>
+<h3 id="198-containerpresentational-with-hooks-and-headless-components">19.8 Container/presentational with hooks and headless components<a class="heading-anchor" href="#198-containerpresentational-with-hooks-and-headless-components" aria-label="Link to section">#</a></h3>
+<ul>
+<li>Logic in custom hooks (<code>useProducts(filters)</code>), UI in presentational components (<code>&lt;ProductGrid products={...} /&gt;</code>).
+</li>
+<li>Headless components/hooks provide behavior and accessibility without styles (<code>useCombobox</code> from Downshift, TanStack Table, React Aria).
+</li></ul>
+<h3 id="199-provider-pattern-and-dependency-injection">19.9 Provider pattern and dependency injection<a class="heading-anchor" href="#199-provider-pattern-and-dependency-injection" aria-label="Link to section">#</a></h3>
+<p>Wrap the app with providers for services (API client, theme, auth, feature flags, query client) so components can be tested with test providers.</p>
+<hr>
+          <footer class="chapter-footer">
+            <div class="complete-row"><span>Finished revising this chapter? Track your progress across the guide.</span><button class="complete-btn" id="complete-chapter-btn" type="button">○ Mark chapter complete</button></div>
+            <div class="prev-next"><a class="pn-card prev" href="18-react-18-19-features.html"><span class="pn-label">← Previous</span><span class="pn-title">18. React 18 &amp; 19 features</span></a><a class="pn-card next" href="20-state-management-in-react.html"><span class="pn-label">Next →</span><span class="pn-title">20. State management in React</span></a></div>
+          </footer>
+        </article><aside class="toc" aria-label="On this page"><div class="toc-title">On this page</div><a href="#191-composition-and-children" class="">19.1 Composition and children</a>
+<a href="#192-compound-components" class="">19.2 Compound components</a>
+<a href="#193-render-props-and-hocs-older-patterns-still-asked" class="">19.3 Render props and HOCs (older patterns, still asked)</a>
+<a href="#194-controlleduncontrolled-hybrid-component" class="">19.4 Controlled/uncontrolled hybrid component</a>
+<a href="#195-portals" class="">19.5 Portals</a>
+<a href="#196-error-boundaries" class="">19.6 Error boundaries</a>
+<a href="#197-refs-to-child-components" class="">19.7 Refs to child components</a>
+<a href="#198-containerpresentational-with-hooks-and-headless-components" class="">19.8 Container/presentational with hooks and headless components</a>
+<a href="#199-provider-pattern-and-dependency-injection" class="">19.9 Provider pattern and dependency injection</a></aside></main>
+  </div>
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/nav.js"></script>
+  <script src="../assets/diagrams.js"></script>
+</body>
+</html>

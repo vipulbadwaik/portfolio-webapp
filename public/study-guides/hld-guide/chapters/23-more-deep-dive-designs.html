@@ -1,0 +1,1256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>23. More deep-dive designs — HLD SDE-2 Study Guide</title>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <script>
+    (function(){
+      var t = localStorage.getItem('hld-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+</head>
+<body data-chapter="23-more-deep-dive-designs">
+  <div class="reading-progress" id="reading-progress"></div>
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Toggle menu">☰</button>
+    <a class="topbar-brand" href="../index.html">
+      <span class="brand-badge">HLD</span>
+      <span>System Design Guide · SDE-2</span>
+    </a>
+    <div class="topbar-spacer"></div>
+    <button class="search-trigger js-open-search" type="button" aria-label="Search chapters and diagrams">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Search chapters &amp; diagrams...</span>
+      <kbd>/</kbd>
+    </button>
+    <button class="icon-btn" id="theme-toggle" type="button">🌙 Dark</button>
+  </header>
+
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+  <div class="shell">
+    <nav class="sidebar" id="sidebar" aria-label="Chapters"></nav>
+    <main class="main">
+      
+        <article class="article">
+          <div class="chapter-meta">
+            <span class="pill">Chapter 23 of 30</span>
+            <span class="pill pill-muted">Worked Designs &amp; Deep Dives</span>
+            <span class="pill pill-muted">⏱ 44 min read</span>
+            <span class="pill pill-success">⚡ 19 animated diagrams</span>
+          </div>
+          <h1>23. More deep-dive designs</h1>
+          <p>Each design follows the same structure: requirements → estimation → APIs → data model → architecture → detailed flows → deep dives → failure handling → trade-offs → follow-up questions. Practise explaining each in 45 minutes.</p>
+<h3 id="231-notification-system-full-deep-dive">23.1 Notification System (full deep dive)<a class="heading-anchor" href="#231-notification-system-full-deep-dive" aria-label="Link to section">#</a></h3>
+<p>This expands the short version in 19.4. It is one of the most asked SDE-2 questions.</p>
+<p><strong>Functional requirements</strong></p>
+<ul>
+<li>Send notifications over push (iOS/Android), SMS, email, and in-app.
+</li>
+<li>Triggered by other services (order shipped, OTP, payment failed) and by marketing campaigns (send to 10M users).
+</li>
+<li>Templates with variables and multiple languages.
+</li>
+<li>User preferences: opt in/out per channel and per category, quiet hours, frequency caps.
+</li>
+<li>Scheduled notifications (&quot;remind me at 9 AM&quot;).
+</li>
+<li>Delivery tracking: sent, delivered, opened, clicked, failed.
+</li></ul>
+<p><strong>Non-functional requirements</strong></p>
+<ul>
+<li>OTP and transactional messages: low latency (seconds), very high reliability.
+</li>
+<li>Marketing: high throughput, can be delayed.
+</li>
+<li>At-least-once delivery, but no visible duplicates to users.
+</li>
+<li>Highly available; one provider outage must not stop notifications.
+</li>
+<li>Scalable to billions of notifications per day.
+</li></ul>
+<p><strong>Estimation</strong></p>
+<ul>
+<li>1B notifications/day → ~12k/s average.
+</li>
+<li>Campaign peaks: 10M users in 10 minutes → ~17k/s extra; plan for ~50k/s peak.
+</li>
+<li>Notification log: 1B × 500 bytes ≈ 500 GB/day. Keep 90 days hot (~45 TB), archive the rest.
+</li></ul>
+<p><strong>APIs</strong></p>
+<div class="schema-card"><div class="code-header"><span class="code-lang">HTTP / API Example</span><button class="copy-btn" type="button">Copy</button></div><pre><code>POST /v1/notifications
+{
+  &quot;idempotencyKey&quot;: &quot;order-123-shipped&quot;,
+  &quot;userId&quot;: &quot;u42&quot;,
+  &quot;category&quot;: &quot;ORDER_UPDATES&quot;,          // used for preferences
+  &quot;priority&quot;: &quot;HIGH&quot;,                   // HIGH (OTP/transactional) or LOW (marketing)
+  &quot;channels&quot;: [&quot;PUSH&quot;, &quot;EMAIL&quot;],        // optional, otherwise use preferences
+  &quot;templateId&quot;: &quot;order_shipped&quot;,
+  &quot;params&quot;: { &quot;orderId&quot;: &quot;123&quot;, &quot;eta&quot;: &quot;Tomorrow&quot; },
+  &quot;sendAt&quot;: null                         // or a future timestamp
+}
+→ 202 Accepted { &quot;notificationId&quot;: &quot;n-abc&quot; }
+
+POST /v1/campaigns            { &quot;segmentId&quot;: &quot;...&quot;, &quot;templateId&quot;: &quot;...&quot;, &quot;sendAt&quot;: &quot;...&quot; }
+GET  /v1/notifications/{id}   → status per channel
+PUT  /v1/users/{id}/preferences
+POST /v1/users/{id}/devices   { &quot;platform&quot;: &quot;IOS&quot;, &quot;token&quot;: &quot;...&quot; }
+GET  /v1/users/{id}/inbox?cursor=...    (in-app notifications)</code></pre></div>
+<p><strong>Data model</strong></p>
+<div class="schema-card"><div class="code-header"><span class="code-lang">Schema / Data Layout</span><button class="copy-btn" type="button">Copy</button></div><pre><code>templates:          template_id, channel, locale, subject, body (with {{placeholders}}), version
+user_preferences:   user_id, category, channel, enabled, quiet_hours_start/end, timezone
+device_tokens:      user_id, device_id, platform, token, last_seen, is_active
+notifications:      notification_id, user_id, category, priority, template_id, params, created_at, send_at
+delivery_attempts:  notification_id, channel, provider, status, attempt_no, error, provider_msg_id, updated_at
+inbox (Cassandra):  PK user_id, clustering created_at DESC | notification_id | title | body | read</code></pre></div>
+<ul>
+<li>Preferences, templates, device tokens: relational DB (PostgreSQL) + cache. Small, read-heavy.
+</li>
+<li>Notifications and delivery attempts: high write volume → Cassandra/DynamoDB, partitioned by <code>notification_id</code> (plus an index by <code>user_id</code> for support lookups).
+</li>
+<li>In-app inbox: Cassandra partitioned by <code>user_id</code>, newest first.
+</li></ul>
+<p><strong>Architecture</strong></p>
+<div class="diagram-mount" data-spec="{&quot;type&quot;: &quot;arch&quot;, &quot;title&quot;: &quot;Notification System (Full Deep Dive)&quot;, &quot;nodeW&quot;: 210, &quot;nodes&quot;: [{&quot;id&quot;: &quot;prod&quot;, &quot;label&quot;: &quot;Producer Services&quot;, &quot;sub&quot;: &quot;Orders, alerts, apps&quot;, &quot;role&quot;: &quot;client&quot;, &quot;col&quot;: 0, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;camp&quot;, &quot;label&quot;: &quot;Campaign Service&quot;, &quot;sub&quot;: &quot;Segment batch expansion&quot;, &quot;role&quot;: &quot;worker&quot;, &quot;col&quot;: 0, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;api&quot;, &quot;label&quot;: &quot;Notification API&quot;, &quot;sub&quot;: &quot;Auth, SETNX dedupe, persist&quot;, &quot;role&quot;: &quot;service&quot;, &quot;col&quot;: 1, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;sch&quot;, &quot;label&quot;: &quot;Scheduler&quot;, &quot;sub&quot;: &quot;Future sendAt queue&quot;, &quot;role&quot;: &quot;worker&quot;, &quot;col&quot;: 1, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;k1&quot;, &quot;label&quot;: &quot;Kafka (Intake)&quot;, &quot;sub&quot;: &quot;notifications.high / .low&quot;, &quot;role&quot;: &quot;queue&quot;, &quot;col&quot;: 2, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;pw&quot;, &quot;label&quot;: &quot;Processing Workers&quot;, &quot;sub&quot;: &quot;Prefs, quiet hrs, templates, cap&quot;, &quot;role&quot;: &quot;worker&quot;, &quot;col&quot;: 3, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;k2&quot;, &quot;label&quot;: &quot;Kafka (Per Channel)&quot;, &quot;sub&quot;: &quot;push / sms / email / inapp&quot;, &quot;role&quot;: &quot;queue&quot;, &quot;col&quot;: 3, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;cw&quot;, &quot;label&quot;: &quot;Channel Workers&quot;, &quot;sub&quot;: &quot;CB, rate limit, retry → DLQ&quot;, &quot;role&quot;: &quot;worker&quot;, &quot;col&quot;: 2, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;prov&quot;, &quot;label&quot;: &quot;Providers&quot;, &quot;sub&quot;: &quot;APNs, FCM, Twilio, SES&quot;, &quot;role&quot;: &quot;external&quot;, &quot;col&quot;: 2, &quot;row&quot;: 2}, {&quot;id&quot;: &quot;st&quot;, &quot;label&quot;: &quot;Delivery Status Store&quot;, &quot;sub&quot;: &quot;Webhooks: delivered/bounced&quot;, &quot;role&quot;: &quot;db&quot;, &quot;col&quot;: 1, &quot;row&quot;: 2}, {&quot;id&quot;: &quot;an&quot;, &quot;label&quot;: &quot;Analytics Pipeline&quot;, &quot;sub&quot;: &quot;Opens, clicks, SDK events&quot;, &quot;role&quot;: &quot;db&quot;, &quot;col&quot;: 3, &quot;row&quot;: 2}], &quot;edges&quot;: [{&quot;from&quot;: &quot;prod&quot;, &quot;to&quot;: &quot;api&quot;}, {&quot;from&quot;: &quot;camp&quot;, &quot;to&quot;: &quot;k1&quot;, &quot;label&quot;: &quot;low prio&quot;}, {&quot;from&quot;: &quot;api&quot;, &quot;to&quot;: &quot;sch&quot;, &quot;dashed&quot;: true, &quot;label&quot;: &quot;sendAt&quot;}, {&quot;from&quot;: &quot;api&quot;, &quot;to&quot;: &quot;k1&quot;}, {&quot;from&quot;: &quot;k1&quot;, &quot;to&quot;: &quot;pw&quot;}, {&quot;from&quot;: &quot;pw&quot;, &quot;to&quot;: &quot;k2&quot;}, {&quot;from&quot;: &quot;k2&quot;, &quot;to&quot;: &quot;cw&quot;}, {&quot;from&quot;: &quot;cw&quot;, &quot;to&quot;: &quot;prov&quot;}, {&quot;from&quot;: &quot;prov&quot;, &quot;to&quot;: &quot;st&quot;, &quot;dashed&quot;: true, &quot;label&quot;: &quot;webhooks&quot;}, {&quot;from&quot;: &quot;st&quot;, &quot;to&quot;: &quot;an&quot;}], &quot;notes&quot;: [&quot;In-app notifications write to an inbox DB, push over WebSocket if online, and update Redis unread count.&quot;], &quot;steps&quot;: [{&quot;nodes&quot;: [&quot;prod&quot;, &quot;api&quot;, &quot;sch&quot;], &quot;edges&quot;: [0, 2], &quot;text&quot;: &quot;Intake API validates, deduplicates via Redis SETNX (24h), saves ACCEPTED, or schedules future sends.&quot;}, {&quot;nodes&quot;: [&quot;api&quot;, &quot;camp&quot;, &quot;k1&quot;, &quot;pw&quot;], &quot;edges&quot;: [1, 3, 4], &quot;text&quot;: &quot;Priority Kafka topics feed workers that check quiet hours, caps, locales, and render templates.&quot;}, {&quot;nodes&quot;: [&quot;pw&quot;, &quot;k2&quot;, &quot;cw&quot;, &quot;prov&quot;], &quot;edges&quot;: [5, 6, 7], &quot;text&quot;: &quot;Per-channel workers call APNs/FCM/Twilio/SES with circuit breakers, backup failover, and DLQ retries.&quot;}, {&quot;nodes&quot;: [&quot;prov&quot;, &quot;st&quot;, &quot;an&quot;], &quot;edges&quot;: [8, 9], &quot;text&quot;: &quot;Provider webhooks update delivery status and feed the open/click analytics pipeline.&quot;}]}" data-ascii="Producer services ──▶ Notification API (stateless, behind LB)
+                         │ 1. validate, auth (which service may send what)
+                         │ 2. idempotency check (Redis SETNX key, TTL 24h)
+                         │ 3. persist notification (status=ACCEPTED)
+                         ▼
+                   Kafka: notifications.high / notifications.low   (or scheduler if sendAt in future)
+                         ▼
+                 Processing workers
+                   - load user preferences, quiet hours, frequency caps
+                   - choose channels, render template (locale), resolve device tokens / email / phone
+                   - per-user rate limit
+                         ▼
+     Kafka per channel &amp; priority: push.high, push.low, sms.high, email.low, inapp ...
+                         ▼
+        Channel workers (push / sms / email / in-app)
+           - provider adapters: APNs, FCM, Twilio/Gupshup, SES/SendGrid
+           - per-provider rate limit, circuit breaker, failover to backup provider
+           - retries with backoff → retry topic → DLQ
+                         ▼
+        Delivery status store  ◀── provider callbacks/webhooks (delivered, bounced)
+                         ▼
+        Analytics pipeline (opens/clicks via tracking links and SDK events)
+
+Scheduler: stores future notifications, enqueues them when due.
+Campaign service: expands a segment into users in batches and feeds the low-priority topic.
+In-app: write to inbox table + push over WebSocket to online users + update unread count in Redis."></div>
+<p><strong>Detailed flow: OTP SMS</strong></p>
+<ol>
+<li>Auth service calls <code>POST /notifications</code> with priority HIGH, idempotency key <code>otp-u42-&lt;request&gt;</code>.
+</li>
+<li>API checks Redis for the key. New key → persist → publish to <code>notifications.high</code>.
+</li>
+<li>Processing worker skips marketing rules (OTPs ignore quiet hours and opt-out of marketing), renders the SMS, publishes to <code>sms.high</code>.
+</li>
+<li>SMS worker sends via primary provider with 2 s timeout. On failure or open circuit, retry once via secondary provider.
+</li>
+<li>Provider callback updates status to DELIVERED. Total target: under 5 seconds.
+</li></ol>
+<p><strong>Detailed flow: marketing campaign to 10M users</strong></p>
+<ol>
+<li>Marketer creates a campaign with a segment and send time.
+</li>
+<li>At send time, the campaign service pages through the segment (e.g., 10k users per batch) and publishes one message per user to <code>notifications.low</code>.
+</li>
+<li>Processing workers apply preferences (skip opted-out), quiet hours (delay to the user&#x27;s morning in their timezone), frequency caps (max 2 marketing pushes/day).
+</li>
+<li>Channel workers send at a controlled rate that respects provider limits.
+</li>
+<li>Because high and low priority use <strong>separate topics and worker pools</strong>, the campaign never delays OTPs.
+</li></ol>
+<p><strong>Deep dive: no duplicates (dedupe)</strong></p>
+<ul>
+<li>At API: idempotency key in Redis (<code>SET key NX EX 86400</code>) and a unique constraint in the DB.
+</li>
+<li>In workers (at-least-once Kafka): before sending, check <code>delivery_attempts</code> for <code>(notification_id, channel)</code> already SENT. Use a conditional write (&quot;insert if not exists&quot;) to claim the send.
+</li>
+<li>Providers: pass our ID as the provider&#x27;s idempotency/reference ID if supported.
+</li>
+<li>Remaining risk: worker crashes after the provider accepted but before we recorded it. Accept rare duplicates for push/email; for SMS OTP, a duplicate is harmless.
+</li></ul>
+<p><strong>Deep dive: priority isolation</strong></p>
+<ul>
+<li>Separate Kafka topics, consumer groups, and autoscaling for HIGH vs LOW.
+</li>
+<li>Separate provider quotas (reserve part of SMS throughput for OTP).
+</li>
+<li>Load shedding drops or delays LOW first.
+</li></ul>
+<p><strong>Deep dive: rate limiting</strong></p>
+<ul>
+<li><strong>Per user:</strong> avoid spamming (e.g., max N marketing messages per day). Redis counters keyed by <code>user:category:date</code>.
+</li>
+<li><strong>Per provider:</strong> providers enforce limits (APNs connection limits, SMS throughput per sender ID). Token bucket per provider in Redis or in each worker with a share of the quota.
+</li></ul>
+<p><strong>Deep dive: retries and failures</strong></p>
+<ul>
+<li>Classify errors: <strong>retryable</strong> (timeout, 5xx, throttled) vs <strong>permanent</strong> (invalid phone, unregistered device token, unsubscribed email).
+</li>
+<li>Retryable: exponential backoff using delayed retry topics (<code>retry-1m</code>, <code>retry-10m</code>, <code>retry-1h</code>), then DLQ.
+</li>
+<li>Permanent: mark failed; for invalid tokens, deactivate the device token (APNs/FCM tell you this); for hard email bounces, suppress the address.
+</li>
+<li><strong>Circuit breaker per provider</strong>; if open, route to the secondary provider.
+</li></ul>
+<p><strong>Deep dive: device token management</strong></p>
+<ul>
+<li>Users have multiple devices. Store all active tokens; send to each.
+</li>
+<li>Refresh tokens on app open (<code>POST /devices</code>). Remove tokens that providers report as invalid or unused for 60+ days.
+</li></ul>
+<p><strong>Deep dive: scheduled notifications</strong></p>
+<ul>
+<li>Store in a table partitioned by time bucket: <code>scheduled(bucket_minute, notification_id)</code>.
+</li>
+<li>A scheduler (leader-elected or sharded by bucket) reads the current minute&#x27;s bucket and publishes to Kafka.
+</li>
+<li>For huge volumes, use a delay-queue style service or Redis sorted set (<code>ZADD due_ts id</code>, poll <code>ZRANGEBYSCORE</code>).
+</li>
+<li>Make it idempotent so a scheduler failover does not double-send (status check before publish).
+</li></ul>
+<p><strong>Deep dive: in-app notifications</strong></p>
+<ul>
+<li>Write to the user&#x27;s inbox (Cassandra), increment unread count in Redis.
+</li>
+<li>If the user is online (WebSocket session in Redis), push in real time via the gateway; otherwise they fetch on next app open.
+</li>
+<li>Mark read: update row and decrement count.
+</li></ul>
+<p><strong>Deep dive: templates and localization</strong></p>
+<ul>
+<li>Templates are versioned; a notification stores the template version used (for audit).
+</li>
+<li>Render at processing time with the user&#x27;s locale; fallback to default language.
+</li>
+<li>Validate params at API time to fail fast.
+</li></ul>
+<p><strong>Failure handling summary</strong></p>
+<div class="table-wrap"><table><thead><tr><th>Failure</th><th>Handling</th></tr></thead><tbody><tr><td>Notification API down</td><td>Multiple instances behind LB; producers retry with same idempotency key</td></tr><tr><td>Kafka broker down</td><td>Replication factor 3, <code>acks=all</code>, producers retry</td></tr><tr><td>Worker crash</td><td>Kafka rebalances; message reprocessed; dedupe prevents duplicates</td></tr><tr><td>Provider outage</td><td>Circuit breaker + secondary provider; queue builds and drains later</td></tr><tr><td>Preference DB slow</td><td>Cached preferences; fallback defaults (for transactional only)</td></tr><tr><td>Campaign floods system</td><td>Separate low-priority pipeline, rate limits, autoscaling</td></tr></tbody></table></div>
+<p><strong>Trade-offs to mention</strong></p>
+<ul>
+<li>Kafka vs SQS: Kafka for throughput and replay; SQS is simpler with built-in per-message retries and delay.
+</li>
+<li>Exactly-once is impractical with external providers; aim for at-least-once + dedupe.
+</li>
+<li>Rendering at send time (fresh content, more CPU) vs at accept time (consistent content).
+</li></ul>
+<p><strong>Follow-up questions</strong></p>
+<ul>
+<li><em>How do you guarantee an OTP arrives within 10 s?</em> Dedicated high-priority path, reserved provider capacity, short timeouts and quick failover to a second provider, monitoring on end-to-end latency.
+</li>
+<li><em>User changes preferences while a campaign is sending?</em> Preferences are checked per message at processing time, with short cache TTL, so changes apply within minutes.
+</li>
+<li><em>How do you send &quot;1 new message&quot; instead of 50 pushes?</em> Collapse/aggregate: buffer per user for a short window and send a digest; use collapse keys in APNs/FCM so newer replaces older.
+</li>
+<li><em>How to track opens?</em> Push: SDK reports open events. Email: tracking pixel and redirect links. Events go to Kafka → analytics.
+</li></ul>
+<hr>
+<h3 id="232-google-drive-dropbox-file-storage-and-sync">23.2 Google Drive / Dropbox (file storage and sync)<a class="heading-anchor" href="#232-google-drive-dropbox-file-storage-and-sync" aria-label="Link to section">#</a></h3>
+<p><strong>Functional:</strong> upload/download files, sync across devices, folders, sharing with permissions, version history, offline edits. <strong>Non-functional:</strong> durability (never lose files), sync within seconds, handle large files (GBs), save bandwidth.</p>
+<p><strong>Estimation:</strong> 50M DAU, 500M total users, 10 GB average → 5 EB total (exabytes). Uploads: 50M × 2 files/day ≈ 1,200 files/s.</p>
+<p><strong>Key idea: chunking</strong></p>
+<ul>
+<li>Split each file into chunks (e.g., 4 MB). Each chunk is identified by its <strong>hash (SHA-256)</strong>.
+</li>
+<li><strong>Delta sync:</strong> when a file changes, only changed chunks are uploaded.
+</li>
+<li><strong>Deduplication:</strong> identical chunks (same hash) are stored once across all users.
+</li>
+<li><strong>Resumable uploads:</strong> failed uploads resume from the last chunk.
+</li></ul>
+<p><strong>Architecture</strong></p>
+<div class="diagram-mount" data-spec="{&quot;type&quot;: &quot;arch&quot;, &quot;title&quot;: &quot;Google Drive / Dropbox File Sync&quot;, &quot;nodeW&quot;: 188, &quot;nodes&quot;: [{&quot;id&quot;: &quot;cli&quot;, &quot;label&quot;: &quot;Desktop / Mobile Client&quot;, &quot;sub&quot;: &quot;Watcher, chunker, SQLite&quot;, &quot;role&quot;: &quot;client&quot;, &quot;col&quot;: 0, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;meta&quot;, &quot;label&quot;: &quot;API / Metadata Service&quot;, &quot;sub&quot;: &quot;Sync &amp; permissions&quot;, &quot;role&quot;: &quot;service&quot;, &quot;col&quot;: 1, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;mdb&quot;, &quot;label&quot;: &quot;Metadata DB&quot;, &quot;sub&quot;: &quot;Files, versions, chunks&quot;, &quot;role&quot;: &quot;db&quot;, &quot;col&quot;: 2, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;s3&quot;, &quot;label&quot;: &quot;Block Storage (S3)&quot;, &quot;sub&quot;: &quot;+ CDN downloads&quot;, &quot;role&quot;: &quot;storage&quot;, &quot;col&quot;: 1, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;ntf&quot;, &quot;label&quot;: &quot;Notification Service&quot;, &quot;sub&quot;: &quot;Long poll / WebSocket&quot;, &quot;role&quot;: &quot;queue&quot;, &quot;col&quot;: 2, &quot;row&quot;: 1}], &quot;edges&quot;: [{&quot;from&quot;: &quot;cli&quot;, &quot;to&quot;: &quot;meta&quot;, &quot;label&quot;: &quot;metadata&quot;}, {&quot;from&quot;: &quot;meta&quot;, &quot;to&quot;: &quot;mdb&quot;}, {&quot;from&quot;: &quot;cli&quot;, &quot;to&quot;: &quot;s3&quot;, &quot;label&quot;: &quot;chunks (pre-signed)&quot;}, {&quot;from&quot;: &quot;meta&quot;, &quot;to&quot;: &quot;ntf&quot;}, {&quot;from&quot;: &quot;ntf&quot;, &quot;to&quot;: &quot;cli&quot;, &quot;dashed&quot;: true, &quot;label&quot;: &quot;file changed&quot;}], &quot;steps&quot;: [{&quot;nodes&quot;: [&quot;cli&quot;, &quot;s3&quot;], &quot;edges&quot;: [2], &quot;text&quot;: &quot;Client chunks modified files and uploads only changed blocks directly to S3.&quot;}, {&quot;nodes&quot;: [&quot;cli&quot;, &quot;meta&quot;, &quot;mdb&quot;], &quot;edges&quot;: [0, 1], &quot;text&quot;: &quot;Metadata Service records new file versions, chunk lists, and sharing rules.&quot;}, {&quot;nodes&quot;: [&quot;meta&quot;, &quot;ntf&quot;, &quot;cli&quot;], &quot;edges&quot;: [3, 4], &quot;text&quot;: &quot;Notification Service alerts other devices immediately so they pull the delta.&quot;}]}" data-ascii="Desktop/mobile client
+  - watcher (detects local changes), chunker, local metadata DB (SQLite)
+       │ metadata calls                     │ chunk upload/download (pre-signed URLs)
+       ▼                                    ▼
+API / Metadata Service ──▶ Metadata DB     Block storage (S3), CDN for downloads
+       │                    (files, versions, chunks, sharing)
+       ▼
+Notification Service (long polling / WebSocket) → tells other devices &quot;file X changed&quot;"></div>
+<p><strong>Data model</strong></p>
+<div class="schema-card"><div class="code-header"><span class="code-lang">Schema / Data Layout</span><button class="copy-btn" type="button">Copy</button></div><pre><code>files:          file_id, owner_id, parent_folder_id, name, is_folder, latest_version, updated_at
+file_versions:  file_id, version, chunk_list [hash1, hash2, ...], size, created_by, created_at
+chunks:         chunk_hash, storage_url, ref_count
+permissions:    file_id, user_id, role (OWNER, EDITOR, VIEWER)</code></pre></div>
+<p>Metadata in a sharded relational DB (by <code>owner_id</code> or workspace) because it needs transactions (moving folders, versions).</p>
+<p><strong>Upload flow</strong></p>
+<ol>
+<li>Client splits the file into chunks and computes hashes.
+</li>
+<li>Client sends the chunk hash list to the metadata service.
+</li>
+<li>Service replies with which hashes are missing (dedupe).
+</li>
+<li>Client uploads only missing chunks to S3 using pre-signed URLs.
+</li>
+<li>Client commits the new version (chunk list) in a metadata transaction.
+</li>
+<li>Notification service tells the user&#x27;s other devices; they fetch the new chunk list and download missing chunks.
+</li></ol>
+<p><strong>Sync conflicts</strong></p>
+<ul>
+<li>Two devices edit the same file offline. On commit, the server checks the base version. If the base is not the latest, it is a conflict.
+</li>
+<li>Dropbox approach: keep both, create &quot;file (conflicted copy)&quot;. Google Docs uses real-time merging instead (see 23.6).
+</li></ul>
+<p><strong>Deep dives</strong></p>
+<ul>
+<li><strong>Durability:</strong> S3 provides 11 nines; also erasure coding and cross-region replication for critical data.
+</li>
+<li><strong>Garbage collection:</strong> decrement <code>ref_count</code> when versions are deleted; delete chunks at 0 (delayed, to be safe).
+</li>
+<li><strong>Sharing:</strong> permission checks on every metadata and download request; share links with tokens.
+</li>
+<li><strong>Large folders:</strong> paginate listings, cache.
+</li>
+<li><strong>Bandwidth:</strong> compression, delta sync, LAN sync between devices.
+</li>
+<li><strong>Cold storage:</strong> old versions move to cheaper storage classes.
+</li></ul>
+<p><strong>Follow-ups</strong></p>
+<ul>
+<li><em>Why not store whole files?</em> Chunking gives delta sync, dedupe, resumable uploads, and parallel transfer.
+</li>
+<li><em>How do devices learn about changes?</em> Long polling or WebSocket to a notification service, plus a periodic sync cursor (<code>GET /changes?cursor=...</code>) as a fallback.
+</li></ul>
+<hr>
+<h3 id="233-instagram-photo-sharing">23.3 Instagram (photo sharing)<a class="heading-anchor" href="#233-instagram-photo-sharing" aria-label="Link to section">#</a></h3>
+<p><strong>Functional:</strong> upload photos/videos, follow users, home feed, likes and comments, user profile grid, stories (24 h). <strong>Non-functional:</strong> read-heavy, feed fast (&lt;200 ms), media loads fast worldwide, eventual consistency OK for counts.</p>
+<p><strong>Estimation:</strong> 500M DAU, 100M uploads/day (~1,200/s), each ~2 MB with resized versions ≈ 200 TB/day of media. Feed reads: 500M × 10 opens/day = 5B/day ≈ 58k/s average, ~150k/s peak.</p>
+<p><strong>Architecture</strong></p>
+<div class="diagram-mount" data-spec="{&quot;type&quot;: &quot;arch&quot;, &quot;title&quot;: &quot;Instagram Photo Sharing Architecture&quot;, &quot;nodeW&quot;: 176, &quot;nodes&quot;: [{&quot;id&quot;: &quot;cli&quot;, &quot;label&quot;: &quot;Client&quot;, &quot;role&quot;: &quot;client&quot;, &quot;col&quot;: 0, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;up&quot;, &quot;label&quot;: &quot;Upload Service&quot;, &quot;sub&quot;: &quot;Issues pre-signed URL&quot;, &quot;role&quot;: &quot;service&quot;, &quot;col&quot;: 1, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;s3o&quot;, &quot;label&quot;: &quot;S3 (Original)&quot;, &quot;role&quot;: &quot;storage&quot;, &quot;col&quot;: 2, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;mw&quot;, &quot;label&quot;: &quot;Media Workers&quot;, &quot;sub&quot;: &quot;Resize, strip EXIF, mod&quot;, &quot;role&quot;: &quot;worker&quot;, &quot;col&quot;: 3, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;cdn&quot;, &quot;label&quot;: &quot;S3 Processed + CDN&quot;, &quot;role&quot;: &quot;edge&quot;, &quot;col&quot;: 4, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;ps&quot;, &quot;label&quot;: &quot;Post Service + Kafka&quot;, &quot;sub&quot;: &quot;post_created → fan-out&quot;, &quot;role&quot;: &quot;queue&quot;, &quot;col&quot;: 3, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;fs&quot;, &quot;label&quot;: &quot;Feed Service&quot;, &quot;sub&quot;: &quot;Redis timeline + Post cache&quot;, &quot;role&quot;: &quot;cache&quot;, &quot;col&quot;: 2, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;eng&quot;, &quot;label&quot;: &quot;Engagement Service&quot;, &quot;sub&quot;: &quot;Cassandra comments, counters&quot;, &quot;role&quot;: &quot;db&quot;, &quot;col&quot;: 1, &quot;row&quot;: 2}], &quot;edges&quot;: [{&quot;from&quot;: &quot;cli&quot;, &quot;to&quot;: &quot;up&quot;}, {&quot;from&quot;: &quot;cli&quot;, &quot;to&quot;: &quot;s3o&quot;, &quot;label&quot;: &quot;upload&quot;}, {&quot;from&quot;: &quot;s3o&quot;, &quot;to&quot;: &quot;mw&quot;, &quot;label&quot;: &quot;event&quot;}, {&quot;from&quot;: &quot;mw&quot;, &quot;to&quot;: &quot;cdn&quot;}, {&quot;from&quot;: &quot;mw&quot;, &quot;to&quot;: &quot;ps&quot;}, {&quot;from&quot;: &quot;ps&quot;, &quot;to&quot;: &quot;fs&quot;, &quot;dashed&quot;: true, &quot;label&quot;: &quot;fan-out&quot;}, {&quot;from&quot;: &quot;cli&quot;, &quot;to&quot;: &quot;fs&quot;, &quot;label&quot;: &quot;read feed&quot;}, {&quot;from&quot;: &quot;cli&quot;, &quot;to&quot;: &quot;eng&quot;, &quot;label&quot;: &quot;likes/comments&quot;}], &quot;notes&quot;: [&quot;Stories are stored with a 24h TTL; story trays are built from followees with active stories.&quot;], &quot;steps&quot;: [{&quot;nodes&quot;: [&quot;cli&quot;, &quot;up&quot;, &quot;s3o&quot;], &quot;edges&quot;: [0, 1], &quot;text&quot;: &quot;Upload goes straight to S3 via a pre-signed URL.&quot;}, {&quot;nodes&quot;: [&quot;s3o&quot;, &quot;mw&quot;, &quot;cdn&quot;, &quot;ps&quot;], &quot;edges&quot;: [2, 3, 4], &quot;text&quot;: &quot;Workers create thumbnails, strip EXIF, moderate, publish to CDN, and trigger feed fan-out.&quot;}, {&quot;nodes&quot;: [&quot;cli&quot;, &quot;fs&quot;, &quot;eng&quot;], &quot;edges&quot;: [6, 7], &quot;text&quot;: &quot;Reads hydrate IDs from Redis/Post cache with CDN URLs; likes/comments hit Engagement Service.&quot;}]}" data-ascii="Upload: Client → Upload Service → pre-signed URL → S3 (original)
+        → event → Media processing workers (resize: thumbnail, 320, 640, 1080; strip EXIF; moderation)
+        → S3 (processed) → CDN
+        → Post Service writes post metadata → Kafka &quot;post_created&quot; → Feed fan-out (see 19.3)
+Read:   Client → Feed Service (Redis timeline of post IDs) → Post cache → CDN URLs for media
+Likes/comments: Engagement Service → Cassandra (comments by post_id), counters service
+Stories: stored with TTL 24 h; story tray built from followees with active stories"></div>
+<p><strong>Data model</strong></p>
+<div class="schema-card"><div class="code-header"><span class="code-lang">Schema / Data Layout</span><button class="copy-btn" type="button">Copy</button></div><pre><code>users:     user_id, username, bio, ...                      (PostgreSQL, sharded)
+posts:     post_id (Snowflake), user_id, caption, media_keys, created_at   (sharded by user_id)
+follows:   follower_id, followee_id                          (both directions indexed)
+likes:     post_id, user_id, created_at                      (Cassandra, PK post_id)
+comments:  post_id, comment_id, user_id, text                (Cassandra, PK post_id)
+counters:  post_id → like_count, comment_count               (Redis + periodic DB flush)</code></pre></div>
+<p><strong>Deep dives</strong></p>
+<ul>
+<li><strong>Feed:</strong> hybrid fan-out (push for normal users, pull for celebrities), as in 19.3.
+</li>
+<li><strong>Like counts at scale:</strong> incrementing one DB row per like becomes a hot row for viral posts. Use Redis <code>INCR</code>, or buffer increments in memory/Kafka and flush aggregated counts every few seconds. Show approximate counts (&quot;1.2M&quot;).
+</li>
+<li><strong>Did I like this post?</strong> Check <code>likes</code> by <code>(post_id, user_id)</code>; cache recent likes per user. A Bloom filter per user can help.
+</li>
+<li><strong>Profile grid:</strong> posts by <code>user_id</code> sorted by time; sharding posts by <code>user_id</code> keeps a profile on one shard.
+</li>
+<li><strong>Media delivery:</strong> CDN with multiple sizes; client requests size by screen. Use WebP/AVIF.
+</li>
+<li><strong>Stories:</strong> separate store with TTL; precompute the story tray order by affinity.
+</li></ul>
+<p><strong>Follow-ups</strong></p>
+<ul>
+<li><em>Why shard posts by user_id rather than post_id?</em> Profile pages read all posts by one user; one shard serves it. Post ID embeds the shard or a lookup maps post → user.
+</li>
+<li><em>How to handle a celebrity post getting 1M likes per minute?</em> Sharded counters / batched increments, cache the post, async writes to the likes table.
+</li></ul>
+<hr>
+<h3 id="234-e-commerce-checkout-and-inventory-amazon-flipkart-including-flash-sales">23.4 E-commerce checkout and inventory (Amazon / Flipkart, including flash sales)<a class="heading-anchor" href="#234-e-commerce-checkout-and-inventory-amazon-flipkart-including-flash-sales" aria-label="Link to section">#</a></h3>
+<p><strong>Functional:</strong> browse catalog, search, cart, checkout, payment, order tracking, inventory management. <strong>Non-functional:</strong> catalog/search highly available and fast (eventual consistency OK); inventory and payments correct (no overselling, no double charge).</p>
+<p><strong>Services</strong></p>
+<div class="diagram-mount" data-spec="{&quot;type&quot;: &quot;arch&quot;, &quot;title&quot;: &quot;E-Commerce Services Map (Amazon / Flipkart)&quot;, &quot;nodeW&quot;: 182, &quot;nodes&quot;: [{&quot;id&quot;: &quot;cat&quot;, &quot;label&quot;: &quot;Catalog Service&quot;, &quot;sub&quot;: &quot;DB + cache + ES + CDN&quot;, &quot;role&quot;: &quot;service&quot;, &quot;col&quot;: 0, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;cart&quot;, &quot;label&quot;: &quot;Cart Service&quot;, &quot;sub&quot;: &quot;Redis / DynamoDB&quot;, &quot;role&quot;: &quot;cache&quot;, &quot;col&quot;: 0, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;ord&quot;, &quot;label&quot;: &quot;Order Service&quot;, &quot;sub&quot;: &quot;PostgreSQL + state machine&quot;, &quot;role&quot;: &quot;service&quot;, &quot;col&quot;: 1, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;inv&quot;, &quot;label&quot;: &quot;Inventory Service&quot;, &quot;sub&quot;: &quot;Postgres stock/warehouse&quot;, &quot;role&quot;: &quot;db&quot;, &quot;col&quot;: 2, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;pay&quot;, &quot;label&quot;: &quot;Payment Service&quot;, &quot;sub&quot;: &quot;Idempotent gateway&quot;, &quot;role&quot;: &quot;external&quot;, &quot;col&quot;: 2, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;ful&quot;, &quot;label&quot;: &quot;Fulfillment / Shipping&quot;, &quot;sub&quot;: &quot;Warehouse dispatch&quot;, &quot;role&quot;: &quot;worker&quot;, &quot;col&quot;: 3, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;ntf&quot;, &quot;label&quot;: &quot;Notification Service&quot;, &quot;sub&quot;: &quot;Order updates&quot;, &quot;role&quot;: &quot;queue&quot;, &quot;col&quot;: 3, &quot;row&quot;: 0}], &quot;edges&quot;: [{&quot;from&quot;: &quot;cart&quot;, &quot;to&quot;: &quot;ord&quot;, &quot;label&quot;: &quot;checkout&quot;}, {&quot;from&quot;: &quot;cat&quot;, &quot;to&quot;: &quot;cart&quot;, &quot;dashed&quot;: true}, {&quot;from&quot;: &quot;ord&quot;, &quot;to&quot;: &quot;inv&quot;, &quot;label&quot;: &quot;reserve&quot;}, {&quot;from&quot;: &quot;ord&quot;, &quot;to&quot;: &quot;pay&quot;, &quot;label&quot;: &quot;charge&quot;}, {&quot;from&quot;: &quot;ord&quot;, &quot;to&quot;: &quot;ful&quot;, &quot;label&quot;: &quot;ship&quot;}, {&quot;from&quot;: &quot;ord&quot;, &quot;to&quot;: &quot;ntf&quot;, &quot;label&quot;: &quot;notify&quot;}], &quot;steps&quot;: [{&quot;nodes&quot;: [&quot;cat&quot;, &quot;cart&quot;], &quot;edges&quot;: [1], &quot;text&quot;: &quot;Read-heavy catalog uses caches/ES/CDN; cart lives in Redis/DynamoDB.&quot;}, {&quot;nodes&quot;: [&quot;cart&quot;, &quot;ord&quot;, &quot;inv&quot;, &quot;pay&quot;], &quot;edges&quot;: [0, 2, 3], &quot;text&quot;: &quot;Checkout creates an order, reserves warehouse stock with TTL, and charges payment.&quot;}, {&quot;nodes&quot;: [&quot;ord&quot;, &quot;ful&quot;, &quot;ntf&quot;], &quot;edges&quot;: [4, 5], &quot;text&quot;: &quot;Confirmed orders trigger fulfillment and customer notifications.&quot;}]}" data-ascii="Catalog Service (products, read-heavy)  → DB + cache + Elasticsearch + CDN images
+Cart Service                            → Redis / DynamoDB keyed by user_id
+Inventory Service                       → PostgreSQL (stock per SKU per warehouse)
+Order Service                           → PostgreSQL (orders, order_items), state machine
+Payment Service                         → see 19.11
+Fulfillment / Shipping Service
+Notification Service"></div>
+<p><strong>Checkout flow as a saga (orchestrated)</strong></p>
+<div class="schema-card"><div class="code-header"><span class="code-lang">Schema / Data Layout</span><button class="copy-btn" type="button">Copy</button></div><pre><code>1. Order Service creates order (status = PENDING)
+2. Inventory: reserve items (with expiry, e.g., 15 min)        compensate: release reservation
+3. Payment: charge (idempotency key = order_id)                 compensate: refund
+4. Order: mark CONFIRMED, inventory: convert reservation to sold
+5. Publish &quot;order_confirmed&quot; → fulfillment, notifications, analytics
+If any step fails → run compensations in reverse → order CANCELLED</code></pre></div>
+<p><strong>Preventing overselling</strong></p>
+<ul>
+<li>Atomic conditional update:
+</li></ul>
+<p>``<code>sql UPDATE inventory SET available = available - :qty, reserved = reserved + :qty WHERE sku_id = :sku AND warehouse_id = :wh AND available &gt;= :qty; -- 0 rows affected → out of stock </code>``</p>
+<ul>
+<li>Reservation table with expiry; a background job releases expired reservations.
+</li></ul>
+<p><strong>Flash sale (10k units, 5M users at 12:00)</strong></p>
+<ul>
+<li>The hot SKU row would be a bottleneck in the DB.
+</li>
+<li>Put stock in <strong>Redis</strong> and decrement atomically with a Lua script (<code>if stock &gt;= qty then decrby</code>). Only winners proceed.
+</li>
+<li><strong>Virtual waiting room</strong> at the edge to admit users at a fixed rate.
+</li>
+<li>Winners get a reservation token; orders are created asynchronously via a queue and persisted to the DB.
+</li>
+<li>Reconcile Redis stock with DB after the sale.
+</li>
+<li>Pre-scale, cache product pages on CDN, rate limit per user and bot detection.
+</li></ul>
+<p><strong>Cart design</strong></p>
+<ul>
+<li>Logged-in cart in DynamoDB/Redis keyed by user; guest cart in a cookie/local storage, merged on login.
+</li>
+<li>Prices are recalculated at checkout (prices may change).
+</li></ul>
+<p><strong>Deep dives</strong></p>
+<ul>
+<li>Search: Elasticsearch fed by CDC from catalog DB; facets, ranking.
+</li>
+<li>Price and stock shown on product page can be slightly stale; the checkout re-validates.
+</li>
+<li>Order history: shard by user_id.
+</li></ul>
+<p><strong>Follow-ups</strong></p>
+<ul>
+<li><em>Why saga and not a distributed transaction?</em> Services own separate databases; 2PC would couple them and block on failures.
+</li>
+<li><em>Payment succeeded but order confirmation failed?</em> The saga retries confirmation (idempotent). If it cannot complete, refund. A reconciliation job catches leftovers.
+</li></ul>
+<hr>
+<h3 id="235-food-delivery-swiggy-zomato">23.5 Food delivery (Swiggy / Zomato)<a class="heading-anchor" href="#235-food-delivery-swiggy-zomato" aria-label="Link to section">#</a></h3>
+<p><strong>Functional:</strong> search restaurants nearby, menu, cart, order, payment, restaurant accepts, assign delivery partner, live tracking, ETA, ratings. <strong>Non-functional:</strong> search fast, assignment within seconds, live tracking updates every few seconds, order data strongly consistent.</p>
+<p><strong>Architecture</strong></p>
+<div class="diagram-mount" data-spec="{&quot;type&quot;: &quot;arch&quot;, &quot;title&quot;: &quot;Food Delivery Platform (Swiggy / Zomato)&quot;, &quot;nodeW&quot;: 176, &quot;nodes&quot;: [{&quot;id&quot;: &quot;c&quot;, &quot;label&quot;: &quot;Customer App&quot;, &quot;role&quot;: &quot;client&quot;, &quot;col&quot;: 0, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;r&quot;, &quot;label&quot;: &quot;Restaurant App&quot;, &quot;role&quot;: &quot;client&quot;, &quot;col&quot;: 0, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;p&quot;, &quot;label&quot;: &quot;Partner App&quot;, &quot;sub&quot;: &quot;Delivery GPS&quot;, &quot;role&quot;: &quot;client&quot;, &quot;col&quot;: 0, &quot;row&quot;: 2}, {&quot;id&quot;: &quot;gw&quot;, &quot;label&quot;: &quot;API Gateway&quot;, &quot;role&quot;: &quot;edge&quot;, &quot;col&quot;: 1, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;sr&quot;, &quot;label&quot;: &quot;Search &amp; Menu&quot;, &quot;sub&quot;: &quot;Elasticsearch geo + cache&quot;, &quot;role&quot;: &quot;service&quot;, &quot;col&quot;: 2, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;ord&quot;, &quot;label&quot;: &quot;Order &amp; Payment&quot;, &quot;sub&quot;: &quot;PostgreSQL state machine&quot;, &quot;role&quot;: &quot;db&quot;, &quot;col&quot;: 2, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;disp&quot;, &quot;label&quot;: &quot;Dispatch &amp; Location&quot;, &quot;sub&quot;: &quot;Redis GEO / H3 cells&quot;, &quot;role&quot;: &quot;cache&quot;, &quot;col&quot;: 2, &quot;row&quot;: 2}, {&quot;id&quot;: &quot;eta&quot;, &quot;label&quot;: &quot;ETA Service (ML)&quot;, &quot;sub&quot;: &quot;Prep + travel time&quot;, &quot;role&quot;: &quot;worker&quot;, &quot;col&quot;: 3, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;ws&quot;, &quot;label&quot;: &quot;Live Tracking (WS)&quot;, &quot;sub&quot;: &quot;Customer updates&quot;, &quot;role&quot;: &quot;edge&quot;, &quot;col&quot;: 3, &quot;row&quot;: 2}, {&quot;id&quot;: &quot;k&quot;, &quot;label&quot;: &quot;Kafka Events&quot;, &quot;sub&quot;: &quot;placed → picked_up → delivered&quot;, &quot;role&quot;: &quot;queue&quot;, &quot;col&quot;: 3, &quot;row&quot;: 1}], &quot;edges&quot;: [{&quot;from&quot;: &quot;c&quot;, &quot;to&quot;: &quot;gw&quot;}, {&quot;from&quot;: &quot;r&quot;, &quot;to&quot;: &quot;gw&quot;}, {&quot;from&quot;: &quot;p&quot;, &quot;to&quot;: &quot;gw&quot;}, {&quot;from&quot;: &quot;gw&quot;, &quot;to&quot;: &quot;sr&quot;}, {&quot;from&quot;: &quot;gw&quot;, &quot;to&quot;: &quot;ord&quot;}, {&quot;from&quot;: &quot;gw&quot;, &quot;to&quot;: &quot;disp&quot;}, {&quot;from&quot;: &quot;ord&quot;, &quot;to&quot;: &quot;k&quot;}, {&quot;from&quot;: &quot;sr&quot;, &quot;to&quot;: &quot;eta&quot;}, {&quot;from&quot;: &quot;disp&quot;, &quot;to&quot;: &quot;ws&quot;}, {&quot;from&quot;: &quot;k&quot;, &quot;to&quot;: &quot;ws&quot;, &quot;dashed&quot;: true}], &quot;steps&quot;: [{&quot;nodes&quot;: [&quot;c&quot;, &quot;gw&quot;, &quot;sr&quot;, &quot;eta&quot;], &quot;edges&quot;: [0, 3, 7], &quot;text&quot;: &quot;Discovery searches nearby restaurants in Elasticsearch and computes ML-based ETAs.&quot;}, {&quot;nodes&quot;: [&quot;c&quot;, &quot;r&quot;, &quot;gw&quot;, &quot;ord&quot;, &quot;k&quot;], &quot;edges&quot;: [0, 1, 4, 6], &quot;text&quot;: &quot;Orders move through a PostgreSQL state machine and broadcast lifecycle events via Kafka.&quot;}, {&quot;nodes&quot;: [&quot;p&quot;, &quot;gw&quot;, &quot;disp&quot;, &quot;ws&quot;], &quot;edges&quot;: [2, 5, 8, 9], &quot;text&quot;: &quot;Delivery partners update Redis GEO/H3 location; WebSockets stream live map updates.&quot;}]}" data-ascii="Customer app ─┐
+Restaurant app├─▶ API Gateway ─▶ Search/Discovery (Elasticsearch with geo queries)
+Partner app  ─┘                 ─▶ Menu Service (cache-heavy)
+                                ─▶ Order Service (state machine, PostgreSQL)
+                                ─▶ Payment Service
+                                ─▶ Dispatch Service (assignment)
+                                ─▶ Location Service (partner GPS → Redis GEO / H3 cells)
+                                ─▶ ETA Service (ML: prep time + travel time)
+                                ─▶ Tracking via WebSocket to customer
+Events via Kafka: order_placed, order_accepted, partner_assigned, picked_up, delivered"></div>
+<p><strong>Order state machine</strong> <code>PLACED → PAYMENT_DONE → ACCEPTED_BY_RESTAURANT → PARTNER_ASSIGNED → PICKED_UP → DELIVERED</code>, with <code>CANCELLED</code> / <code>REJECTED</code> branches and refunds.</p>
+<p><strong>Restaurant search</strong></p>
+<ul>
+<li>Restaurants indexed with location (geo_point), cuisines, rating, open hours, delivery radius.
+</li>
+<li>Query: restaurants whose delivery area covers the user, open now, ranked by distance, rating, ETA, personalization.
+</li>
+<li>Cache popular area queries (by geohash cell) for a short time.
+</li></ul>
+<p><strong>Delivery partner assignment</strong></p>
+<ul>
+<li>Partners send GPS every ~5 s → Location Service → Redis (latest location) + Kafka (history).
+</li>
+<li>When an order is accepted, the dispatch service finds available partners near the restaurant (cell + neighbors), scores by distance, current load, ETA to restaurant, and food prep time (do not arrive too early).
+</li>
+<li><strong>Batching:</strong> one partner can pick multiple nearby orders; assignment can be solved as an optimization every few seconds over many orders (bipartite matching) rather than greedily one by one.
+</li>
+<li>Offer to partner with timeout; atomic state change to prevent double assignment.
+</li></ul>
+<p><strong>Deep dives</strong></p>
+<ul>
+<li><strong>ETA:</strong> prep time model per restaurant + travel time from a routing engine + historical traffic.
+</li>
+<li><strong>Live tracking:</strong> partner location → Kafka → tracking service → WebSocket to the customer, throttled to every few seconds.
+</li>
+<li><strong>Peak hours (lunch, dinner, IPL nights):</strong> surge fees, increase partner incentives, autoscale.
+</li>
+<li><strong>Restaurant offline / item unavailable:</strong> restaurant app updates menu availability; stale menus fixed by checking at order placement.
+</li></ul>
+<p><strong>Follow-ups</strong></p>
+<ul>
+<li><em>How to avoid assigning one partner to two orders at the same time?</em> Atomic compare-and-set on partner status in Redis or DB.
+</li>
+<li><em>Partner app loses network?</em> Buffer locations on device, send in batch on reconnect; server uses last known location and flags staleness.
+</li></ul>
+<hr>
+<h3 id="236-google-docs-real-time-collaborative-editing">23.6 Google Docs (real-time collaborative editing)<a class="heading-anchor" href="#236-google-docs-real-time-collaborative-editing" aria-label="Link to section">#</a></h3>
+<p><strong>Functional:</strong> create/edit documents, multiple users editing at the same time, see others&#x27; cursors, comments, version history, offline editing, sharing. <strong>Non-functional:</strong> edits appear to others within ~100-200 ms, no lost edits, all users converge to the same document.</p>
+<p><strong>Architecture</strong></p>
+<div class="diagram-mount" data-spec="{&quot;type&quot;: &quot;arch&quot;, &quot;title&quot;: &quot;Google Docs Real-Time Collaboration&quot;, &quot;nodeW&quot;: 188, &quot;nodes&quot;: [{&quot;id&quot;: &quot;cli&quot;, &quot;label&quot;: &quot;Clients&quot;, &quot;sub&quot;: &quot;Concurrent editors&quot;, &quot;role&quot;: &quot;client&quot;, &quot;col&quot;: 0, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;col&quot;, &quot;label&quot;: &quot;Collaboration Service&quot;, &quot;sub&quot;: &quot;1 owner/doc · OT/CRDT engine&quot;, &quot;role&quot;: &quot;service&quot;, &quot;col&quot;: 1, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;log&quot;, &quot;label&quot;: &quot;Operation Log&quot;, &quot;sub&quot;: &quot;Append-only + snapshots&quot;, &quot;role&quot;: &quot;db&quot;, &quot;col&quot;: 2, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;pres&quot;, &quot;label&quot;: &quot;Presence (Redis)&quot;, &quot;sub&quot;: &quot;Cursors via Pub/Sub&quot;, &quot;role&quot;: &quot;cache&quot;, &quot;col&quot;: 2, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;meta&quot;, &quot;label&quot;: &quot;Doc Metadata DB&quot;, &quot;sub&quot;: &quot;Title, owner, ACLs&quot;, &quot;role&quot;: &quot;db&quot;, &quot;col&quot;: 2, &quot;row&quot;: 2}], &quot;edges&quot;: [{&quot;from&quot;: &quot;cli&quot;, &quot;to&quot;: &quot;col&quot;, &quot;bi&quot;: true, &quot;label&quot;: &quot;WebSocket&quot;}, {&quot;from&quot;: &quot;col&quot;, &quot;to&quot;: &quot;log&quot;, &quot;label&quot;: &quot;rev #&quot;}, {&quot;from&quot;: &quot;col&quot;, &quot;to&quot;: &quot;pres&quot;, &quot;bi&quot;: true, &quot;label&quot;: &quot;cursors&quot;}, {&quot;from&quot;: &quot;col&quot;, &quot;to&quot;: &quot;meta&quot;, &quot;label&quot;: &quot;perms&quot;}], &quot;steps&quot;: [{&quot;nodes&quot;: [&quot;cli&quot;, &quot;col&quot;], &quot;edges&quot;: [0], &quot;text&quot;: &quot;All editors of one document connect over WebSocket to the single session owner.&quot;}, {&quot;nodes&quot;: [&quot;col&quot;, &quot;log&quot;], &quot;edges&quot;: [1], &quot;text&quot;: &quot;OT/CRDT merges concurrent edits, assigns revision numbers, and appends to the log with snapshots.&quot;}, {&quot;nodes&quot;: [&quot;col&quot;, &quot;pres&quot;, &quot;meta&quot;], &quot;edges&quot;: [2, 3], &quot;text&quot;: &quot;Cursors sync ephemerally via Redis Pub/Sub; metadata DB checks title and sharing permissions.&quot;}]}" data-ascii="Clients ⇄ WebSocket ⇄ Collaboration Service (one &quot;document session&quot; owner per doc)
+                         │ OT/CRDT engine, assigns revision numbers
+                         ├─▶ Operation log (append-only, per doc)  ─▶ periodic snapshots
+                         ├─▶ Presence (cursors) in memory / Redis pub-sub
+                         └─▶ Document metadata DB (title, owner, permissions)"></div>
+<p><strong>How edits flow (OT approach)</strong></p>
+<ol>
+<li>Each client applies its edit locally immediately (feels instant) and sends the operation with the revision it was based on: <code>{op: insert(&quot;a&quot;, pos 10), baseRev: 41}</code>.
+</li>
+<li>The server holds the authoritative revision for the doc. If the server is at rev 43, it <strong>transforms</strong> the incoming operation against ops 42 and 43 (e.g., shift position if earlier inserts happened before pos 10).
+</li>
+<li>Server appends it as rev 44 and broadcasts to all clients.
+</li>
+<li>Clients transform any of their pending local ops against incoming ones so everyone converges.
+</li></ol>
+<p><strong>Routing:</strong> all editors of one document must reach the same collaboration server (the one holding that doc&#x27;s session). Use consistent hashing on <code>doc_id</code>, or a lookup service mapping doc → server.</p>
+<p><strong>Storage</strong></p>
+<ul>
+<li>Operation log per doc (append-only) for history and replay.
+</li>
+<li>Snapshots every N operations so loading a doc = latest snapshot + ops after it.
+</li>
+<li>Version history = named snapshots.
+</li></ul>
+<p><strong>Deep dives</strong></p>
+<ul>
+<li><strong>OT vs CRDT:</strong> see 21.10. CRDT helps offline and peer-to-peer; OT is simpler for a central server.
+</li>
+<li><strong>Offline:</strong> queue ops locally; on reconnect, send them with base revision; server transforms.
+</li>
+<li><strong>Cursors/presence:</strong> ephemeral, not persisted, broadcast at low frequency.
+</li>
+<li><strong>Server failure:</strong> another server takes ownership, loads snapshot + log; clients reconnect and resend unacknowledged ops (ops have IDs for dedupe).
+</li>
+<li><strong>Permissions:</strong> checked on connect and on each op.
+</li></ul>
+<p><strong>Follow-ups</strong></p>
+<ul>
+<li><em>Why not just lock the document or paragraph?</em> Locks feel slow and block collaboration; OT/CRDT allow true concurrent editing.
+</li>
+<li><em>How to scale to millions of documents?</em> Each doc session is small; spread docs across servers by hash; idle docs are unloaded from memory.
+</li></ul>
+<hr>
+<h3 id="237-distributed-job-scheduler-cron-at-scale">23.7 Distributed job scheduler (cron at scale)<a class="heading-anchor" href="#237-distributed-job-scheduler-cron-at-scale" aria-label="Link to section">#</a></h3>
+<p><strong>Functional:</strong> schedule one-time and recurring jobs (cron expressions), run them on workers, retries, timeouts, view status and logs, cancel jobs. <strong>Non-functional:</strong> jobs run on time (within seconds), no job is lost, ideally each run executes once (at-least-once with idempotent jobs in practice), scale to millions of jobs.</p>
+<p><strong>Architecture</strong></p>
+<div class="diagram-mount" data-spec="{&quot;type&quot;: &quot;arch&quot;, &quot;title&quot;: &quot;Distributed Job Scheduler (Cron at Scale)&quot;, &quot;nodeW&quot;: 188, &quot;nodes&quot;: [{&quot;id&quot;: &quot;c&quot;, &quot;label&quot;: &quot;Client&quot;, &quot;role&quot;: &quot;client&quot;, &quot;col&quot;: 0, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;api&quot;, &quot;label&quot;: &quot;Job API&quot;, &quot;role&quot;: &quot;service&quot;, &quot;col&quot;: 1, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;jdb&quot;, &quot;label&quot;: &quot;Jobs DB&quot;, &quot;sub&quot;: &quot;Definitions &amp; cron schedules&quot;, &quot;role&quot;: &quot;db&quot;, &quot;col&quot;: 2, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;sch&quot;, &quot;label&quot;: &quot;Partitioned Scheduler&quot;, &quot;sub&quot;: &quot;Leader/shard · scans due jobs&quot;, &quot;role&quot;: &quot;worker&quot;, &quot;col&quot;: 2, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;q&quot;, &quot;label&quot;: &quot;Queue (Kafka / SQS)&quot;, &quot;sub&quot;: &quot;By priority&quot;, &quot;role&quot;: &quot;queue&quot;, &quot;col&quot;: 1, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;w&quot;, &quot;label&quot;: &quot;Workers&quot;, &quot;sub&quot;: &quot;Execute + heartbeat&quot;, &quot;role&quot;: &quot;worker&quot;, &quot;col&quot;: 1, &quot;row&quot;: 2}, {&quot;id&quot;: &quot;rdb&quot;, &quot;label&quot;: &quot;Runs DB + S3 Logs&quot;, &quot;sub&quot;: &quot;Status, attempts, output&quot;, &quot;role&quot;: &quot;storage&quot;, &quot;col&quot;: 2, &quot;row&quot;: 2}], &quot;edges&quot;: [{&quot;from&quot;: &quot;c&quot;, &quot;to&quot;: &quot;api&quot;}, {&quot;from&quot;: &quot;api&quot;, &quot;to&quot;: &quot;jdb&quot;}, {&quot;from&quot;: &quot;jdb&quot;, &quot;to&quot;: &quot;sch&quot;, &quot;label&quot;: &quot;every 1s&quot;}, {&quot;from&quot;: &quot;sch&quot;, &quot;to&quot;: &quot;q&quot;, &quot;label&quot;: &quot;enqueue&quot;}, {&quot;from&quot;: &quot;q&quot;, &quot;to&quot;: &quot;w&quot;}, {&quot;from&quot;: &quot;w&quot;, &quot;to&quot;: &quot;rdb&quot;, &quot;label&quot;: &quot;status &amp; logs&quot;}], &quot;steps&quot;: [{&quot;nodes&quot;: [&quot;c&quot;, &quot;api&quot;, &quot;jdb&quot;], &quot;edges&quot;: [0, 1], &quot;text&quot;: &quot;Clients register job definitions and schedules into the Jobs DB.&quot;}, {&quot;nodes&quot;: [&quot;jdb&quot;, &quot;sch&quot;, &quot;q&quot;], &quot;edges&quot;: [2, 3], &quot;text&quot;: &quot;Partitioned scheduler leaders poll due runs every second and enqueue them by priority.&quot;}, {&quot;nodes&quot;: [&quot;q&quot;, &quot;w&quot;, &quot;rdb&quot;], &quot;edges&quot;: [4, 5], &quot;text&quot;: &quot;Workers pull tasks, send heartbeats, and write final status + logs to Runs DB and S3.&quot;}]}" data-ascii="Client → Job API → Jobs DB (definitions, schedules)
+                       │
+         Scheduler (partitioned by job_id hash, leader per partition)
+           - every second: find runs due now → create run record → push to queue
+                       ▼
+               Queue (Kafka / SQS), by priority
+                       ▼
+           Workers (pull, execute, heartbeat, report status)
+                       ▼
+               Runs DB (status, attempts, output location) + logs in S3"></div>
+<p><strong>Data model</strong></p>
+<div class="schema-card"><div class="code-header"><span class="code-lang">Schema / Data Layout</span><button class="copy-btn" type="button">Copy</button></div><pre><code>jobs:      job_id, owner, cron_expr / run_at, payload, timeout, max_retries, next_run_at, enabled
+job_runs:  run_id, job_id, scheduled_time, status (QUEUED, RUNNING, SUCCEEDED, FAILED), attempt, worker_id, lease_expiry</code></pre></div>
+<p>Index on <code>next_run_at</code> for fast &quot;what is due&quot; queries.</p>
+<p><strong>Finding due jobs</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">sql</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">SELECT</span> job_id <span class="tok-kw">FROM</span> jobs
+<span class="tok-kw">WHERE</span> next_run_at &lt;= now() <span class="tok-kw">AND</span> enabled
+<span class="tok-kw">ORDER BY</span> next_run_at
+<span class="tok-kw">LIMIT</span> <span class="tok-num">1000</span>
+<span class="tok-kw">FOR UPDATE</span> <span class="tok-kw">SKIP LOCKED</span>;   <span class="tok-cm">-- multiple schedulers can poll without blocking each other</span>
+<span class="tok-cm">-- then insert job_runs and update next_run_at = next cron time, in the same transaction</span></code></pre></div>
+<ul>
+<li>Idempotency: <code>job_runs</code> has a unique key <code>(job_id, scheduled_time)</code>, so a duplicate scheduler cannot create the same run twice.
+</li></ul>
+<p><strong>Worker leases</strong></p>
+<ul>
+<li>When a worker takes a run, it sets <code>lease_expiry = now + 30 s</code> and renews with heartbeats.
+</li>
+<li>If a worker dies, the lease expires and the run is retried by another worker.
+</li>
+<li>Jobs must be idempotent because a run may execute twice (worker paused, lease expired, another took over).
+</li></ul>
+<p><strong>Deep dives</strong></p>
+<ul>
+<li><strong>Scale:</strong> partition jobs across scheduler instances by <code>hash(job_id) % P</code>; leader election per partition via etcd/ZooKeeper.
+</li>
+<li><strong>Thundering herd at midnight:</strong> many cron jobs at <code>0 0 * * *</code>; add jitter or spread within a window, queue absorbs the burst.
+</li>
+<li><strong>Long-running jobs:</strong> heartbeats, timeouts, cancellation signal.
+</li>
+<li><strong>Priorities and fairness:</strong> separate queues per priority; per-tenant concurrency limits.
+</li>
+<li><strong>Missed runs after downtime:</strong> policy per job (run once to catch up, run all missed, or skip).
+</li></ul>
+<p><strong>Follow-ups</strong></p>
+<ul>
+<li><em>How do you guarantee exactly-once?</em> You cannot fully; use unique run IDs, idempotent jobs, and fencing tokens for side effects.
+</li>
+<li><em>Why not one big cron server?</em> Single point of failure and limited capacity.
+</li></ul>
+<hr>
+<h3 id="238-metrics-and-monitoring-system-datadog-prometheus-like">23.8 Metrics and monitoring system (Datadog / Prometheus-like)<a class="heading-anchor" href="#238-metrics-and-monitoring-system-datadog-prometheus-like" aria-label="Link to section">#</a></h3>
+<p><strong>Functional:</strong> collect metrics from many hosts/services, store time series, query and graph them, alert on rules. <strong>Non-functional:</strong> write-heavy (millions of points per second), queries over recent data fast, retain long history at lower resolution, alerting reliable.</p>
+<p><strong>Estimation:</strong> 100k hosts × 1,000 metrics × every 10 s = 10M points/s. Each point ~16 bytes compressed raw, far less with good compression (Gorilla compression gets ~1.4 bytes/point).</p>
+<p><strong>Architecture</strong></p>
+<div class="diagram-mount" data-spec="{&quot;type&quot;: &quot;arch&quot;, &quot;title&quot;: &quot;Metrics &amp; Monitoring System (Datadog / Prometheus)&quot;, &quot;nodeW&quot;: 182, &quot;nodes&quot;: [{&quot;id&quot;: &quot;ag&quot;, &quot;label&quot;: &quot;Host Agents&quot;, &quot;sub&quot;: &quot;Collect, batch, compress&quot;, &quot;role&quot;: &quot;client&quot;, &quot;col&quot;: 0, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;ig&quot;, &quot;label&quot;: &quot;Ingestion Gateways&quot;, &quot;sub&quot;: &quot;Behind LB&quot;, &quot;role&quot;: &quot;edge&quot;, &quot;col&quot;: 1, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;k&quot;, &quot;label&quot;: &quot;Kafka&quot;, &quot;sub&quot;: &quot;Partition by series hash&quot;, &quot;role&quot;: &quot;queue&quot;, &quot;col&quot;: 2, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;sp&quot;, &quot;label&quot;: &quot;Stream Processors&quot;, &quot;sub&quot;: &quot;Validate, downsample&quot;, &quot;role&quot;: &quot;worker&quot;, &quot;col&quot;: 3, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;ts&quot;, &quot;label&quot;: &quot;Time-Series DB&quot;, &quot;sub&quot;: &quot;Hot data (RAM / SSD)&quot;, &quot;role&quot;: &quot;db&quot;, &quot;col&quot;: 3, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;lt&quot;, &quot;label&quot;: &quot;Object Storage&quot;, &quot;sub&quot;: &quot;1m / 1h rollups&quot;, &quot;role&quot;: &quot;storage&quot;, &quot;col&quot;: 2, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;qs&quot;, &quot;label&quot;: &quot;Query Service&quot;, &quot;sub&quot;: &quot;Fan-out, merge, cache&quot;, &quot;role&quot;: &quot;service&quot;, &quot;col&quot;: 1, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;al&quot;, &quot;label&quot;: &quot;Alerting Service&quot;, &quot;sub&quot;: &quot;Rules → PagerDuty/Slack&quot;, &quot;role&quot;: &quot;external&quot;, &quot;col&quot;: 0, &quot;row&quot;: 1}], &quot;edges&quot;: [{&quot;from&quot;: &quot;ag&quot;, &quot;to&quot;: &quot;ig&quot;}, {&quot;from&quot;: &quot;ig&quot;, &quot;to&quot;: &quot;k&quot;}, {&quot;from&quot;: &quot;k&quot;, &quot;to&quot;: &quot;sp&quot;}, {&quot;from&quot;: &quot;sp&quot;, &quot;to&quot;: &quot;ts&quot;}, {&quot;from&quot;: &quot;ts&quot;, &quot;to&quot;: &quot;lt&quot;, &quot;dashed&quot;: true, &quot;label&quot;: &quot;downsample&quot;}, {&quot;from&quot;: &quot;ts&quot;, &quot;to&quot;: &quot;qs&quot;}, {&quot;from&quot;: &quot;qs&quot;, &quot;to&quot;: &quot;al&quot;}], &quot;steps&quot;: [{&quot;nodes&quot;: [&quot;ag&quot;, &quot;ig&quot;, &quot;k&quot;], &quot;edges&quot;: [0, 1], &quot;text&quot;: &quot;Host agents compress and push metrics into Kafka partitioned by series hash.&quot;}, {&quot;nodes&quot;: [&quot;k&quot;, &quot;sp&quot;, &quot;ts&quot;, &quot;lt&quot;], &quot;edges&quot;: [2, 3, 4], &quot;text&quot;: &quot;Processors write hot points to TSDB and archive downsampled rollups to object storage.&quot;}, {&quot;nodes&quot;: [&quot;ts&quot;, &quot;qs&quot;, &quot;al&quot;], &quot;edges&quot;: [5, 6], &quot;text&quot;: &quot;Query Service fans out across shards while Alerting evaluates thresholds and routes incidents.&quot;}]}" data-ascii="Agents on hosts (collect, batch, compress) → Ingestion gateways (LB)
+     → Kafka (partitioned by metric series hash)
+     → Stream processors: validate, pre-aggregate, downsample
+     → Time-series DB (sharded by series ID; hot data in memory/SSD)
+     → Long-term storage (object storage, downsampled: 1 min, 1 h)
+Query service: fan-out to shards, merge, cache
+Alerting service: evaluates rules every N seconds (on stream or by querying), dedupes, routes to PagerDuty/Slack/email"></div>
+<p><strong>Data model</strong></p>
+<ul>
+<li>A <strong>series</strong> = metric name + tags, e.g., <code>http_requests{service=checkout, region=ap-south-1, status=500}</code>.
+</li>
+<li>Points = <code>(timestamp, value)</code> appended to a series.
+</li>
+<li><strong>Cardinality</strong> = number of unique series. Tags like <code>user_id</code> explode cardinality and break the system; limit and reject high-cardinality tags.
+</li></ul>
+<p><strong>Storage techniques</strong></p>
+<ul>
+<li>Append-only, time-partitioned blocks (e.g., 2-hour blocks).
+</li>
+<li>Delta-of-delta timestamp encoding and XOR value compression (Facebook Gorilla).
+</li>
+<li><strong>Downsampling:</strong> keep raw 10 s for 15 days, 1-minute rollups for 3 months, 1-hour rollups for years.
+</li>
+<li>Retention by dropping old blocks (cheap because of time partitioning).
+</li></ul>
+<p><strong>Push vs pull</strong></p>
+<ul>
+<li><strong>Pull (Prometheus):</strong> server scrapes <code>/metrics</code> endpoints; easy to know if a target is down; needs service discovery.
+</li>
+<li><strong>Push (Datadog agent, StatsD):</strong> agents send data; works behind firewalls and for short-lived jobs.
+</li></ul>
+<p><strong>Alerting deep dive</strong></p>
+<ul>
+<li>Rules like <code>p99_latency &gt; 500ms for 5 minutes</code>.
+</li>
+<li>Run evaluators in an HA pair or partitioned; dedupe alerts; group related alerts; silence windows.
+</li>
+<li>Alerting pipeline must be more reliable than the systems it watches (separate infra, &quot;dead man&#x27;s switch&quot; alert that fires if alerting stops).
+</li></ul>
+<p><strong>Follow-ups</strong></p>
+<ul>
+<li><em>Why not store metrics in PostgreSQL?</em> Write volume and time-range scans; specialized TSDBs compress better and query faster.
+</li>
+<li><em>How do you compute p99 across hosts?</em> Do not average percentiles. Store histograms or sketches (t-digest, DDSketch) and merge them.
+</li></ul>
+<hr>
+<h3 id="239-ad-click-aggregator-real-time-analytics">23.9 Ad click aggregator (real-time analytics)<a class="heading-anchor" href="#239-ad-click-aggregator-real-time-analytics" aria-label="Link to section">#</a></h3>
+<p><strong>Functional:</strong> ingest ad click events, report clicks per ad per minute, top ads in the last N minutes, filter by country/device. <strong>Non-functional:</strong> very high throughput (billions of clicks/day), accurate numbers (it is billing data), results within ~1 minute, support re-computation.</p>
+<p><strong>Estimation:</strong> 1B clicks/day ≈ 12k/s average, peaks ~50k/s. Event ~200 bytes → ~200 GB/day raw.</p>
+<p><strong>Architecture</strong></p>
+<div class="diagram-mount" data-spec="{&quot;type&quot;: &quot;arch&quot;, &quot;title&quot;: &quot;Real-Time Ad Click Aggregator&quot;, &quot;nodeW&quot;: 182, &quot;nodes&quot;: [{&quot;id&quot;: &quot;u&quot;, &quot;label&quot;: &quot;Ad Click&quot;, &quot;role&quot;: &quot;client&quot;, &quot;col&quot;: 0, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;cs&quot;, &quot;label&quot;: &quot;Click Service&quot;, &quot;sub&quot;: &quot;Redirect + log event&quot;, &quot;role&quot;: &quot;service&quot;, &quot;col&quot;: 1, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;k1&quot;, &quot;label&quot;: &quot;Kafka (Raw Clicks)&quot;, &quot;sub&quot;: &quot;Partition by ad_id&quot;, &quot;role&quot;: &quot;queue&quot;, &quot;col&quot;: 2, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;fl&quot;, &quot;label&quot;: &quot;Flink Aggregator&quot;, &quot;sub&quot;: &quot;Dedupe, 1-min windows&quot;, &quot;role&quot;: &quot;worker&quot;, &quot;col&quot;: 3, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;ol&quot;, &quot;label&quot;: &quot;Kafka → OLAP DB&quot;, &quot;sub&quot;: &quot;ClickHouse / Druid / Pinot&quot;, &quot;role&quot;: &quot;db&quot;, &quot;col&quot;: 3, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;s3&quot;, &quot;label&quot;: &quot;Raw Store (S3)&quot;, &quot;sub&quot;: &quot;Daily exact recompute&quot;, &quot;role&quot;: &quot;storage&quot;, &quot;col&quot;: 2, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;api&quot;, &quot;label&quot;: &quot;Query API / Dashboards&quot;, &quot;role&quot;: &quot;service&quot;, &quot;col&quot;: 1, &quot;row&quot;: 1}], &quot;edges&quot;: [{&quot;from&quot;: &quot;u&quot;, &quot;to&quot;: &quot;cs&quot;}, {&quot;from&quot;: &quot;cs&quot;, &quot;to&quot;: &quot;k1&quot;}, {&quot;from&quot;: &quot;k1&quot;, &quot;to&quot;: &quot;fl&quot;}, {&quot;from&quot;: &quot;fl&quot;, &quot;to&quot;: &quot;ol&quot;}, {&quot;from&quot;: &quot;k1&quot;, &quot;to&quot;: &quot;s3&quot;, &quot;dashed&quot;: true, &quot;label&quot;: &quot;archive&quot;}, {&quot;from&quot;: &quot;ol&quot;, &quot;to&quot;: &quot;api&quot;}, {&quot;from&quot;: &quot;s3&quot;, &quot;to&quot;: &quot;api&quot;, &quot;dashed&quot;: true, &quot;label&quot;: &quot;reconcile&quot;}], &quot;steps&quot;: [{&quot;nodes&quot;: [&quot;u&quot;, &quot;cs&quot;, &quot;k1&quot;], &quot;edges&quot;: [0, 1], &quot;text&quot;: &quot;Clicks immediately redirect users while logging raw events to Kafka partitioned by ad_id.&quot;}, {&quot;nodes&quot;: [&quot;k1&quot;, &quot;fl&quot;, &quot;ol&quot;], &quot;edges&quot;: [2, 3], &quot;text&quot;: &quot;Flink deduplicates and aggregates 1-minute event-time windows into an OLAP store.&quot;}, {&quot;nodes&quot;: [&quot;k1&quot;, &quot;s3&quot;, &quot;api&quot;], &quot;edges&quot;: [4, 5, 6], &quot;text&quot;: &quot;Raw S3 logs power daily batch jobs that recompute exact billing counts and reconcile.&quot;}]}" data-ascii="Click → Click Service (redirect user to advertiser, log event) → Kafka (raw clicks, partition by ad_id)
+   ├─▶ Stream aggregator (Flink): dedupe, tumbling 1-minute windows by event time, per ad_id + dims
+   │        → Kafka (aggregated) → OLAP DB (ClickHouse / Druid / Pinot) → Query API / dashboards
+   └─▶ Raw store (S3 / data lake) → daily batch job recomputes exact counts → reconciliation"></div>
+<p><strong>Deep dives</strong></p>
+<ul>
+<li><strong>Dedupe:</strong> each click has a unique ID (impression ID + click timestamp); dedupe in the stream with state over a time window; also filter bots and fraud.
+</li>
+<li><strong>Event time and late events:</strong> use watermarks; allow lateness (e.g., 5 minutes); late events beyond that go to the batch correction path.
+</li>
+<li><strong>Exactly-once counts:</strong> Flink checkpointing with transactional or idempotent sinks (upsert by <code>(ad_id, minute)</code>).
+</li>
+<li><strong>Hot ads:</strong> a viral ad on one partition; pre-aggregate locally with random sub-keys and combine.
+</li>
+<li><strong>Reconciliation:</strong> batch job over raw data is the source of truth for billing; compare with stream results and correct.
+</li>
+<li><strong>Query:</strong> OLAP column store gives fast group-by over time and dimensions.
+</li></ul>
+<p><strong>Follow-ups</strong></p>
+<ul>
+<li><em>Why keep raw events?</em> Recompute after bugs, audits, billing disputes, new metrics.
+</li>
+<li><em>Lambda or Kappa?</em> Commonly stream + batch reconciliation (Lambda-like) for billing accuracy.
+</li></ul>
+<hr>
+<h3 id="2310-top-k-trending-twitter-trends-top-songs-most-viewed-videos">23.10 Top-K / trending (Twitter trends, top songs, most viewed videos)<a class="heading-anchor" href="#2310-top-k-trending-twitter-trends-top-songs-most-viewed-videos" aria-label="Link to section">#</a></h3>
+<p><strong>Functional:</strong> return the top K items (hashtags, videos) in the last 1 minute / 1 hour / 1 day, possibly per region. <strong>Non-functional:</strong> huge event volume; near real time; small error acceptable for trends, exact for monthly charts.</p>
+<p><strong>Approaches</strong></p>
+<div class="table-wrap"><table><thead><tr><th>Approach</th><th>How</th><th>When</th></tr></thead><tbody><tr><td>Exact counting with hash map + heap</td><td>Count every item, keep a min-heap of size K</td><td>Small number of distinct items</td></tr><tr><td>Count-Min Sketch + heap</td><td>Approximate counts in fixed memory; heap tracks candidates</td><td>Huge number of distinct items, streaming</td></tr><tr><td>MapReduce/Spark batch</td><td>Count by key, take top K</td><td>Daily/monthly exact charts</td></tr><tr><td>Redis sorted set</td><td><code>ZINCRBY</code> per event, <code>ZREVRANGE 0 K-1</code></td><td>Moderate scale, simple</td></tr></tbody></table></div>
+<p><strong>Streaming design</strong></p>
+<div class="diagram-mount" data-spec="{&quot;type&quot;: &quot;arch&quot;, &quot;title&quot;: &quot;Top-K / Trending Pipeline&quot;, &quot;nodeW&quot;: 176, &quot;nodes&quot;: [{&quot;id&quot;: &quot;ev&quot;, &quot;label&quot;: &quot;Events&quot;, &quot;role&quot;: &quot;client&quot;, &quot;col&quot;: 0, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;k&quot;, &quot;label&quot;: &quot;Kafka&quot;, &quot;sub&quot;: &quot;Partition by item key&quot;, &quot;role&quot;: &quot;queue&quot;, &quot;col&quot;: 1, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;w&quot;, &quot;label&quot;: &quot;Partition Workers&quot;, &quot;sub&quot;: &quot;1-min counts → local top-K&#x27;&quot;, &quot;role&quot;: &quot;worker&quot;, &quot;col&quot;: 2, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;agg&quot;, &quot;label&quot;: &quot;Global Aggregator&quot;, &quot;sub&quot;: &quot;Merge → global top-K/min&quot;, &quot;role&quot;: &quot;service&quot;, &quot;col&quot;: 3, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;win&quot;, &quot;label&quot;: &quot;Sliding Window&quot;, &quot;sub&quot;: &quot;Sum last 60 buckets&quot;, &quot;role&quot;: &quot;worker&quot;, &quot;col&quot;: 3, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;rc&quot;, &quot;label&quot;: &quot;Redis + API&quot;, &quot;sub&quot;: &quot;Serve cached trending&quot;, &quot;role&quot;: &quot;cache&quot;, &quot;col&quot;: 2, &quot;row&quot;: 1}], &quot;edges&quot;: [{&quot;from&quot;: &quot;ev&quot;, &quot;to&quot;: &quot;k&quot;}, {&quot;from&quot;: &quot;k&quot;, &quot;to&quot;: &quot;w&quot;}, {&quot;from&quot;: &quot;w&quot;, &quot;to&quot;: &quot;agg&quot;, &quot;label&quot;: &quot;top-K&#x27;&quot;}, {&quot;from&quot;: &quot;agg&quot;, &quot;to&quot;: &quot;win&quot;}, {&quot;from&quot;: &quot;win&quot;, &quot;to&quot;: &quot;rc&quot;}], &quot;steps&quot;: [{&quot;nodes&quot;: [&quot;ev&quot;, &quot;k&quot;, &quot;w&quot;], &quot;edges&quot;: [0, 1], &quot;text&quot;: &quot;Each worker counts partitioned items in 1-minute buckets and emits a slightly larger local top-K&#x27;.&quot;}, {&quot;nodes&quot;: [&quot;w&quot;, &quot;agg&quot;, &quot;win&quot;], &quot;edges&quot;: [2, 3], &quot;text&quot;: &quot;Aggregator merges partial lists into global per-minute leaders and sums the last 60 minutes.&quot;}, {&quot;nodes&quot;: [&quot;win&quot;, &quot;rc&quot;], &quot;edges&quot;: [4], &quot;text&quot;: &quot;Results are cached in Redis so the trending API serves instantly.&quot;}]}" data-ascii="Events → Kafka (partitioned by item key) → Workers: per partition, count in 1-minute buckets
+       → each worker emits its local top-K&#x27; (K&#x27; &gt; K for safety) per minute
+       → Aggregator merges partial top-Ks → global top-K per minute
+       → Sliding window (last hour) = sum of last 60 minute-buckets
+       → Cache result in Redis; API serves it"></div>
+<ul>
+<li>Partitioning by item key means each item&#x27;s count lives on one worker, so merging local top-Ks is accurate.
+</li>
+<li><strong>Trending ≠ most popular:</strong> trending compares current rate vs a baseline (&quot;velocity&quot;), e.g., score = current count / average count over past week.
+</li>
+<li>Filter spam and bots before counting.
+</li></ul>
+<p><strong>Follow-ups</strong></p>
+<ul>
+<li><em>Why is Count-Min Sketch OK for trends?</em> It overestimates slightly but never underestimates; for ranking popular items the error is small relative to large counts.
+</li></ul>
+<hr>
+<h3 id="2311-proximity-service-yelp-google-maps-nearby-places">23.11 Proximity service (Yelp / Google Maps nearby places)<a class="heading-anchor" href="#2311-proximity-service-yelp-google-maps-nearby-places" aria-label="Link to section">#</a></h3>
+<p><strong>Functional:</strong> given a location and radius, return nearby businesses (filters: category, open now, rating); business owners add/update listings; view business details and reviews. <strong>Non-functional:</strong> read-heavy (searches ≫ updates), low latency (&lt;200 ms), business updates can appear within minutes (not real time).</p>
+<p><strong>Estimation:</strong> 100M DAU × 5 searches/day = 500M/day ≈ 6k QPS average, peak ~20k. 200M businesses × 1 KB = 200 GB of business data. The geo index (ID + lat/lng) is only a few GB and fits in memory.</p>
+<p><strong>APIs</strong></p>
+<div class="schema-card"><div class="code-header"><span class="code-lang">HTTP / API Example</span><button class="copy-btn" type="button">Copy</button></div><pre><code>GET /v1/search/nearby?lat=12.97&amp;lng=77.59&amp;radius=2000&amp;category=cafe&amp;cursor=...
+GET /v1/businesses/{id}
+POST/PUT /v1/businesses (owners)</code></pre></div>
+<p><strong>Architecture</strong></p>
+<div class="diagram-mount" data-spec="{&quot;type&quot;: &quot;arch&quot;, &quot;title&quot;: &quot;Proximity Service (Yelp / Google Maps Nearby)&quot;, &quot;nodeW&quot;: 182, &quot;nodes&quot;: [{&quot;id&quot;: &quot;c&quot;, &quot;label&quot;: &quot;Client&quot;, &quot;role&quot;: &quot;client&quot;, &quot;col&quot;: 0, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;lbs&quot;, &quot;label&quot;: &quot;LB → LBS&quot;, &quot;sub&quot;: &quot;Stateless, read-only&quot;, &quot;role&quot;: &quot;service&quot;, &quot;col&quot;: 1, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;geo&quot;, &quot;label&quot;: &quot;Geo Index&quot;, &quot;sub&quot;: &quot;Geohash / Quadtree cache&quot;, &quot;role&quot;: &quot;cache&quot;, &quot;col&quot;: 2, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;biz&quot;, &quot;label&quot;: &quot;Business Service&quot;, &quot;sub&quot;: &quot;Details API&quot;, &quot;role&quot;: &quot;service&quot;, &quot;col&quot;: 2, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;db&quot;, &quot;label&quot;: &quot;Business DB&quot;, &quot;sub&quot;: &quot;PostgreSQL + replicas&quot;, &quot;role&quot;: &quot;db&quot;, &quot;col&quot;: 3, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;own&quot;, &quot;label&quot;: &quot;Owner Updates&quot;, &quot;role&quot;: &quot;client&quot;, &quot;col&quot;: 0, &quot;row&quot;: 1}], &quot;edges&quot;: [{&quot;from&quot;: &quot;c&quot;, &quot;to&quot;: &quot;lbs&quot;}, {&quot;from&quot;: &quot;lbs&quot;, &quot;to&quot;: &quot;geo&quot;, &quot;label&quot;: &quot;nearby IDs&quot;}, {&quot;from&quot;: &quot;lbs&quot;, &quot;to&quot;: &quot;biz&quot;, &quot;label&quot;: &quot;details&quot;}, {&quot;from&quot;: &quot;biz&quot;, &quot;to&quot;: &quot;db&quot;}, {&quot;from&quot;: &quot;own&quot;, &quot;to&quot;: &quot;biz&quot;}, {&quot;from&quot;: &quot;db&quot;, &quot;to&quot;: &quot;geo&quot;, &quot;dashed&quot;: true, &quot;label&quot;: &quot;CDC / rebuild&quot;}], &quot;steps&quot;: [{&quot;nodes&quot;: [&quot;c&quot;, &quot;lbs&quot;, &quot;geo&quot;], &quot;edges&quot;: [0, 1], &quot;text&quot;: &quot;Nearby searches hit the read-only in-memory geohash / quadtree index.&quot;}, {&quot;nodes&quot;: [&quot;lbs&quot;, &quot;biz&quot;, &quot;db&quot;], &quot;edges&quot;: [2, 3], &quot;text&quot;: &quot;Business details are hydrated from cache and PostgreSQL read replicas.&quot;}, {&quot;nodes&quot;: [&quot;own&quot;, &quot;biz&quot;, &quot;db&quot;, &quot;geo&quot;], &quot;edges&quot;: [4, 5], &quot;text&quot;: &quot;Owner edits write to DB and refresh the geo index via CDC or scheduled rebuild.&quot;}]}" data-ascii="Client → LB → Location-Based Service (LBS, stateless, read-only)
+                 → Geo index (geohash table or in-memory quadtree), read replicas / cache
+                 → Business Service (details) → Business DB (PostgreSQL, primary + replicas) + cache
+Owner updates → Business Service → DB → (nightly or CDC) rebuild/update geo index"></div>
+<p><strong>Geo index choice (see 21.9)</strong></p>
+<ul>
+<li><strong>Geohash table:</strong> <code>geohash_prefix → [business_ids]</code> stored in DB/Redis. Pick precision by radius (e.g., 6 chars ≈ 1.2 km × 0.6 km). Query the cell and its 8 neighbors, then filter by real distance.
+</li>
+<li><strong>Quadtree in memory:</strong> each LBS server builds it at startup from the DB (a few GB, takes minutes); rebuild periodically. Good for uneven density.
+</li></ul>
+<p><strong>Deep dives</strong></p>
+<ul>
+<li><strong>Edge cases:</strong> user near a cell border (neighbors fix it); too few results → expand radius or reduce precision.
+</li>
+<li><strong>Ranking:</strong> distance, rating, popularity, open now, personalization.
+</li>
+<li><strong>Scaling:</strong> LBS is read-only and stateless, so add replicas; shard business details by business_id.
+</li>
+<li><strong>Caching:</strong> cache results per (geohash, category) for popular areas; cache business details.
+</li>
+<li><strong>Multi-region:</strong> deploy LBS near users; data replicated.
+</li></ul>
+<p><strong>Follow-ups</strong></p>
+<ul>
+<li><em>Why not a SQL query with <code>lat BETWEEN ... AND lng BETWEEN ...</code>?</em> Two range conditions cannot use a single B-tree index efficiently; geohash turns 2D into 1D prefixes.
+</li>
+<li><em>How fast do new businesses appear?</em> Next index refresh (minutes or nightly) is acceptable per requirements.
+</li></ul>
+<hr>
+<h3 id="2312-hotel-airbnb-booking">23.12 Hotel / Airbnb booking<a class="heading-anchor" href="#2312-hotel-airbnb-booking" aria-label="Link to section">#</a></h3>
+<p><strong>Functional:</strong> search listings by location, dates, guests, price; view listing and availability calendar; book; cancel; host manages pricing and availability; reviews. <strong>Non-functional:</strong> search fast and can be slightly stale; booking must be strongly consistent (no double booking for the same dates).</p>
+<p><strong>Architecture</strong></p>
+<div class="diagram-mount" data-spec="{&quot;type&quot;: &quot;arch&quot;, &quot;title&quot;: &quot;Hotel / Airbnb Booking System&quot;, &quot;nodeW&quot;: 178, &quot;nodes&quot;: [{&quot;id&quot;: &quot;c&quot;, &quot;label&quot;: &quot;Client&quot;, &quot;role&quot;: &quot;client&quot;, &quot;col&quot;: 0, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;ss&quot;, &quot;label&quot;: &quot;Search Service&quot;, &quot;sub&quot;: &quot;Geo + filters + price&quot;, &quot;role&quot;: &quot;service&quot;, &quot;col&quot;: 1, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;es&quot;, &quot;label&quot;: &quot;Elasticsearch + Cache&quot;, &quot;sub&quot;: &quot;Index + availability filter&quot;, &quot;role&quot;: &quot;cache&quot;, &quot;col&quot;: 2, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;bs&quot;, &quot;label&quot;: &quot;Booking Service&quot;, &quot;sub&quot;: &quot;ACID reservation&quot;, &quot;role&quot;: &quot;service&quot;, &quot;col&quot;: 1, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;db&quot;, &quot;label&quot;: &quot;Inventory DB + Pay&quot;, &quot;sub&quot;: &quot;PostgreSQL + PSP&quot;, &quot;role&quot;: &quot;db&quot;, &quot;col&quot;: 2, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;ls&quot;, &quot;label&quot;: &quot;Listing Service&quot;, &quot;sub&quot;: &quot;Host updates → CDC&quot;, &quot;role&quot;: &quot;worker&quot;, &quot;col&quot;: 1, &quot;row&quot;: 2}, {&quot;id&quot;: &quot;k&quot;, &quot;label&quot;: &quot;Kafka&quot;, &quot;sub&quot;: &quot;booking_confirmed&quot;, &quot;role&quot;: &quot;queue&quot;, &quot;col&quot;: 2, &quot;row&quot;: 2}], &quot;edges&quot;: [{&quot;from&quot;: &quot;c&quot;, &quot;to&quot;: &quot;ss&quot;, &quot;label&quot;: &quot;search&quot;}, {&quot;from&quot;: &quot;ss&quot;, &quot;to&quot;: &quot;es&quot;}, {&quot;from&quot;: &quot;c&quot;, &quot;to&quot;: &quot;bs&quot;, &quot;label&quot;: &quot;book&quot;}, {&quot;from&quot;: &quot;bs&quot;, &quot;to&quot;: &quot;db&quot;}, {&quot;from&quot;: &quot;ls&quot;, &quot;to&quot;: &quot;es&quot;, &quot;dashed&quot;: true, &quot;label&quot;: &quot;CDC&quot;}, {&quot;from&quot;: &quot;db&quot;, &quot;to&quot;: &quot;k&quot;}, {&quot;from&quot;: &quot;k&quot;, &quot;to&quot;: &quot;es&quot;, &quot;dashed&quot;: true, &quot;label&quot;: &quot;update avail&quot;}], &quot;steps&quot;: [{&quot;nodes&quot;: [&quot;c&quot;, &quot;ss&quot;, &quot;es&quot;], &quot;edges&quot;: [0, 1], &quot;text&quot;: &quot;Search queries Elasticsearch for location/filters and cross-checks cached availability.&quot;}, {&quot;nodes&quot;: [&quot;c&quot;, &quot;bs&quot;, &quot;db&quot;], &quot;edges&quot;: [2, 3], &quot;text&quot;: &quot;Booking locks dates transactionally in PostgreSQL before completing payment.&quot;}, {&quot;nodes&quot;: [&quot;ls&quot;, &quot;db&quot;, &quot;k&quot;, &quot;es&quot;], &quot;edges&quot;: [4, 5, 6], &quot;text&quot;: &quot;CDC and Kafka events keep the search index fresh whenever listings or bookings change.&quot;}]}" data-ascii="Search: Client → Search Service → Elasticsearch (geo + filters + price) → availability filter (cache)
+Booking: Client → Booking Service → Availability/Inventory DB (PostgreSQL) → Payment Service
+Host updates → Listing Service → DB → CDC → Elasticsearch
+Events (booking_confirmed) → Kafka → notifications, analytics, search index availability update"></div>
+<p><strong>Data model</strong></p>
+<div class="schema-card"><div class="code-header"><span class="code-lang">Schema / Data Layout</span><button class="copy-btn" type="button">Copy</button></div><pre><code>listings:      listing_id, host_id, location, capacity, base_price, ...
+availability:  listing_id, date, status (AVAILABLE, BLOCKED, BOOKED), price, booking_id, version
+bookings:      booking_id, listing_id, guest_id, check_in, check_out, status, total_price, idempotency_key</code></pre></div>
+<p>One row per listing per date makes availability checks and locking simple. For hotels with many identical rooms, store <code>room_type_id, date, total_rooms, booked_rooms</code>.</p>
+<p><strong>Booking without double booking</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">sql</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">BEGIN</span>;
+<span class="tok-kw">SELECT</span> * <span class="tok-kw">FROM</span> availability
+<span class="tok-kw">WHERE</span> listing_id = :id <span class="tok-kw">AND</span> date &gt;= :check_in <span class="tok-kw">AND</span> date &lt; :check_out
+<span class="tok-kw">FOR UPDATE</span>;                         <span class="tok-cm">-- lock the date rows</span>
+<span class="tok-cm">-- verify all rows are AVAILABLE (and count = number of nights)</span>
+<span class="tok-kw">UPDATE</span> availability <span class="tok-kw">SET</span> status = <span class="tok-str">&#x27;BOOKED&#x27;</span>, booking_id = :b
+<span class="tok-kw">WHERE</span> listing_id = :id <span class="tok-kw">AND</span> date &gt;= :check_in <span class="tok-kw">AND</span> date &lt; :check_out;
+<span class="tok-kw">INSERT</span> <span class="tok-kw">INTO</span> bookings (...);
+<span class="tok-kw">COMMIT</span>;</code></pre></div>
+<ul>
+<li>Hotels: <code>UPDATE room_inventory SET booked = booked + 1 WHERE room_type_id=? AND date BETWEEN ... AND booked &lt; total</code> and check affected rows equals the number of nights.
+</li>
+<li>Optimistic alternative: version column, retry on conflict (good when contention is low).
+</li>
+<li>Hold step: reserve with expiry while the user pays (like BookMyShow, 19.8).
+</li></ul>
+<p><strong>Deep dives</strong></p>
+<ul>
+<li><strong>Search with dates:</strong> Elasticsearch for location and filters; availability for date ranges checked against a cache or a precomputed &quot;available dates&quot; bitmap per listing; final check at booking time.
+</li>
+<li><strong>Pricing:</strong> dynamic pricing by date, demand, length of stay; computed by a pricing service.
+</li>
+<li><strong>Overbooking (hotels):</strong> some hotels intentionally oversell a little; the model allows <code>booked &lt; total + overbook_limit</code>.
+</li>
+<li><strong>Idempotent booking:</strong> idempotency key so a retried request does not create two bookings.
+</li>
+<li><strong>Time zones:</strong> store dates in the listing&#x27;s local date.
+</li></ul>
+<p><strong>Follow-ups</strong></p>
+<ul>
+<li><em>Search shows available but booking fails?</em> Expected with eventual consistency; show a friendly message and suggest alternatives.
+</li>
+<li><em>Two guests book the same listing at the same second?</em> Row locks or conditional update ensure only one transaction succeeds.
+</li></ul>
+<hr>
+<h3 id="2313-live-comments-and-live-streaming-youtube-live-facebook-live-hotstar">23.13 Live comments and live streaming (YouTube Live / Facebook Live / Hotstar)<a class="heading-anchor" href="#2313-live-comments-and-live-streaming-youtube-live-facebook-live-hotstar" aria-label="Link to section">#</a></h3>
+<p><strong>Functional:</strong> broadcaster streams live video; millions of viewers watch; viewers post comments and reactions that appear for everyone in near real time. <strong>Non-functional:</strong> video latency of a few seconds; comments within ~1-2 s; huge fan-out (one stream, millions of viewers, e.g., a cricket final).</p>
+<p><strong>Video path</strong></p>
+<div class="diagram-mount" data-spec="{&quot;type&quot;: &quot;arch&quot;, &quot;title&quot;: &quot;Live Video Streaming Pipeline&quot;, &quot;nodeW&quot;: 162, &quot;colGap&quot;: 34, &quot;nodes&quot;: [{&quot;id&quot;: &quot;b&quot;, &quot;label&quot;: &quot;Broadcaster&quot;, &quot;role&quot;: &quot;client&quot;, &quot;col&quot;: 0, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;in&quot;, &quot;label&quot;: &quot;Ingest Servers&quot;, &quot;sub&quot;: &quot;RTMP / SRT&quot;, &quot;role&quot;: &quot;edge&quot;, &quot;col&quot;: 1, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;tr&quot;, &quot;label&quot;: &quot;Transcoder&quot;, &quot;sub&quot;: &quot;Multi-bitrate, 2–6s segs&quot;, &quot;role&quot;: &quot;worker&quot;, &quot;col&quot;: 2, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;or&quot;, &quot;label&quot;: &quot;Origin Storage&quot;, &quot;role&quot;: &quot;storage&quot;, &quot;col&quot;: 3, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;cdn&quot;, &quot;label&quot;: &quot;CDN Edges&quot;, &quot;sub&quot;: &quot;HLS / DASH / LL-HLS&quot;, &quot;role&quot;: &quot;edge&quot;, &quot;col&quot;: 4, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;v&quot;, &quot;label&quot;: &quot;Viewers&quot;, &quot;sub&quot;: &quot;Adaptive bitrate&quot;, &quot;role&quot;: &quot;client&quot;, &quot;col&quot;: 5, &quot;row&quot;: 0}], &quot;edges&quot;: [{&quot;from&quot;: &quot;b&quot;, &quot;to&quot;: &quot;in&quot;}, {&quot;from&quot;: &quot;in&quot;, &quot;to&quot;: &quot;tr&quot;}, {&quot;from&quot;: &quot;tr&quot;, &quot;to&quot;: &quot;or&quot;}, {&quot;from&quot;: &quot;or&quot;, &quot;to&quot;: &quot;cdn&quot;}, {&quot;from&quot;: &quot;cdn&quot;, &quot;to&quot;: &quot;v&quot;}], &quot;notes&quot;: [&quot;Use LL-HLS, CMAF chunks, or WebRTC when sub-second latency is needed.&quot;], &quot;steps&quot;: [{&quot;nodes&quot;: [&quot;b&quot;, &quot;in&quot;, &quot;tr&quot;], &quot;edges&quot;: [0, 1], &quot;text&quot;: &quot;Broadcaster pushes RTMP/SRT into ingest servers which transcode into 2–6 second multi-bitrate chunks.&quot;}, {&quot;nodes&quot;: [&quot;tr&quot;, &quot;or&quot;, &quot;cdn&quot;, &quot;v&quot;], &quot;edges&quot;: [2, 3, 4], &quot;text&quot;: &quot;CDN edges cache segments and serve viewers with adaptive bitrate streaming.&quot;}]}" data-ascii="Broadcaster → RTMP/SRT ingest servers → Transcoder (multiple bitrates, segments of 2-6 s)
+           → Origin storage → CDN edges → Viewers (HLS/DASH, adaptive bitrate)
+Low-latency options: LL-HLS, CMAF chunks, WebRTC for sub-second latency."></div>
+<ul>
+<li>Hotstar-scale events (tens of millions concurrent): pre-provision CDN capacity across multiple CDN providers, pre-scale origin and transcoders, degrade bitrate if needed.
+</li></ul>
+<p><strong>Comments path (the classic interview deep dive)</strong></p>
+<div class="diagram-mount" data-spec="{&quot;type&quot;: &quot;arch&quot;, &quot;title&quot;: &quot;Live Comments Real-Time Fan-Out&quot;, &quot;nodeW&quot;: 184, &quot;nodes&quot;: [{&quot;id&quot;: &quot;v1&quot;, &quot;label&quot;: &quot;Viewer Posts&quot;, &quot;role&quot;: &quot;client&quot;, &quot;col&quot;: 0, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;cs&quot;, &quot;label&quot;: &quot;Comment Service&quot;, &quot;role&quot;: &quot;service&quot;, &quot;col&quot;: 1, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;db&quot;, &quot;label&quot;: &quot;Cassandra&quot;, &quot;sub&quot;: &quot;PK stream_id, cluster time&quot;, &quot;role&quot;: &quot;db&quot;, &quot;col&quot;: 2, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;ps&quot;, &quot;label&quot;: &quot;Pub/Sub Channel&quot;, &quot;sub&quot;: &quot;\&quot;stream:{id}\&quot;&quot;, &quot;role&quot;: &quot;queue&quot;, &quot;col&quot;: 2, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;gw&quot;, &quot;label&quot;: &quot;WS / SSE Gateways&quot;, &quot;sub&quot;: &quot;Subscribed to active streams&quot;, &quot;role&quot;: &quot;edge&quot;, &quot;col&quot;: 1, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;v2&quot;, &quot;label&quot;: &quot;Connected Viewers&quot;, &quot;sub&quot;: &quot;Instant comment push&quot;, &quot;role&quot;: &quot;client&quot;, &quot;col&quot;: 0, &quot;row&quot;: 1}], &quot;edges&quot;: [{&quot;from&quot;: &quot;v1&quot;, &quot;to&quot;: &quot;cs&quot;}, {&quot;from&quot;: &quot;cs&quot;, &quot;to&quot;: &quot;db&quot;, &quot;label&quot;: &quot;persist&quot;}, {&quot;from&quot;: &quot;cs&quot;, &quot;to&quot;: &quot;ps&quot;, &quot;label&quot;: &quot;publish&quot;}, {&quot;from&quot;: &quot;ps&quot;, &quot;to&quot;: &quot;gw&quot;}, {&quot;from&quot;: &quot;gw&quot;, &quot;to&quot;: &quot;v2&quot;}], &quot;steps&quot;: [{&quot;nodes&quot;: [&quot;v1&quot;, &quot;cs&quot;, &quot;db&quot;], &quot;edges&quot;: [0, 1], &quot;text&quot;: &quot;Comment Service persists the message ordered by time in Cassandra.&quot;}, {&quot;nodes&quot;: [&quot;cs&quot;, &quot;ps&quot;, &quot;gw&quot;, &quot;v2&quot;], &quot;edges&quot;: [2, 3, 4], &quot;text&quot;: &quot;Pub/Sub pushes to only the gateways holding viewers watching that stream.&quot;}]}" data-ascii="Viewer posts comment → Comment Service → persist (Cassandra, PK stream_id, clustering time)
+                                       → publish to pub/sub channel &quot;stream:{id}&quot;
+Real-time gateways (WebSocket/SSE): each gateway subscribes to channels of streams its viewers watch
+   → pushes comments to connected viewers"></div>
+<ul>
+<li><strong>Fan-out problem:</strong> 5M viewers × 1,000 comments/s = billions of messages/s. Nobody can read that.
+<ul>
+<li><strong>Sample:</strong> show only a subset (e.g., 20 comments/s) to each viewer; prioritize friends, verified users, highly reacted comments.
+</li>
+<li><strong>Aggregate reactions:</strong> count likes/hearts per second and send totals, not each event.
+</li></ul>
+</li>
+<li><strong>Gateway subscription model:</strong> gateways subscribe only to streams their connected users watch (subscription registry). Pub/sub via Redis, Kafka, or an in-house system with a fan-out tree (broker → regional brokers → gateways).
+</li>
+<li><strong>Moderation:</strong> spam/profanity filters before broadcast; slow mode; block users.
+</li>
+<li><strong>Late joiners:</strong> fetch the last N comments from storage, then switch to real time.
+</li></ul>
+<p><strong>Follow-ups</strong></p>
+<ul>
+<li><em>Why not have every gateway receive every comment?</em> Wastes bandwidth across thousands of gateways; subscribe by stream.
+</li>
+<li><em>WebSocket vs SSE for comments?</em> SSE is enough for receiving (one-way) and simpler; posting can be a normal HTTP POST.
+</li></ul>
+<hr>
+<h3 id="2314-distributed-message-queue-design-kafka">23.14 Distributed message queue (design Kafka)<a class="heading-anchor" href="#2314-distributed-message-queue-design-kafka" aria-label="Link to section">#</a></h3>
+<p><strong>Functional:</strong> producers publish messages to topics; consumers read them; retention; consumer groups; ordering per partition. <strong>Non-functional:</strong> high throughput (millions of messages/s), durable, horizontally scalable, low latency.</p>
+<p><strong>Core design</strong></p>
+<ul>
+<li><strong>Topic → partitions.</strong> Each partition is an append-only log split into segment files on disk.
+</li>
+<li><strong>Brokers</strong> store partitions. Each partition has a <strong>leader</strong> replica and <strong>followers</strong> on other brokers.
+</li>
+<li><strong>Producers</strong> pick a partition by key hash (ordering per key) or round robin; batch and compress messages.
+</li>
+<li><strong>Consumers</strong> pull from a partition starting at an <strong>offset</strong>; consumer groups split partitions among members; offsets committed to an internal topic.
+</li>
+<li><strong>Controller</strong> (via ZooKeeper, or KRaft/Raft in modern Kafka) handles leader election and metadata.
+</li></ul>
+<p><strong>Why it is fast</strong></p>
+<ul>
+<li>Sequential disk writes and reads (append-only log).
+</li>
+<li>OS page cache and <strong>zero-copy</strong> transfer (<code>sendfile</code>) from disk to network.
+</li>
+<li>Batching and compression.
+</li>
+<li>Pull model lets consumers read at their own pace.
+</li></ul>
+<p><strong>Durability</strong></p>
+<ul>
+<li>Replication factor 3; producer <code>acks=all</code>; <code>min.insync.replicas=2</code>.
+</li>
+<li><strong>ISR (in-sync replicas):</strong> followers that are caught up. Only ISR members can become leader (avoid data loss).
+</li>
+<li>High watermark: consumers only see messages replicated to all ISRs.
+</li></ul>
+<p><strong>Retention</strong></p>
+<ul>
+<li>Delete by time/size, or <strong>log compaction</strong> (keep latest value per key, useful for changelogs and state).
+</li></ul>
+<p><strong>Follow-ups</strong></p>
+<ul>
+<li><em>How do you increase throughput for one topic?</em> More partitions (more parallel consumers), batching, compression. Note: adding partitions changes key → partition mapping.
+</li>
+<li><em>Why pull instead of push?</em> Consumers control rate (backpressure built in), easy batching, replay from any offset.
+</li>
+<li><em>Exactly-once?</em> Idempotent producer (sequence numbers per partition) + transactions for read-process-write within Kafka.
+</li></ul>
+<hr>
+<h3 id="2315-stock-exchange-order-matching-engine">23.15 Stock exchange / order matching engine<a class="heading-anchor" href="#2315-stock-exchange-order-matching-engine" aria-label="Link to section">#</a></h3>
+<p><strong>Functional:</strong> place limit and market orders, cancel orders, match buy and sell orders, publish trades and market data (order book), account balances checks. <strong>Non-functional:</strong> very low latency (microseconds to milliseconds), strict fairness and ordering, no lost orders, deterministic, high availability.</p>
+<p><strong>Architecture</strong></p>
+<div class="diagram-mount" data-spec="{&quot;type&quot;: &quot;arch&quot;, &quot;title&quot;: &quot;Stock Exchange / Order Matching Engine&quot;, &quot;nodeW&quot;: 170, &quot;colGap&quot;: 34, &quot;nodes&quot;: [{&quot;id&quot;: &quot;br&quot;, &quot;label&quot;: &quot;Brokers / Clients&quot;, &quot;role&quot;: &quot;client&quot;, &quot;col&quot;: 0, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;gw&quot;, &quot;label&quot;: &quot;Gateway&quot;, &quot;sub&quot;: &quot;Auth, validate, rate limit&quot;, &quot;role&quot;: &quot;edge&quot;, &quot;col&quot;: 1, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;rk&quot;, &quot;label&quot;: &quot;Risk Check&quot;, &quot;sub&quot;: &quot;Balance &amp; position caps&quot;, &quot;role&quot;: &quot;service&quot;, &quot;col&quot;: 2, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;sq&quot;, &quot;label&quot;: &quot;Sequencer + Log&quot;, &quot;sub&quot;: &quot;Global order seq #&quot;, &quot;role&quot;: &quot;queue&quot;, &quot;col&quot;: 3, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;me&quot;, &quot;label&quot;: &quot;Matching Engine&quot;, &quot;sub&quot;: &quot;Single-thread in-RAM/symbol&quot;, &quot;role&quot;: &quot;worker&quot;, &quot;col&quot;: 3, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;md&quot;, &quot;label&quot;: &quot;Market Data / Settle&quot;, &quot;sub&quot;: &quot;WS/multicast, reporting&quot;, &quot;role&quot;: &quot;external&quot;, &quot;col&quot;: 2, &quot;row&quot;: 1}], &quot;edges&quot;: [{&quot;from&quot;: &quot;br&quot;, &quot;to&quot;: &quot;gw&quot;}, {&quot;from&quot;: &quot;gw&quot;, &quot;to&quot;: &quot;rk&quot;}, {&quot;from&quot;: &quot;rk&quot;, &quot;to&quot;: &quot;sq&quot;}, {&quot;from&quot;: &quot;sq&quot;, &quot;to&quot;: &quot;me&quot;, &quot;label&quot;: &quot;ordered&quot;}, {&quot;from&quot;: &quot;me&quot;, &quot;to&quot;: &quot;sq&quot;, &quot;dashed&quot;: true, &quot;label&quot;: &quot;trades&quot;}, {&quot;from&quot;: &quot;sq&quot;, &quot;to&quot;: &quot;md&quot;}], &quot;steps&quot;: [{&quot;nodes&quot;: [&quot;br&quot;, &quot;gw&quot;, &quot;rk&quot;], &quot;edges&quot;: [0, 1], &quot;text&quot;: &quot;Orders clear auth, validation, rate limits, and balance/position risk checks.&quot;}, {&quot;nodes&quot;: [&quot;rk&quot;, &quot;sq&quot;, &quot;me&quot;], &quot;edges&quot;: [2, 3], &quot;text&quot;: &quot;The sequencer stamps a strict global order number into a replicated log feeding an ultra-fast in-memory matching engine.&quot;}, {&quot;nodes&quot;: [&quot;me&quot;, &quot;sq&quot;, &quot;md&quot;], &quot;edges&quot;: [4, 5], &quot;text&quot;: &quot;Executed trades flow back through the log to market data feeds, settlement, and reporting.&quot;}]}" data-ascii="Brokers/clients → Gateway (auth, validation, rate limits)
+   → Risk check (balance / position limits)
+   → Sequencer (assigns a global sequence number to each order, writes to a replicated log)
+   → Matching engine (one per symbol or symbol group, single-threaded, in memory)
+   → Trades → Sequencer/log → Market data publisher (multicast/WebSocket), Settlement, Reporting"></div>
+<p><strong>Order book</strong></p>
+<ul>
+<li>Per symbol: <strong>bids</strong> (buy orders) sorted by price high → low, <strong>asks</strong> (sell orders) low → high.
+</li>
+<li>Within a price level, FIFO by time (<strong>price-time priority</strong>).
+</li>
+<li>Data structure: map of price → doubly linked list of orders (O(1) add/cancel with an order-ID → node map), plus best bid/ask pointers. A sorted tree or array of price levels.
+</li></ul>
+<p><strong>Matching</strong></p>
+<ul>
+<li>Incoming buy limit at ₹100: while best ask ≤ 100 and quantity remains, match against the oldest order at the best ask; produce trades; partial fills allowed. Remaining quantity rests in the book.
+</li>
+<li>Market orders match immediately at best available prices.
+</li></ul>
+<p><strong>Why single-threaded matching?</strong></p>
+<ul>
+<li>Matching for one symbol must be strictly ordered and deterministic. A single thread with no locks is faster than a locked multi-threaded design (LMAX Disruptor style). Scale by sharding symbols across engines.
+</li></ul>
+<p><strong>Reliability</strong></p>
+<ul>
+<li>The sequenced input log is the source of truth. The engine is deterministic, so a standby can replay the same log and reach the same state (hot standby).
+</li>
+<li>Snapshots of the book for fast recovery.
+</li></ul>
+<p><strong>Follow-ups</strong></p>
+<ul>
+<li><em>Why not a database for the order book?</em> Too slow; in-memory with replicated logs gives microsecond latency with durability.
+</li>
+<li><em>How do you prevent front-running inside the system?</em> Sequencer gives a single fair order; gateways are treated equally; audit logs.
+</li></ul>
+<hr>
+<h3 id="2316-gaming-leaderboard">23.16 Gaming leaderboard<a class="heading-anchor" href="#2316-gaming-leaderboard" aria-label="Link to section">#</a></h3>
+<p><strong>Functional:</strong> update a player&#x27;s score, show top 10/100 global, show a player&#x27;s rank and neighbors, daily/weekly/all-time boards, friends leaderboard. <strong>Non-functional:</strong> real time (rank updates instantly), millions of players, high write rate during peak.</p>
+<p><strong>Design with Redis sorted sets</strong></p>
+<div class="schema-card"><div class="code-header"><span class="code-lang">Redis Commands</span><button class="copy-btn" type="button">Copy</button></div><pre><code>ZINCRBY leaderboard:weekly:2025-W10 50 player:42      # add points
+ZREVRANGE leaderboard:weekly:2025-W10 0 9 WITHSCORES  # top 10
+ZREVRANK  leaderboard:weekly:2025-W10 player:42        # player&#x27;s rank (0-based)
+ZREVRANGE leaderboard:weekly:2025-W10 rank-5 rank+5     # neighbors around the player</code></pre></div>
+<ul>
+<li>Sorted set operations are O(log N). One Redis node handles tens of millions of members.
+</li>
+<li>Separate keys per period; expire old ones.
+</li>
+<li>Persist scores in a DB (source of truth) via events; rebuild Redis from DB if needed.
+</li></ul>
+<p><strong>Scaling beyond one node</strong></p>
+<ul>
+<li>Shard by score range (each shard holds a band of scores; rank = count of players in higher shards + rank within shard). Needs rebalancing when distribution changes.
+</li>
+<li>Or shard by player hash and compute top-K by merging each shard&#x27;s top-K (rank of an arbitrary player becomes approximate or needs a scatter-gather count).
+</li>
+<li>For huge boards, show exact rank for top players and percentile (&quot;top 5%&quot;) for others.
+</li></ul>
+<p><strong>Ties:</strong> combine score and time into one value (e.g., <code>score * 1e10 + (MAX_TS - timestamp)</code>) so earlier achievers rank higher.</p>
+<p><strong>Friends leaderboard:</strong> fetch friend list, get their scores (<code>ZMSCORE</code>), sort in the app; or precompute for active users.</p>
+<p><strong>Anti-cheat:</strong> validate scores server-side, rate limit updates, detect anomalies.</p>
+<hr>
+<h3 id="2317-video-conferencing-zoom-google-meet">23.17 Video conferencing (Zoom / Google Meet)<a class="heading-anchor" href="#2317-video-conferencing-zoom-google-meet" aria-label="Link to section">#</a></h3>
+<p><strong>Functional:</strong> create/join meetings, audio/video, screen share, chat in meeting, mute/host controls, recording, up to ~1,000 participants (large webinars more). <strong>Non-functional:</strong> end-to-end media latency under ~300 ms, good quality on poor networks, high availability, global users, secure (encrypted).</p>
+<p><strong>Estimation:</strong> 10M concurrent participants at peak; a 720p stream ≈ 1-2 Mbps upload. Each participant downloads several streams (gallery view), so bandwidth, not QPS, dominates: 10M × ~3 Mbps ≈ 30 Tbps across the media server fleet worldwide.</p>
+<p><strong>Architecture</strong></p>
+<div class="diagram-mount" data-spec="{&quot;type&quot;: &quot;arch&quot;, &quot;title&quot;: &quot;Video Conferencing (Zoom / Google Meet)&quot;, &quot;nodeW&quot;: 182, &quot;nodes&quot;: [{&quot;id&quot;: &quot;c&quot;, &quot;label&quot;: &quot;Client&quot;, &quot;role&quot;: &quot;client&quot;, &quot;col&quot;: 0, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;mt&quot;, &quot;label&quot;: &quot;Meeting Service&quot;, &quot;sub&quot;: &quot;Create/join, auth, DB&quot;, &quot;role&quot;: &quot;service&quot;, &quot;col&quot;: 1, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;sig&quot;, &quot;label&quot;: &quot;Signaling Service&quot;, &quot;sub&quot;: &quot;SDP, ICE, mute, chat&quot;, &quot;role&quot;: &quot;edge&quot;, &quot;col&quot;: 1, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;sfu&quot;, &quot;label&quot;: &quot;Media Servers (SFU)&quot;, &quot;sub&quot;: &quot;Nearest region + cascade&quot;, &quot;role&quot;: &quot;worker&quot;, &quot;col&quot;: 1, &quot;row&quot;: 2}, {&quot;id&quot;: &quot;st&quot;, &quot;label&quot;: &quot;STUN / TURN&quot;, &quot;sub&quot;: &quot;NAT traversal relay&quot;, &quot;role&quot;: &quot;external&quot;, &quot;col&quot;: 0, &quot;row&quot;: 2}, {&quot;id&quot;: &quot;rec&quot;, &quot;label&quot;: &quot;Recording Service&quot;, &quot;sub&quot;: &quot;Compose MP4 → S3&quot;, &quot;role&quot;: &quot;storage&quot;, &quot;col&quot;: 2, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;web&quot;, &quot;label&quot;: &quot;Streaming Gateway&quot;, &quot;sub&quot;: &quot;HLS/RTMP for webinars&quot;, &quot;role&quot;: &quot;edge&quot;, &quot;col&quot;: 2, &quot;row&quot;: 2}], &quot;edges&quot;: [{&quot;from&quot;: &quot;c&quot;, &quot;to&quot;: &quot;mt&quot;, &quot;label&quot;: &quot;HTTPS&quot;}, {&quot;from&quot;: &quot;c&quot;, &quot;to&quot;: &quot;sig&quot;, &quot;bi&quot;: true, &quot;label&quot;: &quot;WSS&quot;}, {&quot;from&quot;: &quot;c&quot;, &quot;to&quot;: &quot;sfu&quot;, &quot;bi&quot;: true, &quot;label&quot;: &quot;UDP&quot;}, {&quot;from&quot;: &quot;st&quot;, &quot;to&quot;: &quot;sfu&quot;, &quot;dashed&quot;: true}, {&quot;from&quot;: &quot;sfu&quot;, &quot;to&quot;: &quot;rec&quot;}, {&quot;from&quot;: &quot;sfu&quot;, &quot;to&quot;: &quot;web&quot;}], &quot;steps&quot;: [{&quot;nodes&quot;: [&quot;c&quot;, &quot;mt&quot;, &quot;sig&quot;], &quot;edges&quot;: [0, 1], &quot;text&quot;: &quot;HTTPS handles meeting creation/auth; WSS signaling carries SDP, ICE, mute state, and chat.&quot;}, {&quot;nodes&quot;: [&quot;c&quot;, &quot;st&quot;, &quot;sfu&quot;], &quot;edges&quot;: [2, 3], &quot;text&quot;: &quot;Media rides UDP to the nearest regional SFU (with STUN/TURN for strict NATs).&quot;}, {&quot;nodes&quot;: [&quot;sfu&quot;, &quot;rec&quot;, &quot;web&quot;], &quot;edges&quot;: [4, 5], &quot;text&quot;: &quot;SFUs cascade across regions and fork streams to MP4 recording or webinar HLS gateways.&quot;}]}" data-ascii="Client ──HTTPS──▶ Meeting Service (create/join, auth, meeting metadata DB)
+       ──WSS───▶ Signaling Service (SDP offer/answer, ICE candidates, participant state, mute events)
+       ──UDP───▶ Media servers (SFU) in the nearest region   ◀─ STUN/TURN for NAT traversal
+                   │  cascading: SFUs in different regions forward streams to each other
+                   ├─▶ Recording service (composes streams → MP4 → object storage)
+                   └─▶ Streaming gateway (→ HLS/RTMP for large webinars / YouTube Live)
+Chat in meeting: over the signaling WebSocket, persisted to a chat store"></div>
+<p><strong>Key decisions</strong></p>
+<ul>
+<li><strong>SFU topology</strong> (see 4.5.5): each client uploads once; the SFU forwards selected streams. Mesh only for 1:1 calls (can go peer-to-peer directly).
+</li>
+<li><strong>Simulcast / SVC:</strong> senders upload several qualities; the SFU forwards high resolution for the active speaker and thumbnails for the gallery, chosen per receiver&#x27;s bandwidth.
+</li>
+<li><strong>Active speaker detection:</strong> audio levels decide whose video to forward in high quality.
+</li>
+<li><strong>Placement:</strong> assign a meeting to an SFU near most participants; participants far away connect to a local SFU, and SFUs <strong>cascade</strong> between regions over the backbone.
+</li>
+<li><strong>Bandwidth adaptation:</strong> receivers report packet loss and bandwidth (RTCP feedback); the SFU switches layers; senders lower bitrate.
+</li>
+<li><strong>Audio first:</strong> under bad conditions, keep audio and drop video. Opus codec with forward error correction.
+</li>
+<li><strong>UDP with TCP/TLS fallback</strong> (via TURN over 443) for restrictive networks.
+</li>
+<li><strong>Large meetings/webinars:</strong> a few panelists on WebRTC; thousands of viewers via a streaming gateway (HLS) or SFU fan-out trees.
+</li></ul>
+<p><strong>Failure handling:</strong> if an SFU dies, clients reconnect (ICE restart) to another SFU in the region; meeting state lives in the signaling service/Redis, so the meeting continues. Health-based placement avoids overloaded SFUs.</p>
+<p><strong>Security:</strong> DTLS-SRTP encryption for media; optional end-to-end encryption (media frames encrypted with keys only participants know, so the SFU forwards ciphertext; disables server-side recording); waiting rooms and meeting passwords.</p>
+<p><strong>Follow-ups</strong></p>
+<ul>
+<li><em>Why not MCU?</em> Decoding and mixing every stream is CPU-heavy and adds latency; SFU scales better. MCU is used for phone dial-in and legacy devices.
+</li>
+<li><em>How to record?</em> A recording bot joins as a hidden participant, receives streams from the SFU, and composes them (or stores separate tracks for later processing).
+</li></ul>
+<hr>
+<h3 id="2318-google-maps-map-tiles-routing-eta-navigation">23.18 Google Maps (map tiles, routing, ETA, navigation)<a class="heading-anchor" href="#2318-google-maps-map-tiles-routing-eta-navigation" aria-label="Link to section">#</a></h3>
+<p><strong>Functional:</strong> show the map at any zoom level, search places (geocoding), get directions between two points, ETA with live traffic, turn-by-turn navigation with rerouting. <strong>Non-functional:</strong> map loads fast globally, route computation within ~1 s, ETA accurate, handles 1B+ users, map data updated regularly.</p>
+<p><strong>1. Map rendering with tiles</strong></p>
+<ul>
+<li>The world is pre-cut into square <strong>tiles</strong> per zoom level (zoom 0 = 1 tile for the world; each level has 4× more tiles).
+</li>
+<li>Modern apps use <strong>vector tiles</strong> (roads, buildings as geometry; styled on the client), which are smaller than images and allow rotation and styling.
+</li>
+<li>Tiles are generated offline from map data and served from <strong>object storage + CDN</strong>. Clients request only the tiles in view; aggressive client caching.
+</li>
+<li>Tile URL: <code>/tiles/{z}/{x}/{y}.pbf</code>, highly cacheable.
+</li></ul>
+<p><strong>2. Geocoding and place search</strong></p>
+<ul>
+<li>Address → coordinates (geocoding) and coordinates → address (reverse geocoding) using an address index plus a search engine with geo filters (see 23.11 and 12.4).
+</li></ul>
+<p><strong>3. Routing</strong></p>
+<ul>
+<li>The road network is a <strong>graph</strong>: intersections are nodes, road segments are edges with weights (travel time).
+</li>
+<li>Plain Dijkstra on a continent-sized graph (hundreds of millions of nodes) is too slow per request.
+</li>
+<li><strong>Speed-up techniques:</strong>
+<ul>
+<li><strong>A\</strong>* with a distance heuristic.
+</li>
+<li><strong>Contraction Hierarchies (CH):</strong> precompute &quot;shortcut&quot; edges by contracting less important nodes; queries search only upward in the hierarchy, giving millisecond queries.
+</li>
+<li><strong>Graph partitioning</strong> (e.g., by region/cells) with precomputed boundary-to-boundary distances; customizable variants (CRP) allow updating weights for traffic quickly.
+</li></ul>
+</li>
+<li>Routing servers hold the graph in memory, sharded by region; long routes combine partitions.
+</li></ul>
+<p><strong>4. Live traffic and ETA</strong></p>
+<ul>
+<li>Phones running navigation send anonymized GPS points (e.g., every few seconds) → Kafka → <strong>map matching</strong> (snap points to road segments) → compute current speed per segment in streaming windows (Flink).
+</li>
+<li>Segment speeds feed the routing weights (updated every minute or so).
+</li>
+<li><strong>ETA model:</strong> historical speeds by time of day/day of week + live speeds + ML for future traffic conditions along the route.
+</li></ul>
+<p><strong>5. Navigation</strong></p>
+<ul>
+<li>Client receives the route (polyline + maneuvers), follows GPS locally, and only contacts the server for rerouting when the user deviates or traffic changes significantly (server can push updates).
+</li>
+<li>Offline maps: downloadable regional tile and graph packages.
+</li></ul>
+<p><strong>Estimation highlights:</strong> location updates from 100M navigating users every 5 s = 20M updates/s → heavy streaming pipeline, sampled and aggregated per segment. Tiles: billions of tile requests/day, almost entirely served by CDN and client cache.</p>
+<p><strong>Follow-ups</strong></p>
+<ul>
+<li><em>Why precompute?</em> Query-time speed: CH or partition-based precomputation turns seconds of search into milliseconds.
+</li>
+<li><em>How do you handle a road closure?</em> Update edge weights (infinite cost) in the customizable layer; affected routes are recomputed without rebuilding everything.
+</li></ul>
+<hr>
+<h3 id="2319-email-service-gmail-like">23.19 Email service (Gmail-like)<a class="heading-anchor" href="#2319-email-service-gmail-like" aria-label="Link to section">#</a></h3>
+<p><strong>Functional:</strong> send and receive email (internal and external via SMTP), inbox with folders/labels and threads, search, attachments, spam filtering, push updates to clients. <strong>Non-functional:</strong> never lose email, high availability, fast inbox and search, huge storage (users keep email for years), strong security.</p>
+<p><strong>Estimation:</strong> 1B users, 50 emails received/day each → 50B/day ≈ 600k/s. Average 50 KB with attachments stored separately → ~2.5 PB/day before dedupe and compression. Storage is the dominant cost.</p>
+<p><strong>Architecture</strong></p>
+<div class="diagram-mount" data-spec="{&quot;type&quot;: &quot;arch&quot;, &quot;title&quot;: &quot;Email Service Architecture (Gmail-like)&quot;, &quot;nodeW&quot;: 182, &quot;nodes&quot;: [{&quot;id&quot;: &quot;in&quot;, &quot;label&quot;: &quot;Inbound Internet Mail&quot;, &quot;sub&quot;: &quot;MX → SMTP servers&quot;, &quot;role&quot;: &quot;external&quot;, &quot;col&quot;: 0, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;sec&quot;, &quot;label&quot;: &quot;Auth &amp; Spam Scan&quot;, &quot;sub&quot;: &quot;SPF, DKIM, DMARC, ML&quot;, &quot;role&quot;: &quot;edge&quot;, &quot;col&quot;: 1, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;k&quot;, &quot;label&quot;: &quot;Mail Pipeline (Kafka)&quot;, &quot;sub&quot;: &quot;MIME parse, labels, threads&quot;, &quot;role&quot;: &quot;queue&quot;, &quot;col&quot;: 2, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;st&quot;, &quot;label&quot;: &quot;Mailbox + Blob + Search&quot;, &quot;sub&quot;: &quot;Metadata, S3 bodies, index&quot;, &quot;role&quot;: &quot;db&quot;, &quot;col&quot;: 3, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;ntf&quot;, &quot;label&quot;: &quot;Notify / Sync API&quot;, &quot;sub&quot;: &quot;WS, IMAP IDLE, push&quot;, &quot;role&quot;: &quot;service&quot;, &quot;col&quot;: 3, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;cli&quot;, &quot;label&quot;: &quot;Web / Mobile / IMAP&quot;, &quot;role&quot;: &quot;client&quot;, &quot;col&quot;: 2, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;snd&quot;, &quot;label&quot;: &quot;Send API → Queue&quot;, &quot;sub&quot;: &quot;Outbound mail&quot;, &quot;role&quot;: &quot;worker&quot;, &quot;col&quot;: 1, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;out&quot;, &quot;label&quot;: &quot;SMTP Outbound&quot;, &quot;sub&quot;: &quot;DKIM sign, IP rep, retry&quot;, &quot;role&quot;: &quot;external&quot;, &quot;col&quot;: 0, &quot;row&quot;: 1}], &quot;edges&quot;: [{&quot;from&quot;: &quot;in&quot;, &quot;to&quot;: &quot;sec&quot;}, {&quot;from&quot;: &quot;sec&quot;, &quot;to&quot;: &quot;k&quot;}, {&quot;from&quot;: &quot;k&quot;, &quot;to&quot;: &quot;st&quot;}, {&quot;from&quot;: &quot;st&quot;, &quot;to&quot;: &quot;ntf&quot;}, {&quot;from&quot;: &quot;ntf&quot;, &quot;to&quot;: &quot;cli&quot;, &quot;dashed&quot;: true}, {&quot;from&quot;: &quot;cli&quot;, &quot;to&quot;: &quot;snd&quot;, &quot;label&quot;: &quot;send&quot;}, {&quot;from&quot;: &quot;snd&quot;, &quot;to&quot;: &quot;out&quot;}], &quot;steps&quot;: [{&quot;nodes&quot;: [&quot;in&quot;, &quot;sec&quot;, &quot;k&quot;], &quot;edges&quot;: [0, 1], &quot;text&quot;: &quot;Inbound SMTP passes SPF/DKIM/DMARC, virus, and spam checks before entering Kafka.&quot;}, {&quot;nodes&quot;: [&quot;k&quot;, &quot;st&quot;, &quot;ntf&quot;, &quot;cli&quot;], &quot;edges&quot;: [2, 3, 4], &quot;text&quot;: &quot;Metadata, attachments, and search indexes update; clients receive instant push/sync alerts.&quot;}, {&quot;nodes&quot;: [&quot;cli&quot;, &quot;snd&quot;, &quot;out&quot;], &quot;edges&quot;: [5, 6], &quot;text&quot;: &quot;Outbound messages queue for DKIM signing, reputation control, retries, and bounce handling.&quot;}]}" data-ascii="Inbound internet mail → MX records → SMTP receiving servers
+   → checks: SPF, DKIM, DMARC (sender authentication), virus scan, spam/phishing classifier
+   → Mail processing pipeline (Kafka): parse MIME, store attachments, apply user filters/labels, threading
+   → Mailbox store (metadata) + Blob store (bodies, attachments) + Search indexer
+   → Notification service → push to clients (WebSocket/IMAP IDLE/push notifications)
+
+Outbound: Client → Send API → queue → SMTP sending servers (DKIM signing, IP reputation management,
+          retries with backoff for temporary failures, bounce handling)
+Clients: Web/mobile via HTTP APIs (sync with change cursors); IMAP/POP/SMTP gateways for third-party clients"></div>
+<p><strong>Data model</strong></p>
+<div class="schema-card"><div class="code-header"><span class="code-lang">Schema / Data Layout</span><button class="copy-btn" type="button">Copy</button></div><pre><code>messages_metadata (sharded by user_id): user_id, message_id, thread_id, labels, from, to, subject, snippet,
+                                        received_at, size, blob_ref, flags (read/starred)
+threads:      user_id, thread_id, last_message_at, message_ids
+blobs:        content-addressed (hash) bodies and attachments in object storage; dedupe identical attachments
+search index: per-user inverted index (sharded by user), updated asynchronously</code></pre></div>
+<ul>
+<li>Sharding by <strong>user_id</strong> keeps a mailbox together: listing, labeling, and searching stay on one shard.
+</li>
+<li>Message bodies are immutable → ideal for blob storage with replication/erasure coding.
+</li></ul>
+<p><strong>Deep dives</strong></p>
+<ul>
+<li><strong>Durability:</strong> acknowledge SMTP <code>250 OK</code> only after the message is durably written (replicated). The SMTP sender retries otherwise, so no mail is lost.
+</li>
+<li><strong>Spam:</strong> multi-layer: IP reputation, sender authentication, content ML models, user feedback (&quot;report spam&quot;) retrains models.
+</li>
+<li><strong>Threading:</strong> group by <code>In-Reply-To</code>/<code>References</code> headers and subject heuristics.
+</li>
+<li><strong>Search:</strong> per-user indexes make queries small and private; index asynchronously after delivery.
+</li>
+<li><strong>Sync:</strong> clients keep a cursor (history ID) and fetch changes since it; push notifications for new mail.
+</li>
+<li><strong>Large recipients lists</strong> (mailing lists, marketing): fan-out in the pipeline, rate limits per sender.
+</li>
+<li><strong>Outbound reputation:</strong> warm up sending IPs, honor bounces and complaints, separate IP pools for transactional vs bulk email.
+</li></ul>
+<p><strong>Follow-ups</strong></p>
+<ul>
+<li><em>How do you avoid losing email during a datacenter failure?</em> Synchronous replication across zones before acknowledging; SMTP senders retry if no acknowledgment.
+</li>
+<li><em>SPF vs DKIM vs DMARC?</em> SPF lists allowed sending IPs for a domain; DKIM signs messages with the domain&#x27;s key; DMARC tells receivers what to do when SPF/DKIM fail and enables reports.
+</li></ul>
+<hr>
+<h3 id="2320-distributed-cache-design-memcachedredis-cluster">23.20 Distributed cache (design Memcached/Redis Cluster)<a class="heading-anchor" href="#2320-distributed-cache-design-memcachedredis-cluster" aria-label="Link to section">#</a></h3>
+<p><strong>Functional:</strong> <code>get(key)</code>, <code>set(key, value, ttl)</code>, <code>delete(key)</code>; maybe atomic increments. <strong>Non-functional:</strong> sub-millisecond latency, millions of ops/s, horizontally scalable, highly available, eviction when full.</p>
+<p><strong>Estimation:</strong> 1M ops/s, 1 TB of hot data. With ~64 GB usable memory per node → ~16 nodes, plus replicas → ~32 nodes; each node handles ~60k ops/s (well within limits).</p>
+<p><strong>Design</strong></p>
+<ul>
+<li><strong>Partitioning:</strong> consistent hashing with virtual nodes (or fixed hash slots like Redis Cluster&#x27;s 16,384) so adding nodes moves few keys.
+</li>
+<li><strong>Routing:</strong>
+<ul>
+<li>Smart client library (knows the ring/slot map, talks to nodes directly, lowest latency).
+</li>
+<li>Or a proxy layer (Twemproxy/Envoy/mcrouter) so clients stay simple; adds a hop.
+</li></ul>
+</li>
+<li><strong>Cluster membership and config:</strong> a config service (ZooKeeper/etcd) or gossip holds the node list and slot map; clients watch for changes.
+</li>
+<li><strong>Replication:</strong> each partition has a primary and 1-2 replicas in other zones; async replication; replicas can serve reads (possibly stale).
+</li>
+<li><strong>Failover:</strong> health checks detect a failed primary; promote a replica; update the slot map; clients refresh.
+</li>
+<li><strong>Eviction:</strong> approximate LRU/LFU per node with a memory limit; TTL expiry lazily on read plus active sampling.
+</li>
+<li><strong>Memory management:</strong> avoid fragmentation (slab allocator in Memcached: fixed-size chunks per size class; jemalloc in Redis).
+</li>
+<li><strong>Node internals:</strong> event loop with non-blocking I/O, hash table with incremental rehashing (so resizing does not pause), optional multiple threads (Memcached) or one command thread (Redis).
+</li>
+<li><strong>Protocol:</strong> simple text/binary protocol; pipelining and multi-get (<code>MGET</code>) to reduce round trips.
+</li></ul>
+<p><strong>Deep dives</strong></p>
+<ul>
+<li><strong>Hot keys:</strong> client-side local cache for the hottest keys, replicate a hot key to several nodes (key suffixes), or read from replicas. Facebook&#x27;s mcrouter also uses &quot;leases&quot; and regional pools.
+</li>
+<li><strong>Cache stampede:</strong> leases or locks so only one client refills a missing key (see 9.4.3).
+</li>
+<li><strong>Adding a node:</strong> move only the affected slots; during migration, nodes redirect (<code>ASK</code>/<code>MOVED</code>) clients.
+</li>
+<li><strong>Cross-region:</strong> separate cache clusters per region; invalidation events replicated across regions.
+</li>
+<li><strong>Persistence (optional):</strong> snapshots or append-only logs for faster warm restarts.
+</li></ul>
+<p><strong>Follow-ups</strong></p>
+<ul>
+<li><em>Consistent hashing vs fixed slots?</em> Both limit data movement. Fixed slots make ownership explicit and easy to move in units; consistent hashing needs no central slot table.
+</li>
+<li><em>What happens on network partition?</em> A minority side stops accepting writes (to avoid split brain) or serves possibly stale data, depending on configuration; caches typically favor availability.
+</li></ul>
+<hr>
+<h3 id="2321-rag-chatbot-over-company-documents-ai-system-design">23.21 RAG chatbot over company documents (AI system design)<a class="heading-anchor" href="#2321-rag-chatbot-over-company-documents-ai-system-design" aria-label="Link to section">#</a></h3>
+<p><strong>Problem:</strong> &quot;Design a chatbot that answers employees&#x27; questions using internal documents (Confluence, Google Drive, PDFs), with sources.&quot; <strong>Functional:</strong> ingest documents from many sources, answer questions in natural language with citations, respect document permissions, multi-turn conversations, feedback (thumbs up/down). <strong>Non-functional:</strong> answers in a few seconds (stream tokens), accurate and grounded (low hallucination), data freshness within minutes/hours, secure (no leaks across permission boundaries), cost-aware.</p>
+<p><strong>Why RAG (Retrieval-Augmented Generation)?</strong> LLMs do not know your private data and may hallucinate. RAG retrieves relevant passages and asks the model to answer <strong>only</strong> from them, with citations. Cheaper and fresher than fine-tuning for knowledge.</p>
+<p><strong>Architecture</strong></p>
+<div class="diagram-mount" data-spec="{&quot;type&quot;: &quot;arch&quot;, &quot;title&quot;: &quot;RAG Chatbot: Offline Ingestion &amp; Online Query&quot;, &quot;nodeW&quot;: 180, &quot;groups&quot;: [{&quot;label&quot;: &quot;Ingestion Pipeline (Offline / Async)&quot;, &quot;nodes&quot;: [&quot;src&quot;, &quot;ik&quot;, &quot;pc&quot;, &quot;emb&quot;, &quot;idx&quot;]}, {&quot;label&quot;: &quot;Query Pipeline (Online)&quot;, &quot;nodes&quot;: [&quot;u&quot;, &quot;api&quot;, &quot;rw&quot;, &quot;ret&quot;, &quot;llm&quot;, &quot;gr&quot;]}], &quot;nodes&quot;: [{&quot;id&quot;: &quot;src&quot;, &quot;label&quot;: &quot;Connectors&quot;, &quot;sub&quot;: &quot;Confluence, Drive, Slack, PDFs&quot;, &quot;role&quot;: &quot;client&quot;, &quot;col&quot;: 0, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;ik&quot;, &quot;label&quot;: &quot;Kafka Sync&quot;, &quot;sub&quot;: &quot;Change events&quot;, &quot;role&quot;: &quot;queue&quot;, &quot;col&quot;: 1, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;pc&quot;, &quot;label&quot;: &quot;Parse &amp; Chunk&quot;, &quot;sub&quot;: &quot;300–800 tokens + overlap&quot;, &quot;role&quot;: &quot;worker&quot;, &quot;col&quot;: 2, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;emb&quot;, &quot;label&quot;: &quot;Embedding Model&quot;, &quot;sub&quot;: &quot;Batch vectorize&quot;, &quot;role&quot;: &quot;worker&quot;, &quot;col&quot;: 3, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;idx&quot;, &quot;label&quot;: &quot;Hybrid Index + ACL&quot;, &quot;sub&quot;: &quot;HNSW + BM25 + Metadata&quot;, &quot;role&quot;: &quot;db&quot;, &quot;col&quot;: 4, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;u&quot;, &quot;label&quot;: &quot;User&quot;, &quot;role&quot;: &quot;client&quot;, &quot;col&quot;: 0, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;api&quot;, &quot;label&quot;: &quot;Chat API + History&quot;, &quot;sub&quot;: &quot;Auth &amp; convo store&quot;, &quot;role&quot;: &quot;service&quot;, &quot;col&quot;: 1, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;rw&quot;, &quot;label&quot;: &quot;Query Rewriting&quot;, &quot;sub&quot;: &quot;Standalone question&quot;, &quot;role&quot;: &quot;worker&quot;, &quot;col&quot;: 2, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;ret&quot;, &quot;label&quot;: &quot;Hybrid Retrieve + Rerank&quot;, &quot;sub&quot;: &quot;ACL filter → top 5–10&quot;, &quot;role&quot;: &quot;db&quot;, &quot;col&quot;: 3, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;llm&quot;, &quot;label&quot;: &quot;LLM + Prompt Builder&quot;, &quot;sub&quot;: &quot;SSE stream + citations&quot;, &quot;role&quot;: &quot;edge&quot;, &quot;col&quot;: 4, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;gr&quot;, &quot;label&quot;: &quot;Guardrails &amp; Eval&quot;, &quot;sub&quot;: &quot;PII filter, logs, feedback&quot;, &quot;role&quot;: &quot;cache&quot;, &quot;col&quot;: 4, &quot;row&quot;: 2}], &quot;edges&quot;: [{&quot;from&quot;: &quot;src&quot;, &quot;to&quot;: &quot;ik&quot;}, {&quot;from&quot;: &quot;ik&quot;, &quot;to&quot;: &quot;pc&quot;}, {&quot;from&quot;: &quot;pc&quot;, &quot;to&quot;: &quot;emb&quot;}, {&quot;from&quot;: &quot;emb&quot;, &quot;to&quot;: &quot;idx&quot;}, {&quot;from&quot;: &quot;u&quot;, &quot;to&quot;: &quot;api&quot;}, {&quot;from&quot;: &quot;api&quot;, &quot;to&quot;: &quot;rw&quot;}, {&quot;from&quot;: &quot;rw&quot;, &quot;to&quot;: &quot;ret&quot;}, {&quot;from&quot;: &quot;idx&quot;, &quot;to&quot;: &quot;ret&quot;, &quot;dashed&quot;: true, &quot;label&quot;: &quot;search&quot;}, {&quot;from&quot;: &quot;ret&quot;, &quot;to&quot;: &quot;llm&quot;}, {&quot;from&quot;: &quot;llm&quot;, &quot;to&quot;: &quot;gr&quot;}], &quot;steps&quot;: [{&quot;nodes&quot;: [&quot;src&quot;, &quot;ik&quot;, &quot;pc&quot;, &quot;emb&quot;, &quot;idx&quot;], &quot;edges&quot;: [0, 1, 2, 3], &quot;text&quot;: &quot;Offline ingestion parses docs, chunks with overlap, embeds, and indexes vectors + BM25 + ACLs.&quot;}, {&quot;nodes&quot;: [&quot;u&quot;, &quot;api&quot;, &quot;rw&quot;], &quot;edges&quot;: [4, 5], &quot;text&quot;: &quot;Online query checks auth, loads history, and rewrites follow-ups into a standalone question.&quot;}, {&quot;nodes&quot;: [&quot;rw&quot;, &quot;ret&quot;, &quot;idx&quot;], &quot;edges&quot;: [6, 7], &quot;text&quot;: &quot;Hybrid search filters by user permissions and cross-encoder reranks the top 5–10 chunks.&quot;}, {&quot;nodes&quot;: [&quot;ret&quot;, &quot;llm&quot;, &quot;gr&quot;], &quot;edges&quot;: [8, 9], &quot;text&quot;: &quot;LLM streams cited answers via SSE through PII guardrails while logging feedback for evaluation.&quot;}]}" data-ascii="INGESTION (offline/async)
+Connectors (Confluence, Drive, Slack, PDFs) → change events / periodic sync → Kafka
+  → Parse &amp; clean (HTML/PDF → text, tables) → Chunking (e.g., 300-800 tokens, overlap, keep headings)
+  → Embedding model (batch) → Vector index (HNSW) + Keyword index (BM25)
+  → Metadata store: doc_id, chunk_id, source URL, title, updated_at, ACL (who can read)
+
+QUERY (online)
+User → Chat API (auth) → Conversation store (history)
+  → Query rewriting (use history to make a standalone question; expand acronyms)
+  → Retrieval: hybrid search = vector top-k + BM25 top-k, filtered by the user&#x27;s permissions
+  → Re-ranking (cross-encoder) → top 5-10 chunks
+  → Prompt builder: system instructions + retrieved chunks with IDs + question
+  → LLM (hosted API or self-hosted) → stream answer via SSE with citations [doc IDs]
+  → Guardrails: PII/secret filters, refusal if not supported by sources
+  → Log question, retrieved chunks, answer, latency, feedback → evaluation pipeline"></div>
+<p><strong>Key design decisions</strong></p>
+<ul>
+<li><strong>Chunking:</strong> too large → irrelevant text and higher cost; too small → missing context. Split by structure (headings, paragraphs), add overlap, store parent document context.
+</li>
+<li><strong>Embeddings:</strong> pick a model for your language/domain; re-embed everything when you change models (version the index).
+</li>
+<li><strong>Vector index:</strong> HNSW (fast, memory-heavy) or IVF/PQ (compressed, larger scale). Options: pgvector (simple, inside PostgreSQL), OpenSearch/Elasticsearch k-NN, dedicated vector DBs (Pinecone, Milvus, Weaviate, Qdrant).
+</li>
+<li><strong>Hybrid retrieval</strong> handles both semantic questions and exact terms (error codes, product names).
+</li>
+<li><strong>Permissions:</strong> store ACLs per chunk and filter <strong>at retrieval time</strong> using the user&#x27;s groups. Never rely on the LLM to hide content it was given.
+</li>
+<li><strong>Freshness:</strong> incremental ingestion from change events; delete chunks when documents are deleted or permissions change.
+</li>
+<li><strong>Caching:</strong> cache embeddings of repeated queries and full answers for identical (question + permission set) pairs; provider-side prompt caching for long system prompts.
+</li>
+<li><strong>Cost and latency:</strong> smaller/faster model for query rewriting and routing, larger model for the final answer; limit context size; stream tokens.
+</li></ul>
+<p><strong>Evaluation and quality</strong></p>
+<ul>
+<li>Offline test set of questions with expected answers and sources; measure retrieval recall@k, answer faithfulness (grounded in sources), and correctness (human review or LLM-as-judge with spot checks).
+</li>
+<li>Online: thumbs up/down, &quot;no answer&quot; rate, citation click-through, escalation to humans.
+</li>
+<li>Detect and reduce hallucination: instruct to answer only from sources, require citations, reject answers whose claims are not supported by retrieved text.
+</li></ul>
+<p><strong>Failure handling:</strong> LLM provider timeouts → retry with backoff or fall back to another model/provider; vector DB down → keyword search fallback; rate limits per user/team on tokens; queue ingestion so spikes in document changes do not block queries.</p>
+<p><strong>Follow-ups</strong></p>
+<ul>
+<li><em>RAG vs fine-tuning?</em> RAG for knowledge that changes and needs citations and permissions; fine-tuning for style, format, or specialized behavior. Often combined.
+</li>
+<li><em>How do you stop data leaks between teams?</em> Permission filtering in retrieval, per-tenant indexes for strict isolation, audit logs, and output filters.
+</li></ul>
+<hr>
+<h3 id="2322-llm-serving-platform-design-a-chatgpt-like-service">23.22 LLM serving platform (design a ChatGPT-like service)<a class="heading-anchor" href="#2322-llm-serving-platform-design-a-chatgpt-like-service" aria-label="Link to section">#</a></h3>
+<p><strong>Functional:</strong> users chat with a model; streaming responses; conversation history; multiple models; API access for developers with keys and quotas. <strong>Non-functional:</strong> time to first token under ~1 s, smooth streaming, very high GPU utilization (GPUs are the main cost), fair usage across users, high availability.</p>
+<p><strong>How LLM inference works (what makes it different)</strong></p>
+<ul>
+<li><strong>Prefill:</strong> the model processes the whole prompt at once (compute-heavy), producing the first token.
+</li>
+<li><strong>Decode:</strong> generates one token at a time; each step reads the model weights and the <strong>KV cache</strong> (stored attention keys/values for all previous tokens). Decode is memory-bandwidth-bound.
+</li>
+<li>Latency metrics: <strong>time to first token (TTFT)</strong> and <strong>tokens per second / inter-token latency</strong>.
+</li>
+<li>GPU memory holds the model weights + KV cache; KV cache grows with context length × concurrent requests, so memory limits concurrency.
+</li></ul>
+<p><strong>Architecture</strong></p>
+<div class="diagram-mount" data-spec="{&quot;type&quot;: &quot;arch&quot;, &quot;title&quot;: &quot;LLM Serving Platform (ChatGPT-like)&quot;, &quot;nodeW&quot;: 182, &quot;nodes&quot;: [{&quot;id&quot;: &quot;c&quot;, &quot;label&quot;: &quot;Clients&quot;, &quot;role&quot;: &quot;client&quot;, &quot;col&quot;: 0, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;gw&quot;, &quot;label&quot;: &quot;API Gateway&quot;, &quot;sub&quot;: &quot;Token rate limit, moderation&quot;, &quot;role&quot;: &quot;edge&quot;, &quot;col&quot;: 1, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;cs&quot;, &quot;label&quot;: &quot;Chat Service&quot;, &quot;sub&quot;: &quot;History DB + prompt builder&quot;, &quot;role&quot;: &quot;service&quot;, &quot;col&quot;: 2, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;rt&quot;, &quot;label&quot;: &quot;Router / Scheduler&quot;, &quot;sub&quot;: &quot;Model, region, GPU queue&quot;, &quot;role&quot;: &quot;worker&quot;, &quot;col&quot;: 3, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;inf&quot;, &quot;label&quot;: &quot;GPU Inference Nodes&quot;, &quot;sub&quot;: &quot;vLLM / TRT-LLM · KV cache&quot;, &quot;role&quot;: &quot;cache&quot;, &quot;col&quot;: 3, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;sse&quot;, &quot;label&quot;: &quot;SSE Token Stream&quot;, &quot;sub&quot;: &quot;Back through gateway&quot;, &quot;role&quot;: &quot;edge&quot;, &quot;col&quot;: 1, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;k&quot;, &quot;label&quot;: &quot;Usage Metering → Kafka&quot;, &quot;sub&quot;: &quot;Tokens in/out → billing&quot;, &quot;role&quot;: &quot;queue&quot;, &quot;col&quot;: 2, &quot;row&quot;: 1}], &quot;edges&quot;: [{&quot;from&quot;: &quot;c&quot;, &quot;to&quot;: &quot;gw&quot;}, {&quot;from&quot;: &quot;gw&quot;, &quot;to&quot;: &quot;cs&quot;}, {&quot;from&quot;: &quot;cs&quot;, &quot;to&quot;: &quot;rt&quot;}, {&quot;from&quot;: &quot;rt&quot;, &quot;to&quot;: &quot;inf&quot;}, {&quot;from&quot;: &quot;inf&quot;, &quot;to&quot;: &quot;sse&quot;, &quot;label&quot;: &quot;tokens&quot;}, {&quot;from&quot;: &quot;sse&quot;, &quot;to&quot;: &quot;c&quot;}, {&quot;from&quot;: &quot;inf&quot;, &quot;to&quot;: &quot;k&quot;, &quot;dashed&quot;: true, &quot;label&quot;: &quot;usage&quot;}], &quot;notes&quot;: [&quot;Continuous batching, paged KV cache, prefix caching, and tensor/pipeline parallelism keep GPU utilization high.&quot;], &quot;steps&quot;: [{&quot;nodes&quot;: [&quot;c&quot;, &quot;gw&quot;, &quot;cs&quot;], &quot;edges&quot;: [0, 1], &quot;text&quot;: &quot;Gateway applies token-based quotas and safety checks; Chat Service builds the prompt with history.&quot;}, {&quot;nodes&quot;: [&quot;cs&quot;, &quot;rt&quot;, &quot;inf&quot;], &quot;edges&quot;: [2, 3], &quot;text&quot;: &quot;Scheduler queues and routes requests onto GPU pools running vLLM/TensorRT-LLM.&quot;}, {&quot;nodes&quot;: [&quot;inf&quot;, &quot;sse&quot;, &quot;c&quot;, &quot;k&quot;], &quot;edges&quot;: [4, 5, 6], &quot;text&quot;: &quot;Generated tokens stream immediately via SSE while token usage feeds Kafka for billing.&quot;}]}" data-ascii="Clients → API Gateway (auth, API keys, token-based rate limits &amp; quotas, moderation)
+   → Chat Service (conversation history in a DB; builds prompt with history, truncation/summarization)
+   → Router / Scheduler (choose model, region, and GPU pool; priority tiers; queue when busy)
+   → Inference servers (GPU nodes running vLLM / TensorRT-LLM / TGI)
+        - continuous batching, paged KV cache, prefix caching
+        - tensor/pipeline parallelism for large models across multiple GPUs
+   → Stream tokens back via SSE through the gateway
+   → Usage metering (tokens in/out) → Kafka → billing, analytics
+Safety: input/output moderation models, abuse detection"></div>
+<p><strong>Key techniques</strong></p>
+<ul>
+<li><strong>Continuous (in-flight) batching:</strong> instead of waiting for a whole batch to finish, new requests join the running batch at every decode step. Greatly improves GPU utilization and throughput.
+</li>
+<li><strong>Paged KV cache (vLLM PagedAttention):</strong> stores the KV cache in fixed-size blocks to avoid memory fragmentation, so more concurrent requests fit on a GPU.
+</li>
+<li><strong>Prefix / prompt caching:</strong> reuse KV cache for shared prefixes (system prompts, long documents) across requests.
+</li>
+<li><strong>Quantization</strong> (8-bit, 4-bit weights) to fit models on fewer GPUs and speed up decode, with some quality trade-off.
+</li>
+<li><strong>Speculative decoding:</strong> a small draft model proposes several tokens, the large model verifies them in one pass.
+</li>
+<li><strong>Model parallelism:</strong> tensor parallelism splits layers across GPUs in a node; pipeline parallelism splits layers across nodes.
+</li>
+<li><strong>Disaggregated prefill/decode:</strong> separate GPU pools for prefill and decode at very large scale.
+</li></ul>
+<p><strong>Rate limiting and fairness</strong></p>
+<ul>
+<li>Limit by <strong>tokens per minute</strong> and <strong>requests per minute</strong> per API key/user tier, not just requests (one request can be 100k tokens).
+</li>
+<li>Priority queues: paid tiers and interactive chat before batch jobs; shed or queue free-tier traffic during peaks.
+</li>
+<li>Max context and max output tokens per tier.
+</li></ul>
+<p><strong>Capacity planning</strong></p>
+<ul>
+<li>Measure tokens/s per GPU for each model at target latency; required GPUs ≈ peak tokens/s ÷ tokens/s per GPU, plus headroom.
+</li>
+<li>Autoscaling GPUs is slow (model load takes minutes) and GPUs are scarce, so keep warm pools, use queues, and route across regions.
+</li></ul>
+<p><strong>Conversation storage:</strong> messages in a database partitioned by conversation (Cassandra/DynamoDB/PostgreSQL), titles and metadata for the sidebar, long histories summarized to fit context.</p>
+<p><strong>Failure handling:</strong> GPU node failure → requests retried on another node (stream restarts or resumes from generated text); overload → queue with position/ETA or <code>429</code> with <code>Retry-After</code>; provider/model outage → route to a fallback model.</p>
+<p><strong>Follow-ups</strong></p>
+<ul>
+<li><em>Why stream with SSE?</em> Users see output immediately (low perceived latency); SSE is one-way, simple, and works over HTTP.
+</li>
+<li><em>How do you reduce cost?</em> Smaller models for simple queries (routing), caching, quantization, batching, prefix caching, limiting output length.
+</li>
+<li><em>How do you handle a 200k-token document?</em> Larger-context model with prefix caching, or RAG to send only relevant chunks.
+</li></ul>
+<hr>
+<h3 id="2323-how-to-practise-these-designs">23.23 How to practise these designs<a class="heading-anchor" href="#2323-how-to-practise-these-designs" aria-label="Link to section">#</a></h3>
+<ol>
+<li>Read the requirements, close the guide, and design it yourself in 45 minutes on paper.
+</li>
+<li>Compare with the guide: what did you miss (estimation, failure handling, a key deep dive)?
+</li>
+<li>Explain it out loud as if to an interviewer, including two trade-offs and two failure scenarios.
+</li>
+<li>Ask yourself the follow-up questions in 24.3.
+</li>
+<li>Redo the hardest ones a week later.
+</li></ol>
+<hr>
+          <footer class="chapter-footer">
+            <div class="complete-row">
+              <span>Finished revising this chapter? Track your progress across the guide.</span>
+              <button class="complete-btn" id="complete-chapter-btn" type="button">○ Mark chapter complete</button>
+            </div>
+            <div class="prev-next"><a class="pn-card prev" href="22-production-scenarios.html"><span class="pn-label">← Previous</span><span class="pn-title">22. Production scenarios</span></a><a class="pn-card next" href="24-interview-question-bank.html"><span class="pn-label">Next →</span><span class="pn-title">24. Interview question bank</span></a></div>
+          </footer>
+        </article>
+        <aside class="toc" aria-label="On this page"><div class="toc-title">On this page</div><a href="#231-notification-system-full-deep-dive" class="">23.1 Notification System (full deep dive)</a>
+<a href="#232-google-drive-dropbox-file-storage-and-sync" class="">23.2 Google Drive / Dropbox (file storage and sync)</a>
+<a href="#233-instagram-photo-sharing" class="">23.3 Instagram (photo sharing)</a>
+<a href="#234-e-commerce-checkout-and-inventory-amazon-flipkart-including-flash-sales" class="">23.4 E-commerce checkout and inventory (Amazon / Flipkart, including flash sales)</a>
+<a href="#235-food-delivery-swiggy-zomato" class="">23.5 Food delivery (Swiggy / Zomato)</a>
+<a href="#236-google-docs-real-time-collaborative-editing" class="">23.6 Google Docs (real-time collaborative editing)</a>
+<a href="#237-distributed-job-scheduler-cron-at-scale" class="">23.7 Distributed job scheduler (cron at scale)</a>
+<a href="#238-metrics-and-monitoring-system-datadog-prometheus-like" class="">23.8 Metrics and monitoring system (Datadog / Prometheus-like)</a>
+<a href="#239-ad-click-aggregator-real-time-analytics" class="">23.9 Ad click aggregator (real-time analytics)</a>
+<a href="#2310-top-k-trending-twitter-trends-top-songs-most-viewed-videos" class="">23.10 Top-K / trending (Twitter trends, top songs, most viewed videos)</a>
+<a href="#2311-proximity-service-yelp-google-maps-nearby-places" class="">23.11 Proximity service (Yelp / Google Maps nearby places)</a>
+<a href="#2312-hotel-airbnb-booking" class="">23.12 Hotel / Airbnb booking</a>
+<a href="#2313-live-comments-and-live-streaming-youtube-live-facebook-live-hotstar" class="">23.13 Live comments and live streaming (YouTube Live / Facebook Live / Hotstar)</a>
+<a href="#2314-distributed-message-queue-design-kafka" class="">23.14 Distributed message queue (design Kafka)</a>
+<a href="#2315-stock-exchange-order-matching-engine" class="">23.15 Stock exchange / order matching engine</a>
+<a href="#2316-gaming-leaderboard" class="">23.16 Gaming leaderboard</a>
+<a href="#2317-video-conferencing-zoom-google-meet" class="">23.17 Video conferencing (Zoom / Google Meet)</a>
+<a href="#2318-google-maps-map-tiles-routing-eta-navigation" class="">23.18 Google Maps (map tiles, routing, ETA, navigation)</a>
+<a href="#2319-email-service-gmail-like" class="">23.19 Email service (Gmail-like)</a>
+<a href="#2320-distributed-cache-design-memcachedredis-cluster" class="">23.20 Distributed cache (design Memcached/Redis Cluster)</a>
+<a href="#2321-rag-chatbot-over-company-documents-ai-system-design" class="">23.21 RAG chatbot over company documents (AI system design)</a>
+<a href="#2322-llm-serving-platform-design-a-chatgpt-like-service" class="">23.22 LLM serving platform (design a ChatGPT-like service)</a>
+<a href="#2323-how-to-practise-these-designs" class="">23.23 How to practise these designs</a></aside>
+        
+    </main>
+  </div>
+
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/nav.js"></script>
+  <script src="../assets/diagrams.js"></script>
+</body>
+</html>

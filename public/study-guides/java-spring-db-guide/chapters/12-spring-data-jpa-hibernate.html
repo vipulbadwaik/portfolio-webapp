@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Spring Data JPA &amp; Hibernate — Java, Spring Boot &amp; DB Guide</title>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <script>
+    (function(){
+      var t = localStorage.getItem('java-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+</head>
+<body data-chapter="12-spring-data-jpa-hibernate">
+  <div class="reading-progress" id="reading-progress"></div>
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Toggle menu">☰</button>
+    <a class="topbar-brand" href="../index.html">
+      <span class="brand-badge">JVM</span>
+      <span>Java · Spring Boot · DB</span>
+    </a>
+    <div class="topbar-spacer"></div>
+    <button class="search-trigger js-open-search" type="button" aria-label="Search chapters and diagrams">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Search chapters &amp; diagrams...</span>
+      <kbd>/</kbd>
+    </button>
+    <button class="icon-btn" id="theme-toggle" type="button">🌙 Dark</button>
+  </header>
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+  <div class="shell">
+    <nav class="sidebar" id="sidebar" aria-label="Chapters"></nav>
+    <main class="main">
+        <article class="article">
+          <div class="chapter-meta"><span class="pill">Chapter 12 of 30</span><span class="pill pill-muted">Spring &amp; Spring Boot</span><span class="pill pill-muted">⏱ 5 min read</span></div>
+          <h1>12. Spring Data JPA and Hibernate</h1>
+          <h3 id="121-concepts">12.1 Concepts<a class="heading-anchor" href="#121-concepts" aria-label="Link to section">#</a></h3>
+<ul>
+<li><strong>JPA:</strong> the specification (annotations, <code>EntityManager</code> API). <strong>Hibernate:</strong> the most common implementation. <strong>Spring Data JPA:</strong> repositories on top of JPA.
+</li>
+<li><strong>Entity:</strong> a class mapped to a table (<code>@Entity</code>, <code>@Id</code>).
+</li>
+<li><strong>Persistence context:</strong> a first-level cache of managed entities per <code>EntityManager</code> (usually per transaction). Within it, each DB row maps to one Java object.
+</li>
+<li><strong>Dirty checking:</strong> at flush/commit, Hibernate compares managed entities with their snapshot and issues <code>UPDATE</code>s automatically (no explicit <code>save</code> needed for managed entities).
+</li>
+<li><strong>Flush:</strong> syncing pending changes to the DB (before commit, before queries that might be affected, or on <code>flush()</code>).
+</li></ul>
+<h3 id="122-entity-states">12.2 Entity states<a class="heading-anchor" href="#122-entity-states" aria-label="Link to section">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>State</th><th>Meaning</th><th>Example</th></tr></thead><tbody><tr><td>Transient</td><td>New object, not managed</td><td><code>new Order()</code></td></tr><tr><td>Managed (persistent)</td><td>Tracked by the persistence context; changes auto-saved</td><td>After <code>persist</code>, or loaded in a transaction</td></tr><tr><td>Detached</td><td>Was managed, context closed</td><td>Entity returned from a finished transaction</td></tr><tr><td>Removed</td><td>Scheduled for deletion</td><td>After <code>remove</code></td></tr></tbody></table></div>
+<h3 id="123-mapping-example">12.3 Mapping example<a class="heading-anchor" href="#123-mapping-example" aria-label="Link to section">#</a></h3>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code>@Entity
+@Table(name = <span class="tok-str">&quot;orders&quot;</span>, indexes = @Index(name = <span class="tok-str">&quot;idx_orders_customer_created&quot;</span>, columnList = <span class="tok-str">&quot;customer_id, created_at&quot;</span>))
+<span class="tok-kw">public</span> <span class="tok-kw">class</span> Order {
+    @Id @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = <span class="tok-str">&quot;order_seq&quot;</span>)
+    @SequenceGenerator(name = <span class="tok-str">&quot;order_seq&quot;</span>, sequenceName = <span class="tok-str">&quot;order_seq&quot;</span>, allocationSize = <span class="tok-num">50</span>)   <span class="tok-cm">// batch-friendly IDs</span>
+    <span class="tok-kw">private</span> Long id;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = <span class="tok-kw">false</span>)          <span class="tok-cm">// ManyToOne is EAGER by default: make it LAZY</span>
+    @JoinColumn(name = <span class="tok-str">&quot;customer_id&quot;</span>)
+    <span class="tok-kw">private</span> Customer customer;
+
+    @OneToMany(mappedBy = <span class="tok-str">&quot;order&quot;</span>, cascade = CascadeType.ALL, orphanRemoval = <span class="tok-kw">true</span>)
+    <span class="tok-kw">private</span> List&lt;OrderLine&gt; lines = <span class="tok-kw">new</span> ArrayList&lt;&gt;();
+
+    @Enumerated(EnumType.STRING)                                  <span class="tok-cm">// never ORDINAL (reordering enums corrupts data)</span>
+    <span class="tok-kw">private</span> OrderStatus status;
+
+    @Version <span class="tok-kw">private</span> <span class="tok-kw">long</span> version;                               <span class="tok-cm">// optimistic locking</span>
+
+    <span class="tok-kw">private</span> Instant createdAt;
+
+    <span class="tok-kw">public</span> <span class="tok-kw">void</span> addLine(OrderLine line) { lines.add(line); line.setOrder(<span class="tok-kw">this</span>); }   <span class="tok-cm">// keep both sides in sync</span>
+}</code></pre></div>
+<p><strong>Defaults to remember:</strong> <code>@ManyToOne</code> and <code>@OneToOne</code> are <strong>EAGER</strong> by default; <code>@OneToMany</code> and <code>@ManyToMany</code> are <strong>LAZY</strong>. Make everything LAZY and fetch explicitly when needed.</p>
+<p><strong>ID generation:</strong> <code>IDENTITY</code> (auto-increment) disables JDBC insert batching in Hibernate; <code>SEQUENCE</code> with <code>allocationSize</code> allows batching; UUIDs (prefer time-ordered UUIDv7) for distributed IDs.</p>
+<h3 id="124-the-n1-query-problem-most-asked-jpa-question">12.4 The N+1 query problem (most asked JPA question)<a class="heading-anchor" href="#124-the-n1-query-problem-most-asked-jpa-question" aria-label="Link to section">#</a></h3>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code>List&lt;Order&gt; orders = orderRepo.findAll();            <span class="tok-cm">// 1 query</span>
+<span class="tok-kw">for</span> (Order o : orders) o.getCustomer().getName();     <span class="tok-cm">// N more queries (one per order) if customer is LAZY and not fetched</span></code></pre></div>
+<p><strong>Detect:</strong> enable SQL logging (<code>spring.jpa.show-sql</code> or better <code>logging.level.org.hibernate.SQL=debug</code>), Hibernate statistics, p6spy/datasource-proxy, or APM traces showing hundreds of similar queries per request.</p>
+<p><strong>Fixes</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-cm">// 1. Fetch join (JPQL)</span>
+@Query(<span class="tok-str">&quot;select o from Order o join fetch o.customer where o.status = :status&quot;</span>)
+List&lt;Order&gt; findWithCustomer(@Param(<span class="tok-str">&quot;status&quot;</span>) OrderStatus status);
+
+<span class="tok-cm">// 2. Entity graph</span>
+@EntityGraph(attributePaths = {<span class="tok-str">&quot;customer&quot;</span>, <span class="tok-str">&quot;lines&quot;</span>})
+List&lt;Order&gt; findByStatus(OrderStatus status);
+
+<span class="tok-cm">// 3. Batch fetching: load lazy associations in batches of IDs (WHERE id IN (...))</span>
+<span class="tok-cm">// spring.jpa.properties.hibernate.default_batch_fetch_size=50   or @BatchSize(size = 50)</span>
+
+<span class="tok-cm">// 4. DTO projection: select only needed columns (no entities, no lazy loading)</span>
+@Query(<span class="tok-str">&quot;select new com.app.OrderSummary(o.id, c.name, o.status) from Order o join o.customer c&quot;</span>)
+List&lt;OrderSummary&gt; summaries();</code></pre></div>
+<p><strong>Careful:</strong> fetch-joining a collection with pagination makes Hibernate paginate <strong>in memory</strong> (warning <code>HHH90003004</code> / &quot;firstResult/maxResults specified with collection fetch&quot;). Paginate IDs first, then fetch the collections for those IDs, or use batch fetching. Fetch-joining two collections (&quot;bags&quot;) throws <code>MultipleBagFetchException</code>; use <code>Set</code>, separate queries, or batch fetching.</p>
+<h3 id="125-lazyinitializationexception">12.5 LazyInitializationException<a class="heading-anchor" href="#125-lazyinitializationexception" aria-label="Link to section">#</a></h3>
+<ul>
+<li>Accessing a lazy association after the persistence context is closed (e.g., in the controller or during JSON serialization).
+</li>
+<li>Fixes: fetch what you need in the service within the transaction (fetch join/entity graph), map to DTOs inside the transaction, or use projections.
+</li>
+<li><strong>Open Session in View (OSIV):</strong> Spring Boot enables <code>spring.jpa.open-in-view=true</code> by default (with a warning). It keeps the session open during view rendering, hiding lazy loading problems but causing hidden queries in controllers/serialization and holding DB connections longer. <strong>Recommended: set it to <code>false</code></strong> and fetch explicitly.
+</li></ul>
+<h3 id="126-spring-data-repositories">12.6 Spring Data repositories<a class="heading-anchor" href="#126-spring-data-repositories" aria-label="Link to section">#</a></h3>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">public</span> <span class="tok-kw">interface</span> OrderRepository <span class="tok-kw">extends</span> JpaRepository&lt;Order, Long&gt;, JpaSpecificationExecutor&lt;Order&gt; {
+    List&lt;Order&gt; findByCustomerIdAndStatusOrderByCreatedAtDesc(Long customerId, OrderStatus status);   <span class="tok-cm">// derived query</span>
+    Optional&lt;Order&gt; findByIdempotencyKey(String key);
+    @Query(<span class="tok-str">&quot;select o from Order o where o.createdAt &lt; :before and o.status = &#x27;PENDING&#x27;&quot;</span>)
+    List&lt;Order&gt; stalePending(@Param(<span class="tok-str">&quot;before&quot;</span>) Instant before, Pageable page);
+    @Modifying
+    @Query(<span class="tok-str">&quot;update Order o set o.status = &#x27;CANCELLED&#x27; where o.id in :ids and o.status = &#x27;PENDING&#x27;&quot;</span>)
+    <span class="tok-kw">int</span> cancel(@Param(<span class="tok-str">&quot;ids&quot;</span>) List&lt;Long&gt; ids);                 <span class="tok-cm">// bulk update bypasses persistence context</span>
+    <span class="tok-kw">interface</span> OrderView { Long getId(); String getStatus(); }  <span class="tok-cm">// interface projection</span>
+    List&lt;OrderView&gt; findByCustomerId(Long customerId);
+}</code></pre></div>
+<ul>
+<li><code>save()</code> on a new entity calls <code>persist</code>; on an entity with an ID it calls <code>merge</code> (which can issue an extra SELECT). For managed entities inside a transaction, just modify them.
+</li>
+<li><code>@Modifying</code> bulk updates skip dirty checking and do not update entities already loaded: clear the context (<code>clearAutomatically = true</code>) if needed.
+</li>
+<li>Specifications/Criteria API or Querydsl for dynamic filters.
+</li></ul>
+<h3 id="127-performance-tips-for-jpa">12.7 Performance tips for JPA<a class="heading-anchor" href="#127-performance-tips-for-jpa" aria-label="Link to section">#</a></h3>
+<ul>
+<li>Batch inserts/updates: <code>hibernate.jdbc.batch_size=50</code>, <code>order_inserts=true</code>, <code>order_updates=true</code>, SEQUENCE IDs; for huge imports, use JDBC batch or <code>COPY</code> (PostgreSQL).
+</li>
+<li>Use <code>readOnly = true</code> transactions for reads (Hibernate skips dirty checking snapshots; some drivers route to replicas).
+</li>
+<li>Avoid loading thousands of entities into one persistence context (memory, slow flush); process in chunks with <code>clear()</code> or use streaming/<code>ScrollableResults</code>.
+</li>
+<li>Use projections for read-heavy endpoints.
+</li>
+<li>Second-level cache (Ehcache/Caffeine/Redis via JCache) for read-mostly reference data; be careful with consistency in multi-instance setups.
+</li>
+<li>Check generated SQL and <code>EXPLAIN</code> it.
+</li></ul>
+<h3 id="128-jpa-interview-questions">12.8 JPA interview questions<a class="heading-anchor" href="#128-jpa-interview-questions" aria-label="Link to section">#</a></h3>
+<p><strong>Q1. What is the N+1 problem and how do you fix it?</strong> One query loads N parents, then N queries load each parent&#x27;s lazy association. Fix with fetch joins, entity graphs, batch fetching, or DTO projections.</p>
+<p><strong>Q2. What is the persistence context?</strong> A first-level cache of managed entities per EntityManager/transaction that guarantees one object per row and tracks changes for dirty checking.</p>
+<p><strong>Q3. Why do we get LazyInitializationException?</strong> A lazy association is accessed after the session closed. Fetch it inside the transaction or map to DTOs; avoid relying on OSIV.</p>
+<p><strong>Q4. <code>save</code> vs <code>saveAndFlush</code> vs dirty checking?</strong> <code>save</code> persists/merges; changes are written at flush/commit. <code>saveAndFlush</code> forces an immediate flush. Managed entities are updated automatically at commit without calling save.</p>
+<p><strong>Q5. EAGER vs LAZY?</strong> EAGER always loads the association (often causing extra joins/queries everywhere); LAZY loads on access. Default to LAZY and fetch explicitly per use case.</p>
+<p><strong>Q6. Why use <code>EnumType.STRING</code>?</strong> <code>ORDINAL</code> stores positions; adding or reordering enum constants silently corrupts existing data.</p>
+<hr>
+          <footer class="chapter-footer">
+            <div class="complete-row"><span>Finished revising this chapter? Track your progress across the guide.</span><button class="complete-btn" id="complete-chapter-btn" type="button">○ Mark chapter complete</button></div>
+            <div class="prev-next"><a class="pn-card prev" href="11-rest-apis-with-spring.html"><span class="pn-label">← Previous</span><span class="pn-title">REST APIs with Spring</span></a><a class="pn-card next" href="13-transactions-in-spring.html"><span class="pn-label">Next →</span><span class="pn-title">Transactions in Spring</span></a></div>
+          </footer>
+        </article><aside class="toc" aria-label="On this page"><div class="toc-title">On this page</div><a href="#121-concepts" class="">12.1 Concepts</a>
+<a href="#122-entity-states" class="">12.2 Entity states</a>
+<a href="#123-mapping-example" class="">12.3 Mapping example</a>
+<a href="#124-the-n1-query-problem-most-asked-jpa-question" class="">12.4 The N+1 query problem (most asked JPA question)</a>
+<a href="#125-lazyinitializationexception" class="">12.5 LazyInitializationException</a>
+<a href="#126-spring-data-repositories" class="">12.6 Spring Data repositories</a>
+<a href="#127-performance-tips-for-jpa" class="">12.7 Performance tips for JPA</a>
+<a href="#128-jpa-interview-questions" class="">12.8 JPA interview questions</a></aside></main>
+  </div>
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/nav.js"></script>
+  <script src="../assets/diagrams.js"></script>
+</body>
+</html>

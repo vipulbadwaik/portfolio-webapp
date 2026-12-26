@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>29. Technology decision guide — HLD SDE-2 Study Guide</title>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <script>
+    (function(){
+      var t = localStorage.getItem('hld-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+</head>
+<body data-chapter="29-technology-decision-guide">
+  <div class="reading-progress" id="reading-progress"></div>
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Toggle menu">☰</button>
+    <a class="topbar-brand" href="../index.html">
+      <span class="brand-badge">HLD</span>
+      <span>System Design Guide · SDE-2</span>
+    </a>
+    <div class="topbar-spacer"></div>
+    <button class="search-trigger js-open-search" type="button" aria-label="Search chapters and diagrams">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Search chapters &amp; diagrams...</span>
+      <kbd>/</kbd>
+    </button>
+    <button class="icon-btn" id="theme-toggle" type="button">🌙 Dark</button>
+  </header>
+
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+  <div class="shell">
+    <nav class="sidebar" id="sidebar" aria-label="Chapters"></nav>
+    <main class="main">
+      
+        <article class="article">
+          <div class="chapter-meta">
+            <span class="pill">Chapter 29 of 30</span>
+            <span class="pill pill-muted">Prep, Scenarios &amp; Reference</span>
+            <span class="pill pill-muted">⏱ 26 min read</span>
+            <span class="pill pill-success">⚡ 2 animated diagrams</span>
+          </div>
+          <h1>29. Technology decision guide: where to use what</h1>
+          <p>Interviewers care less about which tool you name and more about <strong>why</strong>. This section teaches the decision process: what questions to ask, which tool fits which situation, and how to say it.</p>
+<h3 id="291-how-to-decide-use-this-for-every-choice">29.1 How to decide (use this for every choice)<a class="heading-anchor" href="#291-how-to-decide-use-this-for-every-choice" aria-label="Link to section">#</a></h3>
+<p>Ask these questions in order:</p>
+<ol>
+<li><strong>What is the access pattern?</strong> Key lookup, range scan, joins, full-text search, graph traversal, aggregation over time?
+</li>
+<li><strong>Read/write ratio and volume?</strong> 100 writes/s or 1M writes/s? Read-heavy or write-heavy?
+</li>
+<li><strong>Consistency need?</strong> Money and inventory need strong consistency. Likes and views can be eventual.
+</li>
+<li><strong>Latency target?</strong> Sub-millisecond (in-memory), milliseconds (DB/cache), seconds (async), minutes (batch).
+</li>
+<li><strong>Data size and growth?</strong> Fits on one machine, or terabytes to petabytes?
+</li>
+<li><strong>Durability and retention?</strong> Can we lose it? How long do we keep it? Do we need replay?
+</li>
+<li><strong>Operational cost and team skills?</strong> Managed service vs self-hosted; what the team already runs well.
+</li>
+<li><strong>Ecosystem and integration?</strong> Does it fit with the rest of the stack (cloud provider, languages)?
+</li></ol>
+<p><strong>Rules of thumb</strong></p>
+<ul>
+<li>Start with the simplest tool that meets the requirements. Add specialized systems only when a requirement forces it.
+</li>
+<li>One source of truth per piece of data. Other stores (cache, search index, analytics) are derived copies fed by events or CDC.
+</li>
+<li>Prefer boring, well-known technology unless there is a clear reason.
+</li>
+<li>Managed services reduce operational burden; say so when relevant.
+</li></ul>
+<p><strong>How to say it in an interview</strong></p>
+<blockquote><p>&quot;I&#x27;ll use <strong>X</strong> for <strong>Y</strong> because <strong>[requirement/number]</strong>. The trade-off is <strong>Z</strong>, which is acceptable here because <strong>[reason]</strong>. If <strong>[condition changes]</strong>, I&#x27;d switch to <strong>W</strong>.&quot;</p></blockquote>
+<p>Example: &quot;I&#x27;ll use Cassandra for chat messages because we have ~500k writes/s and messages are always read by conversation ID in time order. The trade-off is no joins and eventual consistency, which is fine for message history. If we needed complex queries, I&#x27;d add a search index rather than change the primary store.&quot;</p>
+<hr>
+<h3 id="292-databases-where-to-use-what">29.2 Databases: where to use what<a class="heading-anchor" href="#292-databases-where-to-use-what" aria-label="Link to section">#</a></h3>
+<h4 id="sql-vs-nosql-decision-tree">SQL vs NoSQL decision tree<a class="heading-anchor" href="#sql-vs-nosql-decision-tree" aria-label="Link to section">#</a></h4>
+<div class="diagram-mount" data-spec="{&quot;type&quot;: &quot;decision&quot;, &quot;title&quot;: &quot;Interactive Database Selection Guide&quot;, &quot;items&quot;: [{&quot;q&quot;: &quot;Need multi-row/multi-table transactions or complex joins?&quot;, &quot;answer&quot;: &quot;SQL (PostgreSQL / MySQL)&quot;}, {&quot;q&quot;: &quot;Need global strong consistency across regions?&quot;, &quot;answer&quot;: &quot;NewSQL (Spanner / CockroachDB / YugabyteDB)&quot;}, {&quot;q&quot;: &quot;Access mostly by a known key, huge scale, simple queries?&quot;, &quot;answer&quot;: &quot;DynamoDB / Cassandra / Key-Value&quot;}, {&quot;q&quot;: &quot;Flexible, nested documents, varied fields per record?&quot;, &quot;answer&quot;: &quot;MongoDB / Document DB&quot;}, {&quot;q&quot;: &quot;Relationships are the query (friends of friends, paths)?&quot;, &quot;answer&quot;: &quot;Graph DB (Neo4j / Neptune)&quot;}, {&quot;q&quot;: &quot;Timestamped metrics, append-only, time-range queries?&quot;, &quot;answer&quot;: &quot;Time-series DB&quot;}, {&quot;q&quot;: &quot;Full-text search, relevance ranking, fuzzy matching?&quot;, &quot;answer&quot;: &quot;Elasticsearch / OpenSearch (secondary index)&quot;}, {&quot;q&quot;: &quot;Large analytical queries (GROUP BY over billions of rows)?&quot;, &quot;answer&quot;: &quot;Column Store / Warehouse&quot;}], &quot;defaultAnswer&quot;: &quot;PostgreSQL (reliable default for most apps)&quot;}" data-ascii="Need multi-row/multi-table transactions or complex joins?  ── yes ──▶ SQL (PostgreSQL / MySQL)
+        │ no
+Need global strong consistency across regions?             ── yes ──▶ NewSQL (Spanner / CockroachDB / YugabyteDB)
+        │ no
+Access mostly by a known key, huge scale, simple queries?  ── yes ──▶ DynamoDB / Cassandra / key-value
+        │ no
+Flexible, nested documents, varied fields per record?      ── yes ──▶ MongoDB / document DB
+        │ no
+Relationships are the query (friends of friends, paths)?   ── yes ──▶ Graph DB (Neo4j / Neptune)
+        │ no
+Timestamped metrics, append-only, time-range queries?      ── yes ──▶ Time-series DB
+        │ no
+Full-text search, relevance ranking, fuzzy matching?        ── yes ──▶ Elasticsearch / OpenSearch (as secondary index)
+        │ no
+Large analytical queries (group by over billions of rows)? ── yes ──▶ Column store / warehouse
+        │ no
+Default ─────────────────────────────────────────────────────────────▶ PostgreSQL"></div>
+<h4 id="database-comparison">Database comparison<a class="heading-anchor" href="#database-comparison" aria-label="Link to section">#</a></h4>
+<div class="table-wrap"><table><thead><tr><th>Database</th><th>Use it when</th><th>Avoid when</th><th>Real examples</th></tr></thead><tbody><tr><td><strong>PostgreSQL</strong></td><td>Default choice: transactions, joins, constraints, JSONB for semi-structured fields, extensions (PostGIS for geo, full-text search)</td><td>Write volume beyond one primary and you cannot shard easily</td><td>Payments, orders, users, inventory, most business apps</td></tr><tr><td><strong>MySQL</strong></td><td>Read-heavy OLTP, huge ecosystem, sharding with Vitess</td><td>You need advanced SQL features or extensions</td><td>Facebook (with custom layers), YouTube (Vitess), Shopify</td></tr><tr><td><strong>MongoDB</strong></td><td>Flexible schema, nested documents, fast iteration, content/catalog data</td><td>Heavy multi-document transactions and joins</td><td>Product catalogs, CMS, user profiles with varied fields</td></tr><tr><td><strong>DynamoDB</strong></td><td>Managed, predictable single-digit ms latency at any scale, known key-based access patterns, serverless apps</td><td>Ad-hoc queries, joins, access patterns not known upfront</td><td>Shopping carts, sessions, user state, gaming, IoT</td></tr><tr><td><strong>Cassandra / ScyllaDB</strong></td><td>Very high write throughput, multi-datacenter, always-on, time-ordered data per partition</td><td>Transactions, joins, frequent updates to the same row, small datasets</td><td>Chat messages (Discord moved from Cassandra to ScyllaDB), activity feeds, IoT, logs</td></tr><tr><td><strong>HBase / Bigtable</strong></td><td>Massive sparse wide tables, strong per-row consistency, Hadoop ecosystem</td><td>Small teams without Hadoop/GCP</td><td>Analytics backends, time-series at Google scale</td></tr><tr><td><strong>Redis</strong></td><td>Sub-ms access, caching, counters, leaderboards, sessions, rate limits, locks</td><td>Primary store for critical data that must never be lost (unless MemoryDB/AOF tuned)</td><td>Caches everywhere</td></tr><tr><td><strong>Neo4j / Neptune</strong></td><td>Deep relationship traversal (fraud rings, recommendations, friend-of-friend)</td><td>Simple lookups; massive write-heavy workloads</td><td>Fraud detection, knowledge graphs</td></tr><tr><td><strong>InfluxDB / TimescaleDB / Prometheus</strong></td><td>Metrics and sensor data, downsampling, time-window queries</td><td>General business data</td><td>Monitoring, IoT telemetry</td></tr><tr><td><strong>Elasticsearch / OpenSearch</strong></td><td>Full-text search, filters + facets, log search</td><td>Source of truth; transactional data</td><td>Product search, log analytics (ELK)</td></tr><tr><td><strong>ClickHouse / Druid / Pinot</strong></td><td>Real-time analytics: fast aggregations over billions of rows</td><td>Point updates, transactions</td><td>Ad analytics, dashboards, user-facing analytics</td></tr><tr><td><strong>BigQuery / Snowflake / Redshift</strong></td><td>Data warehouse: SQL analytics on huge historical data</td><td>Low-latency serving to end users</td><td>Business intelligence, reports, ML features</td></tr><tr><td><strong>Spanner / CockroachDB / YugabyteDB</strong></td><td>SQL + strong consistency + horizontal scale + multi-region</td><td>Small apps (cost and latency overhead)</td><td>Global financial systems, global inventory</td></tr></tbody></table></div>
+<h4 id="use-case-database-cheat-sheet">Use case → database cheat sheet<a class="heading-anchor" href="#use-case-database-cheat-sheet" aria-label="Link to section">#</a></h4>
+<div class="table-wrap"><table><thead><tr><th>Use case</th><th>Pick</th><th>Why</th></tr></thead><tbody><tr><td>Payments, wallet, ledger</td><td>PostgreSQL / MySQL (or Spanner for global)</td><td>ACID transactions, constraints, auditability</td></tr><tr><td>Orders and inventory</td><td>PostgreSQL</td><td>Transactions, conditional updates to prevent overselling</td></tr><tr><td>User accounts and auth</td><td>PostgreSQL</td><td>Relational, unique constraints (email), moderate scale</td></tr><tr><td>User profile with varied fields</td><td>MongoDB or PostgreSQL JSONB</td><td>Flexible schema</td></tr><tr><td>Chat messages</td><td>Cassandra / ScyllaDB / HBase</td><td>Write-heavy, partition by conversation, ordered by time</td></tr><tr><td>Social feed timelines</td><td>Redis (cache) + Cassandra</td><td>Fast reads of precomputed lists, huge write volume</td></tr><tr><td>Social graph (followers)</td><td>Sharded MySQL/PostgreSQL (or graph DB for deep traversal)</td><td>Simple adjacency lists are fine in SQL; graph DB for multi-hop</td></tr><tr><td>Shopping cart</td><td>DynamoDB / Redis</td><td>Key-based by user, high availability</td></tr><tr><td>Sessions</td><td>Redis</td><td>Fast, TTL support</td></tr><tr><td>Product catalog</td><td>MongoDB / PostgreSQL + Elasticsearch</td><td>Flexible attributes + search</td></tr><tr><td>Search</td><td>Elasticsearch / OpenSearch</td><td>Inverted index, relevance ranking</td></tr><tr><td>Metrics</td><td>Prometheus / InfluxDB / TimescaleDB</td><td>Time-series compression and queries</td></tr><tr><td>Logs</td><td>Elasticsearch / Loki / ClickHouse / S3</td><td>Search or cheap storage</td></tr><tr><td>Analytics and BI</td><td>Snowflake / BigQuery / Redshift</td><td>Columnar, SQL over huge data</td></tr><tr><td>Real-time dashboards</td><td>ClickHouse / Druid / Pinot</td><td>Sub-second aggregation</td></tr><tr><td>Leaderboards</td><td>Redis sorted sets</td><td>O(log N) rank queries</td></tr><tr><td>Nearby search</td><td>PostGIS / Redis GEO / Elasticsearch geo</td><td>Geo indexes</td></tr><tr><td>Files, images, videos</td><td>S3 / GCS (+ CDN)</td><td>Cheap, durable blobs; DB stores only metadata</td></tr><tr><td>URL shortener mappings</td><td>DynamoDB / Cassandra / Redis cache</td><td>Key lookup at huge scale</td></tr><tr><td>Config and service discovery</td><td>etcd / ZooKeeper / Consul</td><td>Strongly consistent, small data, watches</td></tr></tbody></table></div>
+<h4 id="postgresql-vs-mysql-often-asked">PostgreSQL vs MySQL (often asked)<a class="heading-anchor" href="#postgresql-vs-mysql-often-asked" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>PostgreSQL:</strong> richer SQL (CTEs, window functions, JSONB, partial indexes), extensions (PostGIS, pgvector), strict standards. Choose for complex queries and general-purpose apps.
+</li>
+<li><strong>MySQL:</strong> simpler, very mature for read-heavy web workloads, strong replication tooling, Vitess for sharding. Choose when the team knows it or you need Vitess-style sharding.
+</li>
+<li>Both are fine for most interviews. Say &quot;PostgreSQL&quot; unless there is a reason.
+</li></ul>
+<h4 id="dynamodb-vs-cassandra-vs-mongodb">DynamoDB vs Cassandra vs MongoDB<a class="heading-anchor" href="#dynamodb-vs-cassandra-vs-mongodb" aria-label="Link to section">#</a></h4>
+<div class="table-wrap"><table><thead><tr><th></th><th>DynamoDB</th><th>Cassandra</th><th>MongoDB</th></tr></thead><tbody><tr><td>Hosting</td><td>Fully managed (AWS only)</td><td>Self-managed or managed (Astra, Keyspaces)</td><td>Self-managed or Atlas</td></tr><tr><td>Data model</td><td>Key-value / items with partition + sort key</td><td>Wide-column with partition + clustering key</td><td>JSON documents</td></tr><tr><td>Query flexibility</td><td>Low (design for access patterns, GSIs)</td><td>Low (query-driven tables)</td><td>High (secondary indexes, aggregation pipeline)</td></tr><tr><td>Write throughput</td><td>Very high</td><td>Very high, write-optimized</td><td>High</td></tr><tr><td>Multi-region</td><td>Global Tables</td><td>Native multi-DC</td><td>Replica sets across regions</td></tr><tr><td>Pick when</td><td>AWS, serverless, no ops team</td><td>Massive writes, multi-DC, open source</td><td>Flexible schema and richer queries</td></tr></tbody></table></div>
+<hr>
+<h3 id="293-caching-where-to-use-what">29.3 Caching: where to use what<a class="heading-anchor" href="#293-caching-where-to-use-what" aria-label="Link to section">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>Option</th><th>Use it when</th><th>Avoid when</th></tr></thead><tbody><tr><td><strong>In-process cache</strong> (Caffeine, Guava, local map)</td><td>Very hot, small, rarely changing data (config, feature flags, reference data); need nanosecond access</td><td>Data must be consistent across instances; large data sets</td></tr><tr><td><strong>Redis</strong></td><td>Shared cache across instances, rich data structures, TTLs, counters, rate limiting, locks, leaderboards</td><td>Simple caching where multi-threaded Memcached is enough and you need nothing else</td></tr><tr><td><strong>Memcached</strong></td><td>Very simple large key-value cache, multi-threaded, no persistence needed</td><td>You need data structures, persistence, replication</td></tr><tr><td><strong>CDN</strong> (CloudFront, Cloudflare, Akamai)</td><td>Static files, images, video, cacheable public API responses, global users</td><td>Personalized or private data (unless edge logic handles it)</td></tr><tr><td><strong>Browser / HTTP cache</strong></td><td>Static assets with versioned URLs, <code>ETag</code> revalidation</td><td>Frequently changing personal data</td></tr><tr><td><strong>DB read replicas</strong></td><td>Read scaling when caching is hard (complex queries)</td><td>Need strictly fresh reads</td></tr><tr><td><strong>Materialized views / precomputed tables</strong></td><td>Expensive aggregations needed often (dashboards, feeds)</td><td>Data changes too often to precompute</td></tr></tbody></table></div>
+<p><strong>Layered caching (common answer):</strong> browser → CDN → API gateway/Nginx cache → in-process cache → Redis → database.</p>
+<p><strong>Cache strategy choice</strong></p>
+<div class="table-wrap"><table><thead><tr><th>Situation</th><th>Strategy</th></tr></thead><tbody><tr><td>Read-heavy, can tolerate brief staleness</td><td>Cache-aside + TTL + delete on write</td></tr><tr><td>Reads must see latest writes</td><td>Write-through (or skip cache for that path)</td></tr><tr><td>Extremely write-heavy, small loss OK (counters, views)</td><td>Write-behind (buffer in Redis, flush to DB in batches)</td></tr><tr><td>Data written once, rarely read soon after</td><td>Write-around</td></tr></tbody></table></div>
+<hr>
+<h3 id="294-messaging-where-to-use-what-kafka-vs-rabbitmq-vs-sqs-and-others">29.4 Messaging: where to use what (Kafka vs RabbitMQ vs SQS and others)<a class="heading-anchor" href="#294-messaging-where-to-use-what-kafka-vs-rabbitmq-vs-sqs-and-others" aria-label="Link to section">#</a></h3>
+<h4 id="decision-tree">Decision tree<a class="heading-anchor" href="#decision-tree" aria-label="Link to section">#</a></h4>
+<div class="diagram-mount" data-spec="{&quot;type&quot;: &quot;decision&quot;, &quot;title&quot;: &quot;Interactive Messaging Tool Selection Guide&quot;, &quot;items&quot;: [{&quot;q&quot;: &quot;Need to replay events, keep them for days, or have many independent consumer groups?&quot;, &quot;answer&quot;: &quot;Kafka (or Pulsar / Kinesis)&quot;}, {&quot;q&quot;: &quot;Need very high throughput (100k+ msgs/s) event streaming, CDC, or stream processing?&quot;, &quot;answer&quot;: &quot;Kafka&quot;}, {&quot;q&quot;: &quot;Task/job queue (send email, resize image) with per-message ack, retries, priorities, delays?&quot;, &quot;answer&quot;: &quot;RabbitMQ (or SQS on AWS for zero ops)&quot;}, {&quot;q&quot;: &quot;Need complex routing (by pattern, headers) to different queues?&quot;, &quot;answer&quot;: &quot;RabbitMQ (topic/headers exchanges)&quot;}, {&quot;q&quot;: &quot;Need one event pushed to many subscribers (fan-out) on AWS?&quot;, &quot;answer&quot;: &quot;SNS → multiple SQS queues (or EventBridge)&quot;}, {&quot;q&quot;: &quot;Need real-time fan-out to online users only, loss acceptable?&quot;, &quot;answer&quot;: &quot;Redis Pub/Sub (or NATS)&quot;}, {&quot;q&quot;: &quot;Small/medium queue and you already run Redis?&quot;, &quot;answer&quot;: &quot;Redis Streams&quot;}, {&quot;q&quot;: &quot;Multi-tenant, geo-replicated streaming plus queue semantics in one system?&quot;, &quot;answer&quot;: &quot;Pulsar&quot;}], &quot;defaultAnswer&quot;: &quot;Start simple with SQS or RabbitMQ; adopt Kafka when replay/multi-consumer scale matters.&quot;}" data-ascii="Do you need to replay events, keep them for days, or have many independent consumer groups?
+   └─ yes ──▶ Kafka (or Pulsar / Kinesis)
+Do you need very high throughput (100k+ msgs/s) event streaming, CDC, or stream processing?
+   └─ yes ──▶ Kafka
+Is it a task/job queue (send email, resize image) with per-message ack, retries, priorities, delays?
+   └─ yes ──▶ RabbitMQ, or SQS if on AWS and you want zero ops
+Do you need complex routing (by pattern, headers) to different queues?
+   └─ yes ──▶ RabbitMQ (topic/headers exchanges)
+Do you need one event pushed to many subscribers (fan-out) on AWS?
+   └─ yes ──▶ SNS → multiple SQS queues (or EventBridge for rule-based routing)
+Do you need real-time fan-out to online users only, loss acceptable?
+   └─ yes ──▶ Redis Pub/Sub (or NATS)
+Small/medium queue and you already run Redis?
+   └─ yes ──▶ Redis Streams
+Multi-tenant, geo-replicated streaming plus queue semantics in one system?
+   └─ yes ──▶ Pulsar"></div>
+<h4 id="comparison">Comparison<a class="heading-anchor" href="#comparison" aria-label="Link to section">#</a></h4>
+<div class="table-wrap"><table><thead><tr><th>Tool</th><th>Best at</th><th>Use when</th><th>Avoid when</th></tr></thead><tbody><tr><td><strong>Kafka</strong></td><td>Durable, ordered, replayable event log at very high throughput</td><td>Event-driven microservices with many consumers, CDC (Debezium), activity tracking, log/metrics pipelines, event sourcing, stream processing (Flink/Kafka Streams)</td><td>Simple task queues at low volume; per-message priorities or delays; you cannot operate it (use MSK/Confluent then)</td></tr><tr><td><strong>RabbitMQ</strong></td><td>Flexible routing, per-message acknowledgment, task distribution</td><td>Background jobs, work queues, RPC-style request/reply, routing by key patterns, priorities, delayed/TTL messages</td><td>Replay of history, very high sustained throughput, many independent consumer groups reading the same data</td></tr><tr><td><strong>AWS SQS</strong></td><td>Fully managed, simple, scalable queue</td><td>AWS workloads needing a job queue with retries, visibility timeout, DLQ, no ops; FIFO queues for ordered per-group processing</td><td>Replay; fan-out by itself (pair with SNS); very low latency needs</td></tr><tr><td><strong>AWS SNS</strong></td><td>Managed pub/sub push</td><td>Fan-out one event to SQS queues, Lambda, HTTP endpoints, SMS/email</td><td>Durable consumption by itself (pair with SQS)</td></tr><tr><td><strong>AWS EventBridge</strong></td><td>Event bus with content-based rules</td><td>Routing events between AWS services and SaaS apps by event content</td><td>Very high throughput streaming</td></tr><tr><td><strong>AWS Kinesis</strong></td><td>Managed streaming (Kafka-like)</td><td>AWS-native streaming with Lambda/Firehose integration</td><td>Need Kafka ecosystem tools</td></tr><tr><td><strong>Google Pub/Sub</strong></td><td>Managed global pub/sub with acks</td><td>GCP event delivery and fan-out</td><td>Strict ordering across everything</td></tr><tr><td><strong>Pulsar</strong></td><td>Streams + queues, multi-tenancy, geo-replication, tiered storage</td><td>Large multi-tenant platforms</td><td>Small teams (more components to run)</td></tr><tr><td><strong>Redis Pub/Sub</strong></td><td>Ephemeral, very low latency broadcast</td><td>Chat gateway fan-out, cache invalidation broadcast, presence</td><td>Any message that must not be lost</td></tr><tr><td><strong>Redis Streams</strong></td><td>Lightweight log with consumer groups</td><td>Small/medium queues when Redis is already in the stack</td><td>Large retention (memory bound), heavy workloads</td></tr><tr><td><strong>NATS / NATS JetStream</strong></td><td>Very lightweight, low-latency messaging</td><td>Microservice messaging, IoT, edge</td><td>Large-scale analytics pipelines</td></tr></tbody></table></div>
+<h4 id="kafka-vs-rabbitmq-side-by-side">Kafka vs RabbitMQ: side by side<a class="heading-anchor" href="#kafka-vs-rabbitmq-side-by-side" aria-label="Link to section">#</a></h4>
+<div class="table-wrap"><table><thead><tr><th>Question</th><th>Kafka</th><th>RabbitMQ</th></tr></thead><tbody><tr><td>Model</td><td>Log: messages stay after reading</td><td>Queue: messages removed after ack</td></tr><tr><td>Consumers</td><td>Pull, track their own offset</td><td>Broker pushes to consumers</td></tr><tr><td>Replay old messages</td><td>Yes</td><td>No</td></tr><tr><td>Many services reading the same events</td><td>Easy (one consumer group each)</td><td>Need a queue per consumer (fanout exchange)</td></tr><tr><td>Routing</td><td>By topic and partition key</td><td>Rich exchanges (direct, topic, fanout, headers)</td></tr><tr><td>Ordering</td><td>Per partition</td><td>Per queue (with a single consumer)</td></tr><tr><td>Throughput</td><td>Millions/s</td><td>Tens of thousands/s per node (more with streams/quorum queues)</td></tr><tr><td>Per-message features</td><td>None (offset based)</td><td>Acks, requeue, priorities, TTL, delayed messages</td></tr><tr><td>Typical use</td><td>&quot;Something happened&quot; events, data pipelines</td><td>&quot;Do this job&quot; commands</td></tr></tbody></table></div>
+<p><strong>Memory trick:</strong> Kafka for <strong>events and streams</strong> (&quot;an order was placed&quot;, many listeners, replay). RabbitMQ/SQS for <strong>tasks and commands</strong> (&quot;send this email&quot;, one worker should do it, retry it).</p>
+<h4 id="messaging-scenarios">Messaging scenarios<a class="heading-anchor" href="#messaging-scenarios" aria-label="Link to section">#</a></h4>
+<div class="table-wrap"><table><thead><tr><th>Scenario</th><th>Choice</th><th>Reason</th></tr></thead><tbody><tr><td>Send welcome email after signup</td><td>SQS / RabbitMQ</td><td>Simple job, retry, DLQ</td></tr><tr><td>&quot;Order placed&quot; consumed by inventory, payment, analytics, notifications</td><td>Kafka (or SNS + SQS on AWS)</td><td>Many independent consumers, replay</td></tr><tr><td>Stream DB changes to Elasticsearch and a data lake</td><td>Kafka + Debezium</td><td>CDC, ordered per row, replay</td></tr><tr><td>Clickstream at 1M events/s</td><td>Kafka / Kinesis</td><td>High throughput, retention, stream processing</td></tr><tr><td>Image thumbnail generation</td><td>SQS / RabbitMQ</td><td>Task queue, scale workers</td></tr><tr><td>Real-time chat message fan-out to online users across gateways</td><td>Redis Pub/Sub (plus durable store for messages)</td><td>Low latency, ephemeral</td></tr><tr><td>Payment workflow with retries and priorities</td><td>RabbitMQ / SQS (plus a workflow engine like Temporal for long sagas)</td><td>Per-message acks, delays</td></tr><tr><td>Scheduled/delayed jobs (&quot;remind in 1 hour&quot;)</td><td>SQS delay (≤15 min), RabbitMQ delayed plugin, Redis sorted set, or a scheduler service</td><td>Kafka has no native per-message delay</td></tr><tr><td>Event sourcing</td><td>Kafka (or EventStoreDB)</td><td>Durable ordered log, replay</td></tr></tbody></table></div>
+<hr>
+<h3 id="295-communication-how-services-and-clients-talk">29.5 Communication: how services and clients talk<a class="heading-anchor" href="#295-communication-how-services-and-clients-talk" aria-label="Link to section">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>Option</th><th>Use it when</th><th>Avoid when</th></tr></thead><tbody><tr><td><strong>REST (HTTP/JSON)</strong></td><td>Public APIs, CRUD, browser clients, simple integrations, HTTP caching</td><td>High-performance internal calls with strict contracts; streaming</td></tr><tr><td><strong>gRPC</strong></td><td>Internal service-to-service, low latency, typed contracts (Protobuf), streaming, polyglot</td><td>Browser clients directly (needs gRPC-Web), public APIs for third parties</td></tr><tr><td><strong>GraphQL</strong></td><td>Many client types needing different shapes of data, avoiding many round trips (mobile)</td><td>Simple APIs, heavy caching needs, risk of expensive queries without limits</td></tr><tr><td><strong>WebSocket</strong></td><td>Two-way real-time: chat, multiplayer games, collaborative editing, live trading</td><td>Simple one-way updates (SSE is simpler); infrequent updates</td></tr><tr><td><strong>Server-Sent Events (SSE)</strong></td><td>One-way server → client streaming: notifications, live scores, feeds, AI token streaming</td><td>Client needs to send frequent messages back</td></tr><tr><td><strong>Long polling</strong></td><td>Real-time-ish updates where WebSocket is blocked or infra is simple</td><td>Very high frequency or huge connection counts</td></tr><tr><td><strong>Short polling</strong></td><td>Rare updates, simplest possible (job status every 10 s)</td><td>Anything near real-time</td></tr><tr><td><strong>Webhooks</strong></td><td>Notify external systems about events (payments, Git pushes)</td><td>Internal service communication (use queues)</td></tr><tr><td><strong>Message queue / event bus</strong></td><td>Async work, decoupling, spikes, multiple consumers</td><td>The caller needs the answer immediately</td></tr><tr><td><strong>WebRTC</strong></td><td>Peer-to-peer audio/video, very low latency</td><td>Server-side processing of all media at scale (use SFU servers)</td></tr></tbody></table></div>
+<p><strong>Sync vs async decision</strong></p>
+<ul>
+<li>Use <strong>sync</strong> (REST/gRPC) when the user needs the result now (get product details, validate payment card).
+</li>
+<li>Use <strong>async</strong> (queue/events) when the work can happen later, takes long, or many services react (send email, update search index, analytics).
+</li>
+<li>A common answer: &quot;Order creation is synchronous up to payment authorization; everything after (emails, analytics, warehouse notification) is async via Kafka.&quot;
+</li></ul>
+<hr>
+<h3 id="296-load-balancers-proxies-gateways">29.6 Load balancers, proxies, gateways<a class="heading-anchor" href="#296-load-balancers-proxies-gateways" aria-label="Link to section">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>Option</th><th>Use it when</th></tr></thead><tbody><tr><td><strong>L4 LB (AWS NLB, HAProxy TCP)</strong></td><td>Raw TCP/UDP, extreme throughput, static IPs, TLS passthrough, non-HTTP protocols (databases, MQTT, gaming)</td></tr><tr><td><strong>L7 LB (AWS ALB, Nginx, HAProxy HTTP, Envoy)</strong></td><td>HTTP routing by path/host/header, TLS termination, WebSocket, gRPC</td></tr><tr><td><strong>Nginx</strong></td><td>Reverse proxy, static files, TLS, caching, basic rate limiting in front of web apps</td></tr><tr><td><strong>HAProxy</strong></td><td>Dedicated high-performance load balancing with rich health checks</td></tr><tr><td><strong>Envoy</strong></td><td>Dynamic microservice environments, gRPC, service mesh sidecar, advanced retries/circuit breaking</td></tr><tr><td><strong>API gateway (Kong, AWS API Gateway, Apigee)</strong></td><td>Many public APIs: auth, API keys, quotas, versioning, request transformation</td></tr><tr><td><strong>Service mesh (Istio, Linkerd)</strong></td><td>Many microservices needing mTLS, retries, traffic splitting, observability without code changes; large platform teams</td></tr><tr><td><strong>GeoDNS / anycast / global LB</strong></td><td>Multi-region routing and failover</td></tr><tr><td><strong>CDN</strong></td><td>Global static and cacheable content, DDoS protection at the edge</td></tr></tbody></table></div>
+<p>Rule: a small system needs one L7 LB (or Nginx). Add an API gateway when you have many APIs or external consumers. Add a service mesh only for large microservice fleets.</p>
+<hr>
+<h3 id="297-storage-where-to-put-files-and-data">29.7 Storage: where to put files and data<a class="heading-anchor" href="#297-storage-where-to-put-files-and-data" aria-label="Link to section">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>Option</th><th>Use it when</th></tr></thead><tbody><tr><td><strong>Object storage (S3, GCS, Azure Blob)</strong></td><td>Images, videos, documents, backups, logs, data lake files. Cheap, durable, HTTP access, lifecycle rules</td></tr><tr><td><strong>Block storage (EBS, persistent disks)</strong></td><td>Database disks, VM disks, low-latency random I/O</td></tr><tr><td><strong>File storage (EFS, NFS, Filestore)</strong></td><td>Shared file systems for legacy apps or multiple servers needing POSIX files</td></tr><tr><td><strong>Database BLOB columns</strong></td><td>Tiny files only (a few KB) where transactional consistency with the row matters</td></tr><tr><td><strong>HDFS</strong></td><td>On-prem Hadoop big data processing</td></tr><tr><td><strong>Archive tiers (S3 Glacier, Coldline)</strong></td><td>Rarely accessed data kept for compliance</td></tr></tbody></table></div>
+<hr>
+<h3 id="298-search">29.8 Search<a class="heading-anchor" href="#298-search" aria-label="Link to section">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>Option</th><th>Use it when</th></tr></thead><tbody><tr><td><strong>SQL <code>LIKE</code> / index</strong></td><td>Exact match or simple prefix search on small data</td></tr><tr><td><strong>PostgreSQL full-text search (tsvector, pg_trgm)</strong></td><td>Moderate search needs, want to avoid another system</td></tr><tr><td><strong>Elasticsearch / OpenSearch</strong></td><td>Full-text with relevance, typo tolerance, facets, filters, large scale, log search</td></tr><tr><td><strong>Algolia / Typesense / Meilisearch</strong></td><td>Fast hosted or lightweight instant search for product and site search</td></tr><tr><td><strong>Vector databases (pgvector, Pinecone, Milvus, OpenSearch k-NN)</strong></td><td>Semantic search, recommendations, RAG with embeddings</td></tr><tr><td><strong>Trie in memory / Redis</strong></td><td>Autocomplete with precomputed top-K suggestions</td></tr></tbody></table></div>
+<p>Always keep the primary DB as source of truth and feed the search index asynchronously (CDC or events).</p>
+<hr>
+<h3 id="299-data-processing-and-workflows">29.9 Data processing and workflows<a class="heading-anchor" href="#299-data-processing-and-workflows" aria-label="Link to section">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>Option</th><th>Use it when</th></tr></thead><tbody><tr><td><strong>Cron job / scheduled task</strong></td><td>Simple periodic work on small data</td></tr><tr><td><strong>Airflow / Dagster / Step Functions</strong></td><td>Orchestrating multi-step batch pipelines with dependencies and retries</td></tr><tr><td><strong>Temporal / Cadence</strong></td><td>Long-running business workflows and sagas (order fulfillment, onboarding) with durable state and retries</td></tr><tr><td><strong>Spark</strong></td><td>Large batch processing, ETL, ML feature generation; also micro-batch streaming</td></tr><tr><td><strong>Flink</strong></td><td>Low-latency stateful stream processing with event time, windows, exactly-once</td></tr><tr><td><strong>Kafka Streams</strong></td><td>Stream processing inside Java services reading/writing Kafka, no separate cluster</td></tr><tr><td><strong>AWS Lambda / Cloud Functions</strong></td><td>Event-driven small tasks (S3 upload triggers, lightweight APIs), spiky workloads</td></tr><tr><td><strong>Data warehouse SQL (dbt + Snowflake/BigQuery)</strong></td><td>Analytics transformations in SQL</td></tr></tbody></table></div>
+<hr>
+<h3 id="2910-compute-and-deployment">29.10 Compute and deployment<a class="heading-anchor" href="#2910-compute-and-deployment" aria-label="Link to section">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>Option</th><th>Use it when</th><th>Trade-off</th></tr></thead><tbody><tr><td><strong>VMs (EC2)</strong></td><td>Full control, legacy apps, special hardware</td><td>More ops work</td></tr><tr><td><strong>Containers on Kubernetes</strong></td><td>Many services, need portability, autoscaling, standard deployment</td><td>Kubernetes complexity</td></tr><tr><td><strong>Managed containers (ECS, Cloud Run, Fargate)</strong></td><td>Containers without running Kubernetes</td><td>Less flexibility</td></tr><tr><td><strong>Serverless functions (Lambda)</strong></td><td>Spiky or low-traffic event-driven work, glue code, fast to build</td><td>Cold starts, time limits, cost at high steady load, vendor lock-in</td></tr><tr><td><strong>PaaS (Heroku, App Engine, Elastic Beanstalk)</strong></td><td>Small teams, quick launch</td><td>Less control at scale</td></tr></tbody></table></div>
+<hr>
+<h3 id="2911-coordination-configuration-locking">29.11 Coordination, configuration, locking<a class="heading-anchor" href="#2911-coordination-configuration-locking" aria-label="Link to section">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>Option</th><th>Use it when</th></tr></thead><tbody><tr><td><strong>etcd</strong></td><td>Kubernetes-style config, leader election, strongly consistent small data with watches</td></tr><tr><td><strong>ZooKeeper</strong></td><td>Older big-data systems (HBase, older Kafka), leader election, locks</td></tr><tr><td><strong>Consul</strong></td><td>Service discovery + health checks + KV config, multi-datacenter</td></tr><tr><td><strong>Redis lock (<code>SET NX PX</code>)</strong></td><td>Efficiency locks (avoid duplicate work) where a rare double execution is tolerable</td></tr><tr><td><strong>Database row lock / advisory lock</strong></td><td>You already have the DB and need correctness for data in that DB</td></tr><tr><td><strong>Feature flag service (LaunchDarkly, Unleash)</strong></td><td>Runtime toggles, gradual rollouts</td></tr></tbody></table></div>
+<hr>
+<h3 id="2912-unique-ids">29.12 Unique IDs<a class="heading-anchor" href="#2912-unique-ids" aria-label="Link to section">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>Option</th><th>Use it when</th></tr></thead><tbody><tr><td><strong>DB auto-increment</strong></td><td>Single database, small scale, IDs need not be hidden</td></tr><tr><td><strong>UUID v4</strong></td><td>No coordination needed, IDs should be unguessable, sorting not needed</td></tr><tr><td><strong>UUID v7 / ULID</strong></td><td>Like UUID but time-sortable, better index locality</td></tr><tr><td><strong>Snowflake (64-bit)</strong></td><td>High-scale distributed systems needing compact, time-ordered IDs (tweets, messages, orders)</td></tr><tr><td><strong>Range allocation from a central service</strong></td><td>Short sequential codes (URL shortener with base62)</td></tr></tbody></table></div>
+<hr>
+<h3 id="2913-observability-tools">29.13 Observability tools<a class="heading-anchor" href="#2913-observability-tools" aria-label="Link to section">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>Need</th><th>Common choices</th></tr></thead><tbody><tr><td>Metrics</td><td>Prometheus + Grafana (open source), Datadog, CloudWatch</td></tr><tr><td>Logs</td><td>ELK/OpenSearch, Loki + Grafana, Datadog Logs, Splunk</td></tr><tr><td>Tracing</td><td>OpenTelemetry + Jaeger/Tempo, Datadog APM, AWS X-Ray</td></tr><tr><td>Alerting / on-call</td><td>Alertmanager, PagerDuty, Opsgenie</td></tr><tr><td>Errors</td><td>Sentry</td></tr></tbody></table></div>
+<p>Use <strong>OpenTelemetry</strong> for instrumentation so you can switch backends later.</p>
+<hr>
+<h3 id="2914-auth-choices">29.14 Auth choices<a class="heading-anchor" href="#2914-auth-choices" aria-label="Link to section">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>Option</th><th>Use it when</th></tr></thead><tbody><tr><td><strong>Server-side sessions (cookie + Redis)</strong></td><td>Web apps where easy logout/revocation matters</td></tr><tr><td><strong>JWT (short-lived) + refresh token</strong></td><td>Stateless APIs, mobile apps, microservices verifying tokens locally</td></tr><tr><td><strong>OAuth 2.0 / OpenID Connect</strong></td><td>Third-party login, delegated access, SSO</td></tr><tr><td><strong>API keys</strong></td><td>Server-to-server access for external developers (with rate limits)</td></tr><tr><td><strong>mTLS</strong></td><td>Service-to-service authentication inside a network or mesh</td></tr></tbody></table></div>
+<hr>
+<h3 id="2915-design-pattern-choices-system-level">29.15 Design pattern choices (system level)<a class="heading-anchor" href="#2915-design-pattern-choices-system-level" aria-label="Link to section">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>Decision</th><th>Option A: use when</th><th>Option B: use when</th></tr></thead><tbody><tr><td>Feed: push vs pull</td><td>Fan-out on write: most users have few followers, reads must be fast</td><td>Fan-out on read: celebrities, inactive users, write cost too high. Usually hybrid</td></tr><tr><td>Consistency</td><td>Strong: money, inventory, bookings, unique usernames</td><td>Eventual: likes, views, feeds, search, recommendations</td></tr><tr><td>Monolith vs microservices</td><td>Monolith: small team, early product, unclear domains</td><td>Microservices: many teams, independent scaling and deployment</td></tr><tr><td>Sync vs async</td><td>Sync: user needs immediate answer</td><td>Async: long work, many consumers, spike absorption</td></tr><tr><td>SQL vs NoSQL</td><td>SQL: transactions, joins, evolving queries</td><td>NoSQL: known access patterns, huge scale, flexible schema</td></tr><tr><td>Cache-aside vs write-through</td><td>Cache-aside: read-heavy, staleness OK briefly</td><td>Write-through: reads must be fresh</td></tr><tr><td>Range vs hash sharding</td><td>Range: range queries (by time, alphabet), careful of hot spots</td><td>Hash: even distribution, point lookups</td></tr><tr><td>Polling vs WebSocket</td><td>Polling: rare updates, simple infra</td><td>WebSocket: frequent two-way updates</td></tr><tr><td>2PC vs saga</td><td>2PC: single DB or few tightly coupled resources needing atomicity</td><td>Saga: microservices with separate DBs</td></tr><tr><td>Active-passive vs active-active</td><td>Active-passive: simpler, strong consistency</td><td>Active-active: lowest latency globally, can tolerate conflict handling</td></tr><tr><td>Rate limit algorithm</td><td>Token bucket: allow bursts (APIs)</td><td>Sliding window: smoother, more accurate limits</td></tr><tr><td>Geo index</td><td>Geohash/H3 in Redis: fast-moving objects (drivers)</td><td>Quadtree/PostGIS: static places, uneven density</td></tr><tr><td>OT vs CRDT</td><td>OT: central server, online editing</td><td>CRDT: offline-first, peer-to-peer</td></tr><tr><td>Fail open vs fail closed</td><td>Fail open: rate limiter, recommendations (availability first)</td><td>Fail closed: auth, payments, fraud checks (safety first)</td></tr></tbody></table></div>
+<hr>
+<h3 id="2916-requirement-technology-quick-reference">29.16 Requirement → technology quick reference<a class="heading-anchor" href="#2916-requirement-technology-quick-reference" aria-label="Link to section">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>If the requirement says...</th><th>Think about</th></tr></thead><tbody><tr><td>&quot;Money&quot;, &quot;balance&quot;, &quot;must not double charge&quot;</td><td>SQL with ACID, idempotency keys, double-entry ledger, outbox</td></tr><tr><td>&quot;Millions of writes per second&quot;, &quot;time-ordered&quot;, &quot;append-only&quot;</td><td>Cassandra/ScyllaDB, Kafka, LSM-based stores</td></tr><tr><td>&quot;Real-time updates to users&quot;</td><td>WebSocket/SSE, Redis Pub/Sub, presence in Redis</td></tr><tr><td>&quot;Search&quot;, &quot;typo tolerant&quot;, &quot;filters&quot;</td><td>Elasticsearch/OpenSearch fed by CDC</td></tr><tr><td>&quot;Images&quot;, &quot;videos&quot;, &quot;files&quot;</td><td>S3 + pre-signed URLs + CDN, async processing queue</td></tr><tr><td>&quot;Nearby&quot;, &quot;within X km&quot;</td><td>Geohash/H3, Redis GEO, PostGIS, quadtree</td></tr><tr><td>&quot;Top K&quot;, &quot;trending&quot;, &quot;leaderboard&quot;</td><td>Redis sorted sets, Count-Min Sketch, stream processing</td></tr><tr><td>&quot;Unique visitors&quot;, &quot;count distinct&quot; at scale</td><td>HyperLogLog</td></tr><tr><td>&quot;Has this been seen before?&quot; at huge scale</td><td>Bloom filter</td></tr><tr><td>&quot;Run at a scheduled time&quot;, &quot;retry later&quot;</td><td>Scheduler service, delay queue, SQS delay, Redis sorted set</td></tr><tr><td>&quot;Many services react to an event&quot;</td><td>Kafka or SNS+SQS fan-out</td></tr><tr><td>&quot;Background job&quot;, &quot;send email&quot;</td><td>SQS/RabbitMQ + workers</td></tr><tr><td>&quot;Analytics&quot;, &quot;reports&quot;, &quot;dashboards&quot;</td><td>Kafka → Flink/Spark → ClickHouse/Druid or warehouse</td></tr><tr><td>&quot;Globally distributed&quot;, &quot;low latency worldwide&quot;</td><td>CDN, GeoDNS, multi-region, read replicas near users</td></tr><tr><td>&quot;Highly available&quot;, &quot;no single point of failure&quot;</td><td>Replication, multi-AZ, LB + health checks, failover</td></tr><tr><td>&quot;Strong consistency across regions&quot;</td><td>Spanner/CockroachDB, consensus (Raft), home region per user</td></tr><tr><td>&quot;Spiky traffic&quot;, &quot;flash sale&quot;</td><td>Queue to absorb spikes, autoscaling, pre-scaling, waiting room, Redis counters</td></tr><tr><td>&quot;Protect from abuse&quot;</td><td>Rate limiter at gateway, WAF, CAPTCHA, bot detection</td></tr><tr><td>&quot;Audit trail&quot;, &quot;history of changes&quot;</td><td>Event sourcing, append-only log, CDC to archive</td></tr><tr><td>&quot;Collaborative editing&quot;</td><td>WebSocket + OT/CRDT + operation log</td></tr><tr><td>&quot;Exactly once&quot;</td><td>Idempotency keys + dedupe + transactions (outbox), Kafka EOS within Kafka</td></tr><tr><td>&quot;Short unique codes&quot;</td><td>Base62 of unique IDs, key generation service</td></tr><tr><td>&quot;Config change without deploy&quot;</td><td>Feature flags, etcd/Consul, dynamic config service</td></tr><tr><td>&quot;Semantic search&quot;, &quot;similar items&quot;, &quot;AI/RAG&quot;</td><td>Embeddings + vector index (pgvector, OpenSearch k-NN, Pinecone)</td></tr></tbody></table></div>
+<hr>
+<h3 id="2917-common-bad-choices-and-what-to-say-instead">29.17 Common bad choices (and what to say instead)<a class="heading-anchor" href="#2917-common-bad-choices-and-what-to-say-instead" aria-label="Link to section">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>Bad choice</th><th>Problem</th><th>Better</th></tr></thead><tbody><tr><td>Kafka for a simple email job queue at 10 msgs/s</td><td>Operational overhead, no per-message retry/delay</td><td>SQS / RabbitMQ</td></tr><tr><td>RabbitMQ for an analytics clickstream that several teams replay</td><td>No replay, consumers compete</td><td>Kafka</td></tr><tr><td>MongoDB for a payment ledger &quot;because it scales&quot;</td><td>Weaker fit for multi-entity transactions and strict constraints</td><td>PostgreSQL</td></tr><tr><td>Elasticsearch as the primary database</td><td>Not designed as source of truth; eventual consistency, reindexing</td><td>DB as source of truth + ES as index</td></tr><tr><td>Redis as the only copy of orders</td><td>Async replication, memory-bound</td><td>Durable DB, Redis as cache</td></tr><tr><td>Microservices for a 3-person startup</td><td>Distributed complexity without benefit</td><td>Modular monolith</td></tr><tr><td>Storing images in the DB</td><td>Bloated DB, slow backups</td><td>S3 + metadata in DB</td></tr><tr><td>Polling every second for chat</td><td>Wasted requests, latency</td><td>WebSocket</td></tr><tr><td>Global strong consistency for like counts</td><td>Expensive and slow</td><td>Eventual consistency, async counters</td></tr><tr><td>Cassandra for heavy ad-hoc queries and joins</td><td>Query-driven model, no joins</td><td>PostgreSQL / warehouse</td></tr><tr><td>Service mesh for 3 services</td><td>Complexity overhead</td><td>Library-based retries/timeouts, simple LB</td></tr></tbody></table></div>
+<hr>
+<h3 id="2918-practice-choose-the-technology-answers-below">29.18 Practice: choose the technology (answers below)<a class="heading-anchor" href="#2918-practice-choose-the-technology-answers-below" aria-label="Link to section">#</a></h3>
+<p>Try to answer each in one or two sentences with a reason before reading the answer.</p>
+<ol>
+<li>A fintech app stores user wallet balances and transfers.
+</li>
+<li>A food app needs to notify the restaurant, delivery assignment, analytics, and the customer when an order is placed.
+</li>
+<li>A photo app needs to store 100M new images per day.
+</li>
+<li>A ride app tracks 1M drivers sending GPS every 4 seconds and finds nearby drivers.
+</li>
+<li>An e-commerce site needs product search with filters and typo tolerance.
+</li>
+<li>A startup needs background processing for PDF invoice generation (~50 jobs/minute) on AWS.
+</li>
+<li>A chat app needs to store billions of messages and fetch the latest messages of a conversation.
+</li>
+<li>A dashboard must show clicks per ad per minute in near real time over billions of events.
+</li>
+<li>A game shows the top 100 players and each player&#x27;s rank, updated live.
+</li>
+<li>A service needs to call another internal service 50k times per second with low latency.
+</li>
+<li>A mobile app with web and iOS clients needs different data shapes from many backend services.
+</li>
+<li>A live cricket score page must update millions of viewers every few seconds.
+</li>
+<li>A system must make sure only one instance of a cron job runs at a time across 10 servers.
+</li>
+<li>You need to keep Elasticsearch in sync with a PostgreSQL product table.
+</li>
+<li>Count unique daily visitors for 10,000 pages with low memory.
+</li></ol>
+<p><strong>Answers</strong></p>
+<ol>
+<li><strong>PostgreSQL</strong> with ACID transactions, double-entry ledger, idempotency keys. Strong consistency is required for money.
+</li>
+<li><strong>Kafka</strong> topic <code>order_placed</code> (or SNS + SQS on AWS). Many independent consumers, replay for analytics, and decoupling.
+</li>
+<li><strong>S3</strong> with pre-signed uploads, async resize workers (SQS/Kafka), <strong>CDN</strong> for delivery, metadata in a DB.
+</li>
+<li><strong>Redis GEO / geohash or H3 cells in memory</strong> for latest locations (ephemeral, high write rate), with location history to Kafka → cheap storage.
+</li>
+<li><strong>Elasticsearch/OpenSearch</strong> as a search index fed by CDC from the catalog DB.
+</li>
+<li><strong>SQS</strong> + a worker (or Lambda). Simple managed queue with retries and DLQ; Kafka would be overkill.
+</li>
+<li><strong>Cassandra/ScyllaDB</strong> partitioned by <code>conversation_id</code>, clustered by message ID/time descending.
+</li>
+<li><strong>Kafka → Flink</strong> (event-time windows, dedupe) → <strong>ClickHouse/Druid/Pinot</strong>, with raw events in S3 for batch reconciliation.
+</li>
+<li><strong>Redis sorted set</strong> (<code>ZINCRBY</code>, <code>ZREVRANGE</code>, <code>ZREVRANK</code>), with scores persisted to a DB.
+</li>
+<li><strong>gRPC</strong> over HTTP/2 with Protobuf, client-side load balancing or a mesh, timeouts and retries.
+</li>
+<li><strong>GraphQL</strong> gateway or a <strong>Backend-for-Frontend</strong> per client, aggregating internal REST/gRPC services.
+</li>
+<li><strong>SSE or WebSocket</strong> from edge gateways with pub/sub fan-out (or CDN-cached JSON polled every few seconds, which is simpler and scales very well for identical content).
+</li>
+<li><strong>Distributed lock / leader election</strong> via etcd/ZooKeeper (or a DB advisory lock / <code>SELECT ... FOR UPDATE SKIP LOCKED</code> on a jobs table). Use a Redis lock only if a rare double run is harmless.
+</li>
+<li><strong>CDC with Debezium → Kafka → indexer</strong> (or the outbox pattern). Avoid dual writes from the application.
+</li>
+<li><strong>HyperLogLog</strong> in Redis (<code>PFADD</code>/<code>PFCOUNT</code>), ~12 KB per page per day.
+</li></ol>
+<hr>
+<h3 id="2919-decision-making-interview-questions">29.19 Decision-making interview questions<a class="heading-anchor" href="#2919-decision-making-interview-questions" aria-label="Link to section">#</a></h3>
+<p><strong>Q1. Why did you choose Kafka over RabbitMQ here?</strong> Name the requirement: multiple independent consumers, replay, high throughput, ordered per key. Then the trade-off: more operational overhead and no per-message delay, which we do not need.</p>
+<p><strong>Q2. Why not just use PostgreSQL for everything?</strong> PostgreSQL covers most needs early. Specialized stores are added when a requirement exceeds it: write throughput beyond one primary (Cassandra), full-text relevance (Elasticsearch), sub-ms counters (Redis), or analytics over billions of rows (warehouse).</p>
+<p><strong>Q3. When would you not use a cache?</strong> When data changes constantly and must be fresh (account balance during a transfer), when the hit ratio would be low (random long-tail access), or when the DB already meets latency targets.</p>
+<p><strong>Q4. When would you pick DynamoDB over Cassandra?</strong> On AWS when you want fully managed operations and predictable latency, and access patterns are known. Cassandra when you need multi-cloud/on-prem, open source, or very specific tuning.</p>
+<p><strong>Q5. How do you avoid &quot;resume-driven design&quot;?</strong> Tie every component to a requirement or a number from the estimation. If removing a component does not break a requirement, remove it.</p>
+<p><strong>Q6. You picked eventual consistency. What could go wrong and how do users experience it?</strong> Name the stale-read scenario (a like count lags, a new post appears a few seconds later) and the mitigation (read-your-writes for the author, short replication lag, UI optimistic updates).</p>
+<p><strong>Q7. How do you decide between REST and gRPC for internal services?</strong> gRPC for high-volume, low-latency internal calls with strict contracts and streaming; REST when simplicity, browser access, or wide tooling matter more than raw performance.</p>
+<p><strong>Q8. Would you use serverless for this?</strong> Yes for spiky, event-driven, short tasks (thumbnails on upload). No for steady high traffic (cost), long-running jobs (time limits), or latency-critical paths sensitive to cold starts.</p>
+<hr>
+          <footer class="chapter-footer">
+            <div class="complete-row">
+              <span>Finished revising this chapter? Track your progress across the guide.</span>
+              <button class="complete-btn" id="complete-chapter-btn" type="button">○ Mark chapter complete</button>
+            </div>
+            <div class="prev-next"><a class="pn-card prev" href="28-final-readiness-checklist.html"><span class="pn-label">← Previous</span><span class="pn-title">28. Final readiness checklist</span></a><a class="pn-card next" href="30-one-page-revision-cheat-sheet.html"><span class="pn-label">Next →</span><span class="pn-title">30. One-page revision cheat sheet</span></a></div>
+          </footer>
+        </article>
+        <aside class="toc" aria-label="On this page"><div class="toc-title">On this page</div><a href="#291-how-to-decide-use-this-for-every-choice" class="">29.1 How to decide (use this for every choice)</a>
+<a href="#292-databases-where-to-use-what" class="">29.2 Databases: where to use what</a>
+<a href="#sql-vs-nosql-decision-tree" class="toc-h4">SQL vs NoSQL decision tree</a>
+<a href="#database-comparison" class="toc-h4">Database comparison</a>
+<a href="#use-case-database-cheat-sheet" class="toc-h4">Use case → database cheat sheet</a>
+<a href="#postgresql-vs-mysql-often-asked" class="toc-h4">PostgreSQL vs MySQL (often asked)</a>
+<a href="#dynamodb-vs-cassandra-vs-mongodb" class="toc-h4">DynamoDB vs Cassandra vs MongoDB</a>
+<a href="#293-caching-where-to-use-what" class="">29.3 Caching: where to use what</a>
+<a href="#294-messaging-where-to-use-what-kafka-vs-rabbitmq-vs-sqs-and-others" class="">29.4 Messaging: where to use what (Kafka vs RabbitMQ vs SQS and others)</a>
+<a href="#decision-tree" class="toc-h4">Decision tree</a>
+<a href="#comparison" class="toc-h4">Comparison</a>
+<a href="#kafka-vs-rabbitmq-side-by-side" class="toc-h4">Kafka vs RabbitMQ: side by side</a>
+<a href="#messaging-scenarios" class="toc-h4">Messaging scenarios</a>
+<a href="#295-communication-how-services-and-clients-talk" class="">29.5 Communication: how services and clients talk</a>
+<a href="#296-load-balancers-proxies-gateways" class="">29.6 Load balancers, proxies, gateways</a>
+<a href="#297-storage-where-to-put-files-and-data" class="">29.7 Storage: where to put files and data</a>
+<a href="#298-search" class="">29.8 Search</a>
+<a href="#299-data-processing-and-workflows" class="">29.9 Data processing and workflows</a>
+<a href="#2910-compute-and-deployment" class="">29.10 Compute and deployment</a>
+<a href="#2911-coordination-configuration-locking" class="">29.11 Coordination, configuration, locking</a>
+<a href="#2912-unique-ids" class="">29.12 Unique IDs</a>
+<a href="#2913-observability-tools" class="">29.13 Observability tools</a>
+<a href="#2914-auth-choices" class="">29.14 Auth choices</a>
+<a href="#2915-design-pattern-choices-system-level" class="">29.15 Design pattern choices (system level)</a>
+<a href="#2916-requirement-technology-quick-reference" class="">29.16 Requirement → technology quick reference</a>
+<a href="#2917-common-bad-choices-and-what-to-say-instead" class="">29.17 Common bad choices (and what to say instead)</a>
+<a href="#2918-practice-choose-the-technology-answers-below" class="">29.18 Practice: choose the technology (answers below)</a>
+<a href="#2919-decision-making-interview-questions" class="">29.19 Decision-making interview questions</a></aside>
+        
+    </main>
+  </div>
+
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/nav.js"></script>
+  <script src="../assets/diagrams.js"></script>
+</body>
+</html>

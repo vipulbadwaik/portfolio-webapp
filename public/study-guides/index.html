@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SDE-2 Study Guide Hub — All 5 Interactive Guides</title>
+  <style>
+    :root {
+      --bg: #f8fafc; --elev: #ffffff; --soft: #f1f5f9;
+      --text: #0f172a; --muted: #475569; --subtle: #64748b;
+      --border: #e2e8f0; --shadow: 0 10px 30px rgba(15,23,42,0.07);
+    }
+    [data-theme="dark"] {
+      --bg: #0b1120; --elev: #111827; --soft: #1e293b;
+      --text: #f1f5f9; --muted: #cbd5e1; --subtle: #94a3b8;
+      --border: #1e293b; --shadow: 0 14px 36px rgba(0,0,0,0.45);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+      background: var(--bg); color: var(--text); min-height: 100vh;
+      padding: 36px 20px 64px; -webkit-font-smoothing: antialiased;
+    }
+    .wrap { max-width: 1080px; margin: 0 auto; }
+    .top {
+      display: flex; align-items: center; justify-content: space-between; gap: 16px;
+      margin-bottom: 28px; flex-wrap: wrap;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; font-weight: 800; font-size: 16px; }
+    .brand-icon {
+      width: 36px; height: 36px; border-radius: 10px;
+      background: linear-gradient(135deg, #2563eb, #7c3aed, #059669);
+      color: #fff; display: grid; place-items: center; font-size: 14px; font-weight: 800;
+    }
+    .theme-btn {
+      padding: 8px 14px; border-radius: 9px; border: 1px solid var(--border);
+      background: var(--elev); color: var(--text); font-weight: 600; cursor: pointer; font-size: 13px;
+      text-decoration: none; display: inline-flex; align-items: center; gap: 6px;
+    }
+    .theme-btn:hover { border-color: var(--subtle); }
+    .top-actions { display: flex; align-items: center; gap: 8px; }
+    .hero {
+      padding: 34px 32px; border-radius: 20px;
+      background: linear-gradient(135deg, rgba(37,99,235,0.09), rgba(124,58,237,0.08) 50%, rgba(5,150,105,0.08));
+      border: 1px solid var(--border); margin-bottom: 28px; box-shadow: var(--shadow);
+    }
+    .hero h1 { font-size: clamp(1.85rem, 3.4vw, 2.6rem); margin: 0 0 10px; letter-spacing: -0.03em; }
+    .hero p { margin: 0 0 22px; color: var(--muted); font-size: 16px; max-width: 68ch; line-height: 1.6; }
+    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+    .stat {
+      background: var(--elev); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px;
+    }
+    .stat-v { font-size: 1.6rem; font-weight: 800; letter-spacing: -0.02em; }
+    .stat-l { font-size: 12.5px; color: var(--subtle); margin-top: 2px; }
+    .grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(310px, 1fr)); gap: 18px;
+    }
+    .card {
+      display: flex; flex-direction: column; gap: 12px;
+      background: var(--elev); border: 1px solid var(--border); border-radius: 16px;
+      padding: 22px; text-decoration: none; color: inherit;
+      box-shadow: var(--shadow); transition: transform 160ms ease, border-color 160ms ease;
+    }
+    .card:hover { transform: translateY(-3px); border-color: var(--c1); }
+    .card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .badge {
+      padding: 6px 12px; border-radius: 9px; color: #fff; font-weight: 800; font-size: 12px;
+      letter-spacing: 0.04em; background: linear-gradient(135deg, var(--c1), var(--c2));
+    }
+    .open { font-size: 13px; font-weight: 650; color: var(--c1); }
+    .card h2 { margin: 0; font-size: 1.24rem; letter-spacing: -0.015em; }
+    .card p { margin: 0; font-size: 14px; color: var(--muted); line-height: 1.55; }
+    .meta { display: flex; flex-wrap: wrap; gap: 10px; font-size: 12.5px; color: var(--subtle); margin-top: auto; padding-top: 6px; }
+    .prog-wrap { margin-top: 4px; }
+    .prog-top { display: flex; justify-content: space-between; font-size: 11.8px; color: var(--subtle); margin-bottom: 5px; font-weight: 600; }
+    .track { height: 7px; border-radius: 99px; background: var(--soft); overflow: hidden; border: 1px solid var(--border); }
+    .fill { height: 100%; width: 0%; border-radius: 99px; background: linear-gradient(90deg, var(--c1), var(--c2)); transition: width 300ms ease; }
+    footer { margin-top: 34px; text-align: center; font-size: 13px; color: var(--subtle); }
+  </style>
+  <script>
+    (function(){
+      var t = localStorage.getItem('hub-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+</head>
+<body>
+  <div class="wrap">
+    <div class="top">
+      <div class="brand">
+        <span class="brand-icon">S2</span>
+        <span>SDE-2 Study Guide Hub</span>
+      </div>
+      <div class="top-actions">
+        <a class="theme-btn" href="/">← Portfolio</a>
+        <button class="theme-btn" id="theme-btn" type="button">🌙 Dark</button>
+      </div>
+    </div>
+
+    <section class="hero">
+      <h1>All 5 Interactive Study Guides</h1>
+      <p>Your complete offline SDE-2 interview prep library—every markdown guide converted into connected chapter pages with animated SVG diagrams, interactive decision pickers, syntax-highlighted code, dark mode, search, and per-guide progress tracking.</p>
+      <div class="stats">
+        <div class="stat"><div class="stat-v">5</div><div class="stat-l">Interactive Guides</div></div>
+        <div class="stat"><div class="stat-v">137</div><div class="stat-l">Chapter Pages</div></div>
+        <div class="stat"><div class="stat-v">109</div><div class="stat-l">Animated Diagrams</div></div>
+        <div class="stat"><div class="stat-v" id="overall-pct">0%</div><div class="stat-l">Overall Progress (<span id="overall-cnt">0/137</span>)</div></div>
+      </div>
+    </section>
+
+    <main class="grid">
+      <a class="card" href="hld-guide/index.html" style="--c1:#2563eb;--c2:#06b6d4" data-key="hld-guide-done-v1" data-total="30">
+        <div class="card-head"><span class="badge">HLD</span><span class="open">Open →</span></div>
+        <h2>High-Level Design</h2>
+        <p>Distributed systems, caching, sharding, Kafka, CDN, auth, worked architectures (Payments, Notifications, Rate Limiter, RAG, LLM), and interactive DB/Queue pickers.</p>
+        <div class="meta"><span>📚 30 chapters</span><span>⚡ 51 diagrams</span></div>
+        <div class="prog-wrap"><div class="prog-top"><span>Progress</span><span class="p-txt">0/30</span></div><div class="track"><div class="fill"></div></div></div>
+      </a>
+
+      <a class="card" href="lld-guide/index.html" style="--c1:#059669;--c2:#0891b2" data-key="lld-guide-done-v1" data-total="16">
+        <div class="card-head"><span class="badge">LLD</span><span class="open">Open →</span></div>
+        <h2>Low-Level Design</h2>
+        <p>OOP, UML, SOLID, design patterns, concurrency, interactive pattern picker, 103 Java examples, and visual diagrams for all 20 worked LLD problems.</p>
+        <div class="meta"><span>📚 16 chapters</span><span>⚡ 27 diagrams</span></div>
+        <div class="prog-wrap"><div class="prog-top"><span>Progress</span><span class="p-txt">0/16</span></div><div class="track"><div class="fill"></div></div></div>
+      </a>
+
+      <a class="card" href="fe-sd-guide/index.html" style="--c1:#7c3aed;--c2:#db2777" data-key="fe-sd-guide-done-v1" data-total="29">
+        <div class="card-head"><span class="badge">FE SD</span><span class="open">Open →</span></div>
+        <h2>Frontend System Design</h2>
+        <p>Browser rendering, event loop, rendering strategy picker, offline-first, security, component deep dives (Autocomplete, Data Grid, Uploader), and full web app designs.</p>
+        <div class="meta"><span>📚 29 chapters</span><span>⚡ 16 diagrams</span></div>
+        <div class="prog-wrap"><div class="prog-top"><span>Progress</span><span class="p-txt">0/29</span></div><div class="track"><div class="fill"></div></div></div>
+      </a>
+
+      <a class="card" href="java-spring-db-guide/index.html" style="--c1:#d97706;--c2:#ea580c" data-key="java-guide-done-v1" data-total="31">
+        <div class="card-head"><span class="badge">JVM</span><span class="open">Open →</span></div>
+        <h2>Java, Spring Boot &amp; Database</h2>
+        <p>Full Part A beginner track plus JVM internals, Collections, Spring Bean/MVC/Security lifecycles, JPA, SQL logical execution, MVCC, indexing, and production debugging.</p>
+        <div class="meta"><span>📚 31 pages</span><span>⚡ 9 diagrams</span></div>
+        <div class="prog-wrap"><div class="prog-top"><span>Progress</span><span class="p-txt">0/31</span></div><div class="track"><div class="fill"></div></div></div>
+      </a>
+
+      <a class="card" href="js-react-guide/index.html" style="--c1:#0284c7;--c2:#4f46e5" data-key="js-guide-done-v1" data-total="31">
+        <div class="card-head"><span class="badge">JS + REACT</span><span class="open">Open →</span></div>
+        <h2>JavaScript &amp; React</h2>
+        <p>Closures, prototypes, Event Loop, Promise state machine, 183 JS/JSX/TS examples, polyfills, output puzzles, React rendering/hooks lifecycles, and interactive state picker.</p>
+        <div class="meta"><span>📚 31 chapters</span><span>⚡ 6 diagrams</span></div>
+        <div class="prog-wrap"><div class="prog-top"><span>Progress</span><span class="p-txt">0/31</span></div><div class="track"><div class="fill"></div></div></div>
+      </a>
+    </main>
+
+    <footer>Works 100% offline — zero external dependencies. Progress saves automatically in your browser.</footer>
+  </div>
+
+  <script>
+    (function(){
+      var btn = document.getElementById('theme-btn');
+      function syncTheme() {
+        var dark = document.documentElement.getAttribute('data-theme') === 'dark';
+        btn.textContent = dark ? '☀️ Light' : '🌙 Dark';
+      }
+      syncTheme();
+      btn.addEventListener('click', function(){
+        var next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+        localStorage.setItem('hub-theme', next);
+        document.documentElement.setAttribute('data-theme', next);
+        syncTheme();
+      });
+
+      var doneAll = 0, totalAll = 0;
+      document.querySelectorAll('.card[data-key]').forEach(function(card){
+        var key = card.dataset.key;
+        var total = parseInt(card.dataset.total, 10) || 1;
+        var count = 0;
+        try { count = JSON.parse(localStorage.getItem(key) || '[]').length; } catch(e) {}
+        count = Math.min(count, total);
+        doneAll += count; totalAll += total;
+        card.querySelector('.p-txt').textContent = count + '/' + total;
+        card.querySelector('.fill').style.width = Math.round((count / total) * 100) + '%';
+      });
+      document.getElementById('overall-cnt').textContent = doneAll + '/' + totalAll;
+      document.getElementById('overall-pct').textContent = Math.round((doneAll / (totalAll || 1)) * 100) + '%';
+    })();
+  </script>
+</body>
+</html>

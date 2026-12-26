@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>12. TypeScript for React — JavaScript &amp; React Guide</title>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <script>
+    (function(){
+      var t = localStorage.getItem('js-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+</head>
+<body data-chapter="12-typescript-for-react">
+  <div class="reading-progress" id="reading-progress"></div>
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Toggle menu">☰</button>
+    <a class="topbar-brand" href="../index.html">
+      <span class="brand-badge">JS</span>
+      <span>JavaScript &amp; React · SDE-2</span>
+    </a>
+    <div class="topbar-spacer"></div>
+    <button class="search-trigger js-open-search" type="button" aria-label="Search chapters and diagrams">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Search chapters &amp; diagrams...</span>
+      <kbd>/</kbd>
+    </button>
+    <button class="icon-btn" id="theme-toggle" type="button">🌙 Dark</button>
+  </header>
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+  <div class="shell">
+    <nav class="sidebar" id="sidebar" aria-label="Chapters"></nav>
+    <main class="main">
+        <article class="article">
+          <div class="chapter-meta"><span class="pill">Chapter 12 of 31</span><span class="pill pill-muted">JavaScript Core</span><span class="pill pill-muted">⏱ 2 min read</span></div>
+          <h1>12. TypeScript for React developers</h1>
+          <h3 id="121-essentials">12.1 Essentials<a class="heading-anchor" href="#121-essentials" aria-label="Link to section">#</a></h3>
+<div class="code-card"><div class="code-header"><span class="code-lang">ts</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">type</span> User = { id: string; name: string; email?: string };          <span class="tok-cm">// optional property</span>
+<span class="tok-kw">interface</span> Product { id: string; price: number; readonly sku: string }
+<span class="tok-kw">type</span> Status = <span class="tok-str">&#x27;idle&#x27;</span> | <span class="tok-str">&#x27;loading&#x27;</span> | <span class="tok-str">&#x27;success&#x27;</span> | <span class="tok-str">&#x27;error&#x27;</span>;             <span class="tok-cm">// union of literals</span>
+<span class="tok-kw">type</span> Id = string | number;
+<span class="tok-kw">function</span> first&lt;T&gt;(arr: T[]): T | <span class="tok-kw">undefined</span> { <span class="tok-kw">return</span> arr[<span class="tok-num">0</span>]; }       <span class="tok-cm">// generic</span></code></pre></div>
+<p><strong><code>type</code> vs <code>interface</code>:</strong> both describe object shapes. Interfaces can be merged (declaration merging) and extended with <code>extends</code>; types support unions, intersections, mapped and conditional types. Use either consistently; <code>type</code> is common in React codebases for props and unions.</p>
+<h3 id="122-narrowing-and-discriminated-unions">12.2 Narrowing and discriminated unions<a class="heading-anchor" href="#122-narrowing-and-discriminated-unions" aria-label="Link to section">#</a></h3>
+<div class="code-card"><div class="code-header"><span class="code-lang">ts</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">type</span> State =
+  | { status: <span class="tok-str">&#x27;loading&#x27;</span> }
+  | { status: <span class="tok-str">&#x27;success&#x27;</span>; data: User[] }
+  | { status: <span class="tok-str">&#x27;error&#x27;</span>; error: string };
+
+<span class="tok-kw">function</span> render(s: State) {
+  <span class="tok-kw">switch</span> (s.status) {
+    <span class="tok-kw">case</span> <span class="tok-str">&#x27;loading&#x27;</span>: <span class="tok-kw">return</span> <span class="tok-str">&#x27;Loading…&#x27;</span>;
+    <span class="tok-kw">case</span> <span class="tok-str">&#x27;success&#x27;</span>: <span class="tok-kw">return</span> s.data.length;      <span class="tok-cm">// TS knows data exists</span>
+    <span class="tok-kw">case</span> <span class="tok-str">&#x27;error&#x27;</span>: <span class="tok-kw">return</span> s.error;
+    <span class="tok-kw">default</span>: { <span class="tok-kw">const</span> never: never = s; <span class="tok-kw">return</span> never; }   <span class="tok-cm">// exhaustive check</span>
+  }
+}</code></pre></div>
+<p>Narrowing tools: <code>typeof</code>, <code>instanceof</code>, <code>in</code>, equality checks, custom type guards (<code>function isUser(x: unknown): x is User</code>).</p>
+<h3 id="123-utility-types">12.3 Utility types<a class="heading-anchor" href="#123-utility-types" aria-label="Link to section">#</a></h3>
+<p><code>Partial&lt;T&gt;</code>, <code>Required&lt;T&gt;</code>, <code>Readonly&lt;T&gt;</code>, <code>Pick&lt;T, K&gt;</code>, <code>Omit&lt;T, K&gt;</code>, <code>Record&lt;K, V&gt;</code>, <code>ReturnType&lt;F&gt;</code>, <code>Parameters&lt;F&gt;</code>, <code>Awaited&lt;P&gt;</code>, <code>NonNullable&lt;T&gt;</code>, <code>Extract</code>/<code>Exclude</code>.</p>
+<div class="code-card"><div class="code-header"><span class="code-lang">ts</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">type</span> UserUpdate = Partial&lt;Omit&lt;User, <span class="tok-str">&#x27;id&#x27;</span>&gt;&gt;;
+<span class="tok-kw">type</span> ById&lt;T&gt; = Record&lt;string, T&gt;;</code></pre></div>
+<h3 id="124-typing-react">12.4 Typing React<a class="heading-anchor" href="#124-typing-react" aria-label="Link to section">#</a></h3>
+<div class="code-card"><div class="code-header"><span class="code-lang">tsx</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">type</span> ButtonProps = React.ButtonHTMLAttributes&lt;HTMLButtonElement&gt; &amp; { variant?: <span class="tok-str">&#x27;primary&#x27;</span> | <span class="tok-str">&#x27;ghost&#x27;</span> };
+<span class="tok-kw">function</span> Button({ variant = <span class="tok-str">&#x27;primary&#x27;</span>, ...rest }: ButtonProps) { <span class="tok-kw">return</span> &lt;button className={variant} {...rest} /&gt;; }
+
+<span class="tok-kw">type</span> ListProps&lt;T&gt; = { items: T[]; render: (item: T) =&gt; React.ReactNode; getKey: (item: T) =&gt; string };
+<span class="tok-kw">function</span> List&lt;T&gt;({ items, render, getKey }: ListProps&lt;T&gt;) { <span class="tok-kw">return</span> &lt;ul&gt;{items.map(i =&gt; &lt;li key={getKey(i)}&gt;{render(i)}&lt;/li&gt;)}&lt;/ul&gt;; }
+
+<span class="tok-kw">const</span> [user, setUser] = useState&lt;User | <span class="tok-kw">null</span>&gt;(<span class="tok-kw">null</span>);
+<span class="tok-kw">const</span> inputRef = useRef&lt;HTMLInputElement&gt;(<span class="tok-kw">null</span>);
+<span class="tok-kw">const</span> onChange = (e: React.ChangeEvent&lt;HTMLInputElement&gt;) =&gt; setQuery(e.target.value);</code></pre></div>
+<ul>
+<li><code>unknown</code> instead of <code>any</code> for untrusted data, then validate (Zod).
+</li>
+<li><code>as const</code> for literal tuples/objects; <code>satisfies</code> to check a value against a type without widening.
+</li></ul>
+<hr>
+          <footer class="chapter-footer">
+            <div class="complete-row"><span>Finished revising this chapter? Track your progress across the guide.</span><button class="complete-btn" id="complete-chapter-btn" type="button">○ Mark chapter complete</button></div>
+            <div class="prev-next"><a class="pn-card prev" href="11-error-handling.html"><span class="pn-label">← Previous</span><span class="pn-title">11. Error handling</span></a><a class="pn-card next" href="13-polyfills-coding-round.html"><span class="pn-label">Next →</span><span class="pn-title">13. Polyfills &amp; coding round</span></a></div>
+          </footer>
+        </article><aside class="toc" aria-label="On this page"><div class="toc-title">On this page</div><a href="#121-essentials" class="">12.1 Essentials</a>
+<a href="#122-narrowing-and-discriminated-unions" class="">12.2 Narrowing and discriminated unions</a>
+<a href="#123-utility-types" class="">12.3 Utility types</a>
+<a href="#124-typing-react" class="">12.4 Typing React</a></aside></main>
+  </div>
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/nav.js"></script>
+  <script src="../assets/diagrams.js"></script>
+</body>
+</html>

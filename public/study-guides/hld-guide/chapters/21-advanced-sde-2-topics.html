@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>21. Advanced SDE-2 topics — HLD SDE-2 Study Guide</title>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <script>
+    (function(){
+      var t = localStorage.getItem('hld-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+</head>
+<body data-chapter="21-advanced-sde-2-topics">
+  <div class="reading-progress" id="reading-progress"></div>
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Toggle menu">☰</button>
+    <a class="topbar-brand" href="../index.html">
+      <span class="brand-badge">HLD</span>
+      <span>System Design Guide · SDE-2</span>
+    </a>
+    <div class="topbar-spacer"></div>
+    <button class="search-trigger js-open-search" type="button" aria-label="Search chapters and diagrams">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Search chapters &amp; diagrams...</span>
+      <kbd>/</kbd>
+    </button>
+    <button class="icon-btn" id="theme-toggle" type="button">🌙 Dark</button>
+  </header>
+
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+  <div class="shell">
+    <nav class="sidebar" id="sidebar" aria-label="Chapters"></nav>
+    <main class="main">
+      
+        <article class="article">
+          <div class="chapter-meta">
+            <span class="pill">Chapter 21 of 30</span>
+            <span class="pill pill-muted">Worked Designs &amp; Deep Dives</span>
+            <span class="pill pill-muted">⏱ 13 min read</span>
+            
+          </div>
+          <h1>21. Advanced topics often asked at SDE-2</h1>
+          <p>These topics show up in SDE-2 rounds as deep dives or follow-ups. Many candidates skip them.</p>
+<h3 id="211-batch-vs-stream-processing">21.1 Batch vs stream processing<a class="heading-anchor" href="#211-batch-vs-stream-processing" aria-label="Link to section">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th></th><th>Batch</th><th>Stream</th></tr></thead><tbody><tr><td>Input</td><td>Bounded data set (yesterday&#x27;s logs)</td><td>Unbounded, continuous events</td></tr><tr><td>Latency</td><td>Minutes to hours</td><td>Milliseconds to seconds</td></tr><tr><td>Tools</td><td>Hadoop MapReduce, Spark, Hive, BigQuery</td><td>Kafka Streams, Flink, Spark Structured Streaming, Kinesis</td></tr><tr><td>Use</td><td>Daily reports, ML training, billing, backfills</td><td>Fraud detection, live dashboards, alerts, surge pricing</td></tr></tbody></table></div>
+<p><strong>MapReduce in one paragraph:</strong> input is split into chunks. <strong>Map</strong> turns each record into <code>(key, value)</code> pairs. <strong>Shuffle</strong> groups all values by key across machines. <strong>Reduce</strong> combines values per key. Example word count: map emits <code>(word, 1)</code>, reduce sums. Spark does the same idea in memory, which makes it much faster for multi-step jobs.</p>
+<p><strong>Stream processing concepts:</strong></p>
+<ul>
+<li><strong>Event time vs processing time:</strong> when the event happened vs when the system saw it. Use event time for correct results.
+</li>
+<li><strong>Windows:</strong>
+<ul>
+<li>Tumbling: fixed, non-overlapping (every 1 minute).
+</li>
+<li>Sliding (hopping): fixed size, overlapping (5-minute window every 1 minute).
+</li>
+<li>Session: grouped by activity with an inactivity gap.
+</li></ul>
+</li>
+<li><strong>Watermarks:</strong> the system&#x27;s estimate of &quot;all events up to time T have arrived&quot;. Events later than the watermark are late events: drop them, send them to a side output, or update results.
+</li>
+<li><strong>State:</strong> aggregations are kept in local state (RocksDB in Flink) with checkpoints to durable storage for recovery.
+</li>
+<li><strong>Exactly-once:</strong> Flink checkpoints + transactional sinks, or idempotent writes.
+</li></ul>
+<p><strong>Lambda vs Kappa architecture:</strong></p>
+<ul>
+<li><strong>Lambda:</strong> batch layer (accurate, slow) + speed layer (fast, approximate), results merged at query time. Two code paths to maintain.
+</li>
+<li><strong>Kappa:</strong> stream only. Reprocess history by replaying the Kafka log. One code path.
+</li></ul>
+<p><strong>Storage for analytics:</strong></p>
+<ul>
+<li><strong>Data warehouse:</strong> structured, schema-on-write, SQL (Snowflake, BigQuery, Redshift).
+</li>
+<li><strong>Data lake:</strong> raw files in object storage (S3), schema-on-read, cheap (Parquet/ORC files).
+</li>
+<li><strong>Lakehouse:</strong> warehouse features on lake files (Delta Lake, Iceberg, Hudi).
+</li>
+<li><strong>Columnar formats</strong> (Parquet, ORC) compress well and read only needed columns.
+</li></ul>
+<h3 id="212-serialization-and-schema-evolution">21.2 Serialization and schema evolution<a class="heading-anchor" href="#212-serialization-and-schema-evolution" aria-label="Link to section">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>Format</th><th>Type</th><th>Pros</th><th>Cons</th></tr></thead><tbody><tr><td>JSON</td><td>Text</td><td>Human-readable, universal</td><td>Large, slow to parse, no schema</td></tr><tr><td>Protobuf</td><td>Binary, schema</td><td>Small, fast, typed, good compatibility rules</td><td>Needs <code>.proto</code> files, not human-readable</td></tr><tr><td>Avro</td><td>Binary, schema</td><td>Schema stored with data or in a registry; popular with Kafka</td><td>Needs schema registry</td></tr><tr><td>Thrift</td><td>Binary, schema</td><td>Similar to Protobuf</td><td>Less common now</td></tr></tbody></table></div>
+<p><strong>Compatibility rules (very common follow-up):</strong></p>
+<ul>
+<li><strong>Backward compatible:</strong> new code can read old data. Add fields with defaults; do not remove required fields.
+</li>
+<li><strong>Forward compatible:</strong> old code can read new data. Old readers ignore unknown fields.
+</li>
+<li><strong>Never</strong> reuse or change the type of a Protobuf field number.
+</li>
+<li>Use a <strong>schema registry</strong> (Confluent) to reject incompatible schema changes in Kafka topics.
+</li></ul>
+<h3 id="213-database-operations-in-production">21.3 Database operations in production<a class="heading-anchor" href="#213-database-operations-in-production" aria-label="Link to section">#</a></h3>
+<p><strong>Connection pooling</strong></p>
+<ul>
+<li>Opening a DB connection is expensive (TCP + auth + memory on DB side). Pools reuse connections.
+</li>
+<li>App-side pools (HikariCP) and DB-side poolers (PgBouncer for PostgreSQL, ProxySQL for MySQL).
+</li>
+<li>Rule of thumb: total connections across all app instances must stay below what the DB can handle. 200 app pods × 50 connections = 10,000, which will overwhelm PostgreSQL. Use PgBouncer or smaller pools.
+</li></ul>
+<p><strong>MVCC (Multi-Version Concurrency Control)</strong></p>
+<ul>
+<li>PostgreSQL and MySQL InnoDB keep multiple versions of rows so readers do not block writers.
+</li>
+<li>Each transaction sees a snapshot. Old versions are cleaned up later (PostgreSQL <code>VACUUM</code>).
+</li>
+<li>Long-running transactions prevent cleanup and cause table bloat.
+</li></ul>
+<p><strong>Zero-downtime schema changes (expand-contract)</strong></p>
+<ol>
+<li><strong>Expand:</strong> add the new column/table (nullable, no default rewrite). Old code ignores it.
+</li>
+<li>Deploy code that <strong>writes to both</strong> old and new.
+</li>
+<li><strong>Backfill</strong> existing rows in small batches (avoid long locks).
+</li>
+<li>Switch <strong>reads</strong> to the new column.
+</li>
+<li>Stop writing the old column.
+</li>
+<li><strong>Contract:</strong> drop the old column later.
+</li></ol><ul>
+<li>Avoid operations that lock big tables (adding a column with a default in old MySQL versions, creating an index without <code>CONCURRENTLY</code> in PostgreSQL). Tools: gh-ost, pt-online-schema-change.
+</li></ul>
+<p><strong>Online data migration (moving to a new DB or new sharding)</strong></p>
+<ol>
+<li>Dual write to old and new (or use CDC to stream changes from old to new).
+</li>
+<li>Backfill historical data.
+</li>
+<li><strong>Shadow reads:</strong> read from both, compare, log mismatches.
+</li>
+<li>Gradually move reads to the new store (1% → 100%).
+</li>
+<li>Stop writes to the old store, keep it as a fallback for a while, then remove.
+</li></ol>
+<p><strong>Read/write splitting</strong></p>
+<ul>
+<li>Writes go to the primary, reads to replicas.
+</li>
+<li>Watch replication lag: read-after-write paths should go to the primary.
+</li>
+<li>Proxies like ProxySQL or Vitess (sharding layer for MySQL used by YouTube, Slack) handle routing.
+</li></ul>
+<p><strong>Data lifecycle</strong></p>
+<ul>
+<li><strong>Soft delete</strong> (<code>deleted_at</code> column) for recovery and audit; hard delete for privacy requests.
+</li>
+<li><strong>TTL</strong> for ephemeral data (Cassandra TTL, DynamoDB TTL, Redis expire).
+</li>
+<li><strong>Archival/tiering:</strong> move old data to cheaper storage (hot SSD DB → warm → S3 Glacier). Partition tables by time so old partitions can be dropped or moved quickly.
+</li></ul>
+<h3 id="214-multi-tenancy-saas-systems">21.4 Multi-tenancy (SaaS systems)<a class="heading-anchor" href="#214-multi-tenancy-saas-systems" aria-label="Link to section">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>Model</th><th>How</th><th>Pros</th><th>Cons</th></tr></thead><tbody><tr><td>Silo</td><td>Separate DB/infra per tenant</td><td>Strong isolation, per-tenant compliance</td><td>Expensive, many deployments</td></tr><tr><td>Pool</td><td>Shared tables with <code>tenant_id</code> column</td><td>Cheap, easy to operate</td><td>Noisy neighbors, risk of data leaks</td></tr><tr><td>Bridge (hybrid)</td><td>Shared app, separate schema or DB per big tenant</td><td>Balance</td><td>More complex routing</td></tr></tbody></table></div>
+<p><strong>Must-haves:</strong></p>
+<ul>
+<li>Every query filters by <code>tenant_id</code> (enforce in a data-access layer or row-level security).
+</li>
+<li>Per-tenant rate limits and quotas to stop noisy neighbors.
+</li>
+<li>Shard by <code>tenant_id</code>, and move large tenants to dedicated shards.
+</li>
+<li>Per-tenant metrics and billing.
+</li></ul>
+<h3 id="215-async-apis-long-running-jobs-webhooks">21.5 Async APIs, long-running jobs, webhooks<a class="heading-anchor" href="#215-async-apis-long-running-jobs-webhooks" aria-label="Link to section">#</a></h3>
+<p><strong>Async request-reply</strong></p>
+<div class="schema-card"><div class="code-header"><span class="code-lang">HTTP / API Example</span><button class="copy-btn" type="button">Copy</button></div><pre><code>POST /v1/reports            → 202 Accepted  { &quot;jobId&quot;: &quot;j1&quot;, &quot;statusUrl&quot;: &quot;/v1/jobs/j1&quot; }
+GET  /v1/jobs/j1            → { &quot;status&quot;: &quot;RUNNING&quot;, &quot;progress&quot;: 40 }
+GET  /v1/jobs/j1            → { &quot;status&quot;: &quot;DONE&quot;, &quot;resultUrl&quot;: &quot;https://s3/...signed&quot; }</code></pre></div>
+<p>Use when work takes longer than a normal HTTP timeout (exports, video processing, bulk imports).</p>
+<p><strong>Webhooks (server calls the customer&#x27;s URL when something happens)</strong></p>
+<ul>
+<li>Sign each payload with HMAC (<code>X-Signature: sha256=...</code>) and include a timestamp so the receiver can verify and reject replays.
+</li>
+<li>Retry with exponential backoff for hours or days. Move to a DLQ after max attempts and let the customer replay from a dashboard.
+</li>
+<li>Include an event ID so receivers can dedupe (delivery is at-least-once).
+</li>
+<li>Do not deliver in order by default; include a sequence number or timestamp.
+</li>
+<li>Isolate per customer: one slow customer endpoint must not block others (per-endpoint queues, concurrency limits, circuit breaker per endpoint).
+</li>
+<li>Receivers should respond <code>2xx</code> fast and process asynchronously.
+</li></ul>
+<h3 id="216-timeouts-retries-deadlines-overload-protection">21.6 Timeouts, retries, deadlines, overload protection<a class="heading-anchor" href="#216-timeouts-retries-deadlines-overload-protection" aria-label="Link to section">#</a></h3>
+<ul>
+<li><strong>Every remote call needs a timeout.</strong> No timeout means threads pile up and the caller dies too.
+</li>
+<li><strong>Timeout budget:</strong> if the user-facing request has 1 s, and it calls A then B, give each a share, not 1 s each.
+</li>
+<li><strong>Deadline propagation:</strong> pass the remaining time in headers (gRPC does this natively) so downstream services stop work the caller no longer waits for.
+</li>
+<li><strong>Retries:</strong> only for idempotent operations and transient errors (timeouts, 503). Exponential backoff with jitter. Limit attempts.
+</li>
+<li><strong>Retry budget:</strong> retries must not exceed ~10% of traffic, otherwise an outage turns into a retry storm. Retry at one layer only, not at every layer (3 layers × 3 retries = 27× load).
+</li>
+<li><strong>Hedged requests:</strong> if a request is slower than p95, send a second copy to another replica and take the first answer. Cuts tail latency at small extra cost. Only for idempotent reads.
+</li>
+<li><strong>Load shedding:</strong> when overloaded, reject low-priority requests early (return 503) to keep high-priority ones working.
+</li>
+<li><strong>Admission control / concurrency limits:</strong> cap in-flight requests per service.
+</li>
+<li><strong>Graceful degradation:</strong> turn off non-critical features (recommendations, reviews) during incidents.
+</li>
+<li><strong>Graceful shutdown:</strong> on SIGTERM, fail readiness check, stop accepting new requests, finish in-flight ones, close connections, then exit.
+</li></ul>
+<h3 id="217-multi-region-architecture">21.7 Multi-region architecture<a class="heading-anchor" href="#217-multi-region-architecture" aria-label="Link to section">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>Model</th><th>How</th><th>Pros</th><th>Cons</th></tr></thead><tbody><tr><td>Active-passive</td><td>One region serves, another is a warm standby</td><td>Simpler, no write conflicts</td><td>Failover takes time; standby cost</td></tr><tr><td>Active-active (read local, write global)</td><td>All regions read locally; writes go to one home region</td><td>Fast reads everywhere</td><td>Remote write latency</td></tr><tr><td>Active-active (write local)</td><td>Every region accepts writes</td><td>Lowest latency, survives region loss</td><td>Write conflicts, complex</td></tr></tbody></table></div>
+<p><strong>Techniques:</strong></p>
+<ul>
+<li><strong>Home region per user:</strong> each user&#x27;s data lives in one region (e.g., by signup country). Requests route there. Avoids conflicts.
+</li>
+<li><strong>Global databases:</strong> Spanner, CockroachDB (consensus across regions, higher write latency), DynamoDB Global Tables and Cassandra multi-DC (async, last-write-wins).
+</li>
+<li><strong>Conflict resolution:</strong> last-write-wins, CRDTs, or app-level merge.
+</li>
+<li><strong>Data residency:</strong> laws (GDPR, India&#x27;s DPDP Act) may require some data to stay in a country. Partition data by region.
+</li>
+<li><strong>Failover drills:</strong> practise regional failover regularly.
+</li></ul>
+<h3 id="218-capacity-planning-and-cost">21.8 Capacity planning and cost<a class="heading-anchor" href="#218-capacity-planning-and-cost" aria-label="Link to section">#</a></h3>
+<p><strong>Capacity planning steps:</strong></p>
+<ol>
+<li>Measure current peak QPS and resource use per service.
+</li>
+<li>Load test to find per-instance capacity (QPS at which p99 breaks the SLO).
+</li>
+<li>Forecast growth and special events (sale days, launches).
+</li>
+<li>Plan headroom (often 30-50% above forecast peak), plus N+1 or N+2 redundancy per zone.
+</li>
+<li>Revisit monthly.
+</li></ol>
+<p><strong>Cost levers (good to mention at the end of a design):</strong></p>
+<ul>
+<li>Cache to reduce DB size and read replicas.
+</li>
+<li>Tiered storage and lifecycle rules for old data.
+</li>
+<li>Compression for storage and network.
+</li>
+<li>Autoscaling, spot/preemptible instances for batch work, reserved instances for steady load.
+</li>
+<li>CDN to cut origin bandwidth (egress is expensive).
+</li>
+<li>Right-size instances and delete unused resources.
+</li>
+<li>Sample logs and traces instead of storing all of them.
+</li></ul>
+<h3 id="219-geospatial-indexing-deeper">21.9 Geospatial indexing (deeper)<a class="heading-anchor" href="#219-geospatial-indexing-deeper" aria-label="Link to section">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>Technique</th><th>Idea</th><th>Pros</th><th>Cons</th></tr></thead><tbody><tr><td>Geohash</td><td>Encode lat/lng into a base32 string; longer prefix = smaller cell</td><td>Simple, works with any key-value or B-tree index (prefix queries)</td><td>Edge problems: nearby points across cell borders have different prefixes, so query neighbor cells</td></tr><tr><td>Quadtree</td><td>Recursively split a region into 4 until each cell has ≤ K points</td><td>Adapts to density (cities get small cells)</td><td>In-memory structure, harder to update and distribute</td></tr><tr><td>S2 (Google) / H3 (Uber)</td><td>Hierarchical cells on a sphere (squares / hexagons)</td><td>Even cell sizes, good neighbor math, hexagons have uniform neighbors</td><td>More complex libraries</td></tr><tr><td>R-tree / PostGIS</td><td>Bounding-box tree index</td><td>Good for shapes and polygons</td><td>DB-centric</td></tr></tbody></table></div>
+<p><strong>Nearby search recipe:</strong> compute the user&#x27;s cell at a chosen precision, fetch candidates from that cell and its neighbors, compute real distance, filter by radius, sort, return top N. Expand precision if too few results.</p>
+<h3 id="2110-real-time-collaboration-ot-vs-crdt">21.10 Real-time collaboration: OT vs CRDT<a class="heading-anchor" href="#2110-real-time-collaboration-ot-vs-crdt" aria-label="Link to section">#</a></h3>
+<ul>
+<li><strong>Operational Transformation (OT):</strong> clients send operations (insert &quot;a&quot; at 5). A central server transforms concurrent operations against each other so all clients converge. Used by Google Docs. Needs a central server; transformation logic is tricky.
+</li>
+<li><strong>CRDT (Conflict-free Replicated Data Type):</strong> data structures designed so concurrent edits merge automatically in any order (each character has a unique, ordered ID). Works peer-to-peer and offline. Used by Figma (CRDT-inspired), Yjs, Automerge. More metadata overhead.
+</li></ul>
+<h3 id="2111-recommendation-and-ranking-systems-basics">21.11 Recommendation and ranking systems (basics)<a class="heading-anchor" href="#2111-recommendation-and-ranking-systems-basics" aria-label="Link to section">#</a></h3>
+<ul>
+<li><strong>Two stages:</strong> candidate generation (from millions to ~1000: collaborative filtering, embeddings, follows, trending) → ranking (ML model scores each candidate using features) → re-ranking (diversity, business rules, dedupe).
+</li>
+<li><strong>Feature store:</strong> precomputed user and item features, served online with low latency (Redis, Feast).
+</li>
+<li><strong>Offline training, online serving</strong>, with logging of impressions and clicks to retrain.
+</li>
+<li>A/B testing to measure impact.
+</li></ul>
+<h3 id="2112-testing-and-resilience-in-production">21.12 Testing and resilience in production<a class="heading-anchor" href="#2112-testing-and-resilience-in-production" aria-label="Link to section">#</a></h3>
+<ul>
+<li><strong>Load testing:</strong> k6, JMeter, Gatling, Locust. Find breaking points before users do.
+</li>
+<li><strong>Shadow traffic:</strong> mirror real requests to a new version and compare results without affecting users.
+</li>
+<li><strong>Canary analysis:</strong> automatic comparison of error rate and latency between canary and baseline.
+</li>
+<li><strong>Chaos engineering:</strong> inject failures on purpose (kill instances, add latency, drop a zone). Netflix Chaos Monkey, Gremlin, AWS FIS.
+</li>
+<li><strong>Game days:</strong> planned drills for failover and incident response.
+</li></ul>
+<h3 id="2113-privacy-and-compliance">21.13 Privacy and compliance<a class="heading-anchor" href="#2113-privacy-and-compliance" aria-label="Link to section">#</a></h3>
+<ul>
+<li>Identify <strong>PII</strong> (names, phone numbers, emails, location). Encrypt it, restrict access, mask it in logs.
+</li>
+<li><strong>Right to be forgotten (GDPR):</strong> need a way to find and delete a user&#x27;s data across all services, backups, and analytics. Crypto-shredding (delete the per-user encryption key) helps for backups.
+</li>
+<li><strong>PCI DSS</strong> for card data: tokenize, never store raw card numbers or CVV.
+</li>
+<li><strong>Audit logs:</strong> append-only, tamper-evident records of who accessed or changed what.
+</li>
+<li><strong>Data retention policies</strong> per data type.
+</li></ul>
+<h3 id="2114-interview-questions-on-these-topics">21.14 Interview questions on these topics<a class="heading-anchor" href="#2114-interview-questions-on-these-topics" aria-label="Link to section">#</a></h3>
+<p><strong>Q1. How would you add a column to a 500M-row table without downtime?</strong> Add it as nullable without a default rewrite, deploy code that writes it, backfill in small batches, then switch reads. Use online schema change tools for MySQL. Build any index concurrently.</p>
+<p><strong>Q2. Your service has 300 pods and the DB hits max connections. What do you do?</strong> Lower per-pod pool size, add PgBouncer in transaction-pooling mode, and check for leaks or long transactions holding connections.</p>
+<p><strong>Q3. Event time vs processing time: why does it matter for a click counter?</strong> Mobile clients may send events late. Counting by processing time puts clicks in the wrong minute. Use event time with watermarks and handle late events.</p>
+<p><strong>Q4. How do you evolve a Kafka message schema safely?</strong> Use Avro or Protobuf with a schema registry set to backward compatibility. Only add optional fields with defaults, never remove or retype existing ones.</p>
+<p><strong>Q5. How would you design webhook delivery for 100k customers?</strong> Events go to a queue, delivery workers send signed requests with timeouts, retry with backoff, DLQ after N attempts. Per-endpoint concurrency limits and circuit breakers isolate slow customers. Include event IDs for dedupe and a replay UI.</p>
+<p><strong>Q6. How do you avoid a retry storm?</strong> Retry at one layer, cap attempts, exponential backoff with jitter, retry budgets, and circuit breakers that stop retries when the dependency is clearly down.</p>
+<p><strong>Q7. Active-active vs active-passive multi-region for a payments system?</strong> Usually active-passive or &quot;home region per account&quot; with strongly consistent writes, because conflicting writes on money are unacceptable. Reads can be served locally if staleness is OK.</p>
+<p><strong>Q8. Geohash vs quadtree for nearby drivers?</strong> Geohash with Redis is simple and handles frequent updates well (drivers move every few seconds). Quadtree adapts better to uneven density but is harder to update and distribute. For fast-moving objects, geohash/H3 cells in memory are the common choice.</p>
+<p><strong>Q9. Lambda vs Kappa?</strong> Lambda runs batch and stream paths and merges results, which costs two codebases. Kappa uses one streaming path and replays the log to recompute. Kappa is simpler when the streaming engine is reliable.</p>
+<p><strong>Q10. How do you make a multi-tenant system safe from data leaks?</strong> Enforce tenant filters centrally (row-level security or a data-access layer), include tenant ID in cache keys, test isolation, and audit cross-tenant access.</p>
+<h3 id="2115-time-time-zones-and-localization">21.15 Time, time zones, and localization<a class="heading-anchor" href="#2115-time-time-zones-and-localization" aria-label="Link to section">#</a></h3>
+<ul>
+<li><strong>Store timestamps in UTC</strong> (<code>TIMESTAMPTZ</code> in PostgreSQL, epoch milliseconds elsewhere). Convert to the user&#x27;s time zone only for display.
+</li>
+<li><strong>Store the user&#x27;s time zone</strong> as an IANA name (<code>Asia/Kolkata</code>, <code>America/New_York</code>), not a fixed offset. Offsets change with daylight saving time (DST).
+</li>
+<li><strong>Scheduled events in local time</strong> (&quot;remind me at 9 AM every day&quot;): store the local time + time zone and compute the next UTC run time each time, because DST shifts the UTC time. Some local times do not exist or happen twice on DST days; define behavior.
+</li>
+<li><strong>Business dates</strong> (hotel nights, delivery dates, &quot;today&#x27;s sales&quot;) are calendar dates in a specific zone; store them as dates plus the zone of the business.
+</li>
+<li><strong>Clocks across servers drift:</strong> never rely on comparing wall-clock times from different machines for ordering (use sequence numbers, logical clocks, or a single authority).
+</li>
+<li><strong>Localization (i18n/l10n):</strong> externalize strings into resource files per locale, use Unicode (UTF-8) everywhere, format numbers, dates, and currencies per locale (₹1,00,000 in India vs 100,000 elsewhere), support right-to-left languages, and store prices in minor units with a currency code.
+</li>
+<li><strong>Search and sorting</strong> depend on locale (collation); normalize text (case folding, accents) for search.
+</li></ul>
+<p><strong>Q. How do you send a &quot;9 AM local time&quot; notification to users in 50 time zones?</strong> Store each user&#x27;s time zone, compute the UTC send time per user (or group users by time zone into buckets), and schedule per bucket. Recompute after DST changes.</p>
+<hr>
+          <footer class="chapter-footer">
+            <div class="complete-row">
+              <span>Finished revising this chapter? Track your progress across the guide.</span>
+              <button class="complete-btn" id="complete-chapter-btn" type="button">○ Mark chapter complete</button>
+            </div>
+            <div class="prev-next"><a class="pn-card prev" href="20-more-practice-problems.html"><span class="pn-label">← Previous</span><span class="pn-title">20. More practice problems</span></a><a class="pn-card next" href="22-production-scenarios.html"><span class="pn-label">Next →</span><span class="pn-title">22. Production scenarios</span></a></div>
+          </footer>
+        </article>
+        <aside class="toc" aria-label="On this page"><div class="toc-title">On this page</div><a href="#211-batch-vs-stream-processing" class="">21.1 Batch vs stream processing</a>
+<a href="#212-serialization-and-schema-evolution" class="">21.2 Serialization and schema evolution</a>
+<a href="#213-database-operations-in-production" class="">21.3 Database operations in production</a>
+<a href="#214-multi-tenancy-saas-systems" class="">21.4 Multi-tenancy (SaaS systems)</a>
+<a href="#215-async-apis-long-running-jobs-webhooks" class="">21.5 Async APIs, long-running jobs, webhooks</a>
+<a href="#216-timeouts-retries-deadlines-overload-protection" class="">21.6 Timeouts, retries, deadlines, overload protection</a>
+<a href="#217-multi-region-architecture" class="">21.7 Multi-region architecture</a>
+<a href="#218-capacity-planning-and-cost" class="">21.8 Capacity planning and cost</a>
+<a href="#219-geospatial-indexing-deeper" class="">21.9 Geospatial indexing (deeper)</a>
+<a href="#2110-real-time-collaboration-ot-vs-crdt" class="">21.10 Real-time collaboration: OT vs CRDT</a>
+<a href="#2111-recommendation-and-ranking-systems-basics" class="">21.11 Recommendation and ranking systems (basics)</a>
+<a href="#2112-testing-and-resilience-in-production" class="">21.12 Testing and resilience in production</a>
+<a href="#2113-privacy-and-compliance" class="">21.13 Privacy and compliance</a>
+<a href="#2114-interview-questions-on-these-topics" class="">21.14 Interview questions on these topics</a>
+<a href="#2115-time-time-zones-and-localization" class="">21.15 Time, time zones, and localization</a></aside>
+        
+    </main>
+  </div>
+
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/nav.js"></script>
+  <script src="../assets/diagrams.js"></script>
+</body>
+</html>

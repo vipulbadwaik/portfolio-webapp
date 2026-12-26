@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>23. Forms, routing &amp; Next.js — JavaScript &amp; React Guide</title>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <script>
+    (function(){
+      var t = localStorage.getItem('js-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+</head>
+<body data-chapter="23-forms-routing-nextjs">
+  <div class="reading-progress" id="reading-progress"></div>
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Toggle menu">☰</button>
+    <a class="topbar-brand" href="../index.html">
+      <span class="brand-badge">JS</span>
+      <span>JavaScript &amp; React · SDE-2</span>
+    </a>
+    <div class="topbar-spacer"></div>
+    <button class="search-trigger js-open-search" type="button" aria-label="Search chapters and diagrams">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Search chapters &amp; diagrams...</span>
+      <kbd>/</kbd>
+    </button>
+    <button class="icon-btn" id="theme-toggle" type="button">🌙 Dark</button>
+  </header>
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+  <div class="shell">
+    <nav class="sidebar" id="sidebar" aria-label="Chapters"></nav>
+    <main class="main">
+        <article class="article">
+          <div class="chapter-meta"><span class="pill">Chapter 23 of 31</span><span class="pill pill-muted">React Deep Dive</span><span class="pill pill-muted">⏱ 2 min read</span></div>
+          <h1>23. Forms, routing, and Next.js</h1>
+          <h3 id="231-forms">23.1 Forms<a class="heading-anchor" href="#231-forms" aria-label="Link to section">#</a></h3>
+<ul>
+<li>Small forms: controlled inputs with <code>useState</code>.
+</li>
+<li>Larger forms: React Hook Form (uncontrolled inputs, minimal re-renders) + Zod schema validation.
+</li>
+<li>React 19 Actions: <code>&lt;form action={fn}&gt;</code> with <code>useActionState</code>/<code>useFormStatus</code> for pending and errors, progressive enhancement with Server Actions.
+</li>
+<li>Rules: label every input, show errors next to fields with <code>aria-describedby</code>, disable submit while pending, prevent double submits, keep user input on errors.
+</li></ul>
+<h3 id="232-react-router-essentials">23.2 React Router essentials<a class="heading-anchor" href="#232-react-router-essentials" aria-label="Link to section">#</a></h3>
+<div class="code-card"><div class="code-header"><span class="code-lang">jsx</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">const</span> router = createBrowserRouter([
+  { path: <span class="tok-str">&#x27;/&#x27;</span>, element: &lt;Layout /&gt;, errorElement: &lt;ErrorPage /&gt;, children: [
+    { index: <span class="tok-kw">true</span>, element: &lt;Home /&gt; },
+    { path: <span class="tok-str">&#x27;products/:id&#x27;</span>, element: &lt;Product /&gt;, loader: ({ params }) =&gt; api.getProduct(params.id) },
+    { path: <span class="tok-str">&#x27;orders&#x27;</span>, lazy: () =&gt; <span class="tok-kw">import</span>(<span class="tok-str">&#x27;./routes/orders&#x27;</span>) },          <span class="tok-cm">// code-split route</span>
+  ]},
+]);
+&lt;RouterProvider router={router} /&gt;</code></pre></div>
+<p>Concepts: nested routes and <code>&lt;Outlet/&gt;</code>, <code>useParams</code>, <code>useSearchParams</code> for filters, loaders/actions for data, <code>useNavigate</code>, protected routes (see the Frontend System Design guide, 6.8).</p>
+<h3 id="233-nextjs-app-router-essentials">23.3 Next.js (App Router) essentials<a class="heading-anchor" href="#233-nextjs-app-router-essentials" aria-label="Link to section">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>Concept</th><th>Meaning</th></tr></thead><tbody><tr><td><code>app/</code> directory</td><td>File-based routing: <code>app/products/[id]/page.tsx</code> → <code>/products/:id</code>; <code>layout.tsx</code> wraps children</td></tr><tr><td><strong>Server Components</strong> (default)</td><td>Run on the server, can <code>await</code> data directly, ship no JS for themselves</td></tr><tr><td><strong>Client Components</strong> (<code>&#x27;use client&#x27;</code>)</td><td>Needed for state, effects, event handlers, browser APIs</td></tr><tr><td>Server Actions (<code>&#x27;use server&#x27;</code>)</td><td>Server functions callable from forms/client components (mutations)</td></tr><tr><td>Rendering</td><td>Static by default when possible; dynamic when using cookies/headers/uncached data; streaming with <code>loading.tsx</code> and Suspense</td></tr><tr><td>Caching and revalidation</td><td><code>fetch</code> options / route segment config (<code>revalidate</code>), <code>revalidatePath</code>, <code>revalidateTag</code> for ISR-like behavior (caching defaults have changed across versions; check the version you use)</td></tr><tr><td>Special files</td><td><code>loading.tsx</code> (Suspense fallback), <code>error.tsx</code> (error boundary), <code>not-found.tsx</code>, <code>route.ts</code> (API handlers), <code>middleware.ts</code> (edge logic: auth redirects, rewrites)</td></tr><tr><td>Metadata</td><td><code>export const metadata</code> or <code>generateMetadata</code> for SEO tags</td></tr><tr><td>Images and fonts</td><td><code>next/image</code> (responsive, lazy, optimized), <code>next/font</code> (self-hosted, no layout shift)</td></tr></tbody></table></div>
+<div class="code-card"><div class="code-header"><span class="code-lang">tsx</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-cm">// app/products/[id]/page.tsx  (Server Component)</span>
+<span class="tok-kw">export</span> <span class="tok-kw">default</span> <span class="tok-kw">async</span> <span class="tok-kw">function</span> ProductPage({ params }: { params: Promise&lt;{ id: string }&gt; }) {
+  <span class="tok-kw">const</span> { id } = <span class="tok-kw">await</span> params;
+  <span class="tok-kw">const</span> product = <span class="tok-kw">await</span> getProduct(id);            <span class="tok-cm">// runs on the server</span>
+  <span class="tok-kw">return</span> (
+    &lt;main&gt;
+      &lt;h1&gt;{product.title}&lt;/h1&gt;
+      &lt;AddToCartButton productId={id} /&gt;            {<span class="tok-cm">/* &#x27;use client&#x27; component for interactivity */</span>}
+      &lt;Suspense fallback={&lt;ReviewsSkeleton /&gt;}&gt;&lt;Reviews productId={id} /&gt;&lt;/Suspense&gt;
+    &lt;/main&gt;
+  );
+}</code></pre></div>
+<p><strong>Server vs client component rules:</strong> server components cannot use hooks like <code>useState</code>/<code>useEffect</code> or browser APIs; client components cannot import server-only modules; props passed from server to client components must be serializable (no functions, except Server Actions).</p>
+<hr>
+          <footer class="chapter-footer">
+            <div class="complete-row"><span>Finished revising this chapter? Track your progress across the guide.</span><button class="complete-btn" id="complete-chapter-btn" type="button">○ Mark chapter complete</button></div>
+            <div class="prev-next"><a class="pn-card prev" href="22-react-performance.html"><span class="pn-label">← Previous</span><span class="pn-title">22. React performance</span></a><a class="pn-card next" href="24-testing-react.html"><span class="pn-label">Next →</span><span class="pn-title">24. Testing React</span></a></div>
+          </footer>
+        </article><aside class="toc" aria-label="On this page"><div class="toc-title">On this page</div><a href="#231-forms" class="">23.1 Forms</a>
+<a href="#232-react-router-essentials" class="">23.2 React Router essentials</a>
+<a href="#233-nextjs-app-router-essentials" class="">23.3 Next.js (App Router) essentials</a></aside></main>
+  </div>
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/nav.js"></script>
+  <script src="../assets/diagrams.js"></script>
+</body>
+</html>

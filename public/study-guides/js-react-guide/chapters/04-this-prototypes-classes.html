@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>4. this, prototypes &amp; classes — JavaScript &amp; React Guide</title>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <script>
+    (function(){
+      var t = localStorage.getItem('js-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+</head>
+<body data-chapter="04-this-prototypes-classes">
+  <div class="reading-progress" id="reading-progress"></div>
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Toggle menu">☰</button>
+    <a class="topbar-brand" href="../index.html">
+      <span class="brand-badge">JS</span>
+      <span>JavaScript &amp; React · SDE-2</span>
+    </a>
+    <div class="topbar-spacer"></div>
+    <button class="search-trigger js-open-search" type="button" aria-label="Search chapters and diagrams">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Search chapters &amp; diagrams...</span>
+      <kbd>/</kbd>
+    </button>
+    <button class="icon-btn" id="theme-toggle" type="button">🌙 Dark</button>
+  </header>
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+  <div class="shell">
+    <nav class="sidebar" id="sidebar" aria-label="Chapters"></nav>
+    <main class="main">
+        <article class="article">
+          <div class="chapter-meta"><span class="pill">Chapter 4 of 31</span><span class="pill pill-muted">JavaScript Core</span><span class="pill pill-muted">⏱ 3 min read</span></div>
+          <h1>4. `this`, call/apply/bind, prototypes, classes</h1>
+          <h3 id="41-how-this-is-decided-in-order-of-priority">4.1 How <code>this</code> is decided (in order of priority)<a class="heading-anchor" href="#41-how-this-is-decided-in-order-of-priority" aria-label="Link to section">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>Call style</th><th><code>this</code> is</th><th>Example</th></tr></thead><tbody><tr><td><code>new Fn()</code></td><td>The new object</td><td><code>new User(&#x27;a&#x27;)</code></td></tr><tr><td>Explicit: <code>fn.call(obj)</code>, <code>apply</code>, <code>bind</code></td><td><code>obj</code></td><td><code>greet.call(user)</code></td></tr><tr><td>Method call: <code>obj.fn()</code></td><td><code>obj</code> (the object before the dot)</td><td><code>user.greet()</code></td></tr><tr><td>Plain call: <code>fn()</code></td><td><code>undefined</code> in strict mode / modules, <code>globalThis</code> in sloppy mode</td><td><code>const g = user.greet; g()</code></td></tr><tr><td><strong>Arrow function</strong></td><td><strong>Inherited</strong> from the enclosing scope (lexical), cannot be changed</td><td><code>() =&gt; this.name</code></td></tr></tbody></table></div>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">const</span> user = {
+  name: <span class="tok-str">&#x27;Asha&#x27;</span>,
+  greet() { <span class="tok-kw">return</span> <span class="tok-str">`Hi ${this.name}`</span>; },
+  greetLater() { setTimeout(<span class="tok-kw">function</span> () { console.log(<span class="tok-kw">this</span>?.name); }, <span class="tok-num">0</span>); },   <span class="tok-cm">// undefined: plain call</span>
+  greetLaterFixed() { setTimeout(() =&gt; console.log(<span class="tok-kw">this</span>.name), <span class="tok-num">0</span>); },          <span class="tok-cm">// &#x27;Asha&#x27;: arrow inherits</span>
+};
+<span class="tok-kw">const</span> g = user.greet;
+g();                    <span class="tok-cm">// this is undefined (strict) → error or &#x27;Hi undefined&#x27;</span>
+<span class="tok-kw">const</span> bound = user.greet.bind(user);
+bound();                <span class="tok-cm">// &#x27;Hi Asha&#x27;</span></code></pre></div>
+<p><strong>Common bug:</strong> passing a method as a callback loses <code>this</code> (<code>button.addEventListener(&#x27;click&#x27;, obj.handle)</code>). Fix: <code>obj.handle.bind(obj)</code>, an arrow wrapper, or class fields with arrow functions.</p>
+<h3 id="42-call-apply-bind">4.2 <code>call</code>, <code>apply</code>, <code>bind</code><a class="heading-anchor" href="#42-call-apply-bind" aria-label="Link to section">#</a></h3>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">function</span> introduce(greeting, punct) { <span class="tok-kw">return</span> <span class="tok-str">`${greeting}, I am ${this.name}${punct}`</span>; }
+introduce.call({ name: <span class="tok-str">&#x27;Ravi&#x27;</span> }, <span class="tok-str">&#x27;Hello&#x27;</span>, <span class="tok-str">&#x27;!&#x27;</span>);      <span class="tok-cm">// args individually</span>
+introduce.apply({ name: <span class="tok-str">&#x27;Ravi&#x27;</span> }, [<span class="tok-str">&#x27;Hello&#x27;</span>, <span class="tok-str">&#x27;!&#x27;</span>]);   <span class="tok-cm">// args as an array</span>
+<span class="tok-kw">const</span> f = introduce.bind({ name: <span class="tok-str">&#x27;Ravi&#x27;</span> }, <span class="tok-str">&#x27;Hey&#x27;</span>);   <span class="tok-cm">// returns a new function, partially applied</span>
+f(<span class="tok-str">&#x27;?&#x27;</span>);                                              <span class="tok-cm">// &#x27;Hey, I am Ravi?&#x27;</span></code></pre></div>
+<h3 id="43-prototypes">4.3 Prototypes<a class="heading-anchor" href="#43-prototypes" aria-label="Link to section">#</a></h3>
+<p>Every object has a hidden link (<code>[[Prototype]]</code>, accessible via <code>Object.getPrototypeOf(obj)</code>) to another object. When a property is not found on the object, JavaScript looks up the <strong>prototype chain</strong>.</p>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">const</span> animal = { speak() { <span class="tok-kw">return</span> <span class="tok-str">`${this.name} makes a sound`</span>; } };
+<span class="tok-kw">const</span> dog = Object.create(animal);   <span class="tok-cm">// dog&#x27;s prototype is animal</span>
+dog.name = <span class="tok-str">&#x27;Rex&#x27;</span>;
+dog.speak();                         <span class="tok-cm">// found on animal: &#x27;Rex makes a sound&#x27;</span>
+
+<span class="tok-kw">function</span> Person(name) { <span class="tok-kw">this</span>.name = name; }
+Person.prototype.hello = <span class="tok-kw">function</span> () { <span class="tok-kw">return</span> <span class="tok-str">&#x27;Hi &#x27;</span> + <span class="tok-kw">this</span>.name; };   <span class="tok-cm">// shared by all instances</span>
+<span class="tok-kw">const</span> p = <span class="tok-kw">new</span> Person(<span class="tok-str">&#x27;Mia&#x27;</span>);
+p.hello();                               <span class="tok-cm">// &#x27;Hi Mia&#x27;</span>
+Object.getPrototypeOf(p) === Person.prototype;       <span class="tok-cm">// true</span>
+Person.prototype.constructor === Person;             <span class="tok-cm">// true</span></code></pre></div>
+<p><strong>What <code>new</code> does:</strong> creates an empty object, sets its prototype to <code>Fn.prototype</code>, calls <code>Fn</code> with <code>this</code> = the new object, returns it (unless the function returns another object).</p>
+<h3 id="44-classes-syntax-over-prototypes">4.4 Classes (syntax over prototypes)<a class="heading-anchor" href="#44-classes-syntax-over-prototypes" aria-label="Link to section">#</a></h3>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">class</span> Account {
+  #balance = <span class="tok-num">0</span>;                       <span class="tok-cm">// private field (truly private)</span>
+  static count = <span class="tok-num">0</span>;                   <span class="tok-cm">// static field</span>
+  constructor(owner) { <span class="tok-kw">this</span>.owner = owner; Account.count++; }
+  deposit(amount) { <span class="tok-kw">if</span> (amount &lt;= <span class="tok-num">0</span>) <span class="tok-kw">throw</span> <span class="tok-kw">new</span> Error(<span class="tok-str">&#x27;Invalid&#x27;</span>); <span class="tok-kw">this</span>.#balance += amount; <span class="tok-kw">return</span> <span class="tok-kw">this</span>; }
+  get balance() { <span class="tok-kw">return</span> <span class="tok-kw">this</span>.#balance; }   <span class="tok-cm">// getter</span>
+  static compare(a, b) { <span class="tok-kw">return</span> a.balance - b.balance; }
+}
+<span class="tok-kw">class</span> Savings <span class="tok-kw">extends</span> Account {
+  constructor(owner, rate) { <span class="tok-kw">super</span>(owner); <span class="tok-kw">this</span>.rate = rate; }   <span class="tok-cm">// must call super before using this</span>
+  addInterest() { <span class="tok-kw">return</span> <span class="tok-kw">this</span>.deposit(<span class="tok-kw">this</span>.balance * <span class="tok-kw">this</span>.rate); }
+}</code></pre></div>
+<ul>
+<li>Class methods live on the prototype (shared); class fields live on each instance.
+</li>
+<li>Arrow functions as class fields (<code>handle = () =&gt; {}</code>) bind <code>this</code> but create one function per instance.
+</li></ul>
+<h3 id="45-interview-questions">4.5 Interview questions<a class="heading-anchor" href="#45-interview-questions" aria-label="Link to section">#</a></h3>
+<p><strong>Q1. What are the rules for <code>this</code>?</strong> <code>new</code> → new object; <code>call/apply/bind</code> → given object; <code>obj.method()</code> → obj; plain call → undefined (strict) or global; arrow functions inherit <code>this</code> lexically.</p>
+<p><strong>Q2. <code>call</code> vs <code>apply</code> vs <code>bind</code>?</strong> <code>call</code> and <code>apply</code> invoke immediately (args list vs array); <code>bind</code> returns a new function with <code>this</code> (and optional args) fixed.</p>
+<p><strong>Q3. What is the prototype chain?</strong> Objects delegate property lookups to their prototype, then its prototype, up to <code>Object.prototype</code> and finally <code>null</code>.</p>
+<p><strong>Q4. Difference between <code>__proto__</code> and <code>prototype</code>?</strong> <code>prototype</code> is a property of constructor functions; it becomes the prototype of instances created with <code>new</code>. <code>__proto__</code> (or <code>Object.getPrototypeOf</code>) is an object&#x27;s actual prototype link.</p>
+<p><strong>Q5. Why can&#x27;t arrow functions be used as constructors or methods needing their own <code>this</code>?</strong> They have no own <code>this</code>, <code>arguments</code>, or <code>prototype</code>; <code>this</code> comes from the surrounding scope.</p>
+<hr>
+          <footer class="chapter-footer">
+            <div class="complete-row"><span>Finished revising this chapter? Track your progress across the guide.</span><button class="complete-btn" id="complete-chapter-btn" type="button">○ Mark chapter complete</button></div>
+            <div class="prev-next"><a class="pn-card prev" href="03-scope-hoisting-closures.html"><span class="pn-label">← Previous</span><span class="pn-title">3. Scope, hoisting &amp; closures</span></a><a class="pn-card next" href="05-higher-order-functions.html"><span class="pn-label">Next →</span><span class="pn-title">5. Higher-order functions</span></a></div>
+          </footer>
+        </article><aside class="toc" aria-label="On this page"><div class="toc-title">On this page</div><a href="#41-how-this-is-decided-in-order-of-priority" class="">4.1 How this is decided (in order of priority)</a>
+<a href="#42-call-apply-bind" class="">4.2 call, apply, bind</a>
+<a href="#43-prototypes" class="">4.3 Prototypes</a>
+<a href="#44-classes-syntax-over-prototypes" class="">4.4 Classes (syntax over prototypes)</a>
+<a href="#45-interview-questions" class="">4.5 Interview questions</a></aside></main>
+  </div>
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/nav.js"></script>
+  <script src="../assets/diagrams.js"></script>
+</body>
+</html>

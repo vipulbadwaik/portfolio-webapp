@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>3. Back-of-the-envelope math — HLD SDE-2 Study Guide</title>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <script>
+    (function(){
+      var t = localStorage.getItem('hld-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+</head>
+<body data-chapter="03-back-of-the-envelope-math">
+  <div class="reading-progress" id="reading-progress"></div>
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Toggle menu">☰</button>
+    <a class="topbar-brand" href="../index.html">
+      <span class="brand-badge">HLD</span>
+      <span>System Design Guide · SDE-2</span>
+    </a>
+    <div class="topbar-spacer"></div>
+    <button class="search-trigger js-open-search" type="button" aria-label="Search chapters and diagrams">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Search chapters &amp; diagrams...</span>
+      <kbd>/</kbd>
+    </button>
+    <button class="icon-btn" id="theme-toggle" type="button">🌙 Dark</button>
+  </header>
+
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+  <div class="shell">
+    <nav class="sidebar" id="sidebar" aria-label="Chapters"></nav>
+    <main class="main">
+      
+        <article class="article">
+          <div class="chapter-meta">
+            <span class="pill">Chapter 3 of 30</span>
+            <span class="pill pill-muted">Foundations</span>
+            <span class="pill pill-muted">⏱ 6 min read</span>
+            
+          </div>
+          <h1>3. Back-of-the-envelope estimation</h1>
+          <h3 id="31-numbers-to-memorize">3.1 Numbers to memorize<a class="heading-anchor" href="#31-numbers-to-memorize" aria-label="Link to section">#</a></h3>
+<p><strong>Powers of two</strong></p>
+<div class="table-wrap"><table><thead><tr><th>Power</th><th>Approx</th><th>Name</th></tr></thead><tbody><tr><td>2^10</td><td>1 thousand</td><td>1 KB</td></tr><tr><td>2^20</td><td>1 million</td><td>1 MB</td></tr><tr><td>2^30</td><td>1 billion</td><td>1 GB</td></tr><tr><td>2^40</td><td>1 trillion</td><td>1 TB</td></tr><tr><td>2^50</td><td>1 quadrillion</td><td>1 PB</td></tr></tbody></table></div>
+<p><strong>Time</strong></p>
+<ul>
+<li>1 day = 86,400 s, round to <strong>~100,000 s (10^5)</strong>.
+</li>
+<li>1 month ≈ 2.5 million s. 1 year ≈ 30 million s.
+</li></ul>
+<p><strong>Latency (approximate orders of magnitude)</strong></p>
+<div class="table-wrap"><table><thead><tr><th>Operation</th><th>Latency</th></tr></thead><tbody><tr><td>L1 cache reference</td><td>~1 ns</td></tr><tr><td>Main memory reference</td><td>~100 ns</td></tr><tr><td>Read 1 MB sequentially from memory</td><td>~10 µs</td></tr><tr><td>SSD random read</td><td>~100 µs</td></tr><tr><td>Round trip within a datacenter</td><td>~0.5 ms</td></tr><tr><td>Read 1 MB sequentially from SSD</td><td>~1 ms</td></tr><tr><td>HDD seek</td><td>~10 ms</td></tr><tr><td>Round trip across continents</td><td>~100-150 ms</td></tr></tbody></table></div>
+<p>Takeaways: memory is fast, disk is slow, network across regions is slowest. Avoid disk seeks, cache aggressively, compress before sending over the network.</p>
+<p><strong>Availability (&quot;nines&quot;)</strong></p>
+<div class="table-wrap"><table><thead><tr><th>Availability</th><th>Downtime per year</th></tr></thead><tbody><tr><td>99%</td><td>~3.65 days</td></tr><tr><td>99.9%</td><td>~8.8 hours</td></tr><tr><td>99.99%</td><td>~53 minutes</td></tr><tr><td>99.999%</td><td>~5 minutes</td></tr></tbody></table></div>
+<p><strong>Rough capacity of one server (very approximate, depends on workload)</strong></p>
+<ul>
+<li>A web/app server: ~1k-10k simple requests/s.
+</li>
+<li>A single relational DB node: a few thousand to ~10k writes/s, more reads.
+</li>
+<li>Redis: ~100k ops/s per node.
+</li></ul>
+<h3 id="32-formulas">3.2 Formulas<a class="heading-anchor" href="#32-formulas" aria-label="Link to section">#</a></h3>
+<ul>
+<li><strong>QPS</strong> = DAU × actions per user per day / 86,400
+</li>
+<li><strong>Peak QPS</strong> ≈ 2-3 × average QPS
+</li>
+<li><strong>Storage per year</strong> = writes per day × size per write × 365
+</li>
+<li><strong>Bandwidth</strong> = QPS × size per request
+</li>
+<li><strong>Cache memory</strong> (80/20 rule) ≈ 20% of daily read data
+</li></ul>
+<h3 id="33-worked-example-twitter-like">3.3 Worked example: Twitter-like<a class="heading-anchor" href="#33-worked-example-twitter-like" aria-label="Link to section">#</a></h3>
+<ul>
+<li>200M DAU, each posts 2 tweets/day, reads 100 tweets/day.
+</li>
+<li>Write QPS = 200M × 2 / 10^5 = <strong>4,000/s</strong>. Peak ~10k/s.
+</li>
+<li>Read QPS = 200M × 100 / 10^5 = <strong>200,000/s</strong>. Read:write = 50:1. Read-heavy.
+</li>
+<li>Tweet size ~300 bytes text + metadata ≈ 1 KB. Storage per day = 400M × 1 KB = 400 GB. Per year ≈ <strong>146 TB</strong> (text only; media is separate and much larger).
+</li>
+<li>Conclusion: cache the read path, precompute timelines, shard storage.
+</li></ul>
+<h3 id="34-interview-tips">3.4 Interview tips<a class="heading-anchor" href="#34-interview-tips" aria-label="Link to section">#</a></h3>
+<ul>
+<li>Round aggressively. The goal is the order of magnitude.
+</li>
+<li>Say the numbers out loud and write them down.
+</li>
+<li>Use the numbers: &quot;200k reads/s will not fit a single DB, so we need a cache and replicas.&quot;
+</li></ul>
+<p><strong>Q. Why estimate at all?</strong> It decides architecture: a single DB vs sharding, whether data fits in memory, how many servers, whether a CDN is needed.</p>
+<h3 id="35-estimation-practice-drills-with-answers">3.5 Estimation practice drills (with answers)<a class="heading-anchor" href="#35-estimation-practice-drills-with-answers" aria-label="Link to section">#</a></h3>
+<p>Try each in 3-5 minutes before reading the answer. Round aggressively: 1 day ≈ 10^5 seconds.</p>
+<p><strong>Drill 1: WhatsApp message storage</strong> 500M DAU, 50 messages/user/day, 100 bytes average (text only), keep 1 year.</p>
+<ul>
+<li>Messages/day = 500M × 50 = 25B → ~250k msg/s average, ~750k/s peak.
+</li>
+<li>Storage/day = 25B × 100 B = 2.5 TB. Per year ≈ 900 TB ≈ <strong>~1 PB</strong>, ×3 replication ≈ 3 PB.
+</li>
+<li>Conclusion: a write-heavy distributed store (Cassandra/HBase), partitioned by conversation.
+</li></ul>
+<p><strong>Drill 2: YouTube video uploads</strong> 500 hours of video uploaded per minute. Average stored size after transcoding into several resolutions ≈ 3 GB per hour of video.</p>
+<ul>
+<li>Per minute: 500 × 3 GB = 1.5 TB. Per day: 1.5 TB × 1,440 ≈ <strong>2.2 PB/day</strong>.
+</li>
+<li>Conclusion: object storage with tiering, and dedicated transcoding pipelines. Storage cost dominates the design.
+</li></ul>
+<p><strong>Drill 3: Uber driver location updates</strong> 2M active drivers at peak, each sends a location every 4 s; each update ~100 bytes.</p>
+<ul>
+<li>QPS = 2M / 4 = <strong>500k writes/s</strong>.
+</li>
+<li>Bandwidth = 500k × 100 B = 50 MB/s inbound.
+</li>
+<li>Keep only the latest location in memory: 2M × ~200 B ≈ 400 MB → fits in Redis easily. History goes to Kafka, then cheap storage.
+</li></ul>
+<p><strong>Drill 4: URL shortener</strong> 100M new URLs/month, 100:1 read:write, keep 10 years, 500 bytes per record.</p>
+<ul>
+<li>Writes ≈ 100M / (30 × 10^5) ≈ 40/s. Reads ≈ 4,000/s, peak ~10k/s.
+</li>
+<li>Records = 100M × 120 = 12B → storage ≈ 6 TB.
+</li>
+<li>Code length: 62^7 ≈ 3.5 trillion &gt; 12B, so 7 base62 characters are enough.
+</li>
+<li>Cache 20% of daily hot URLs: reads/day = 400M; 20% × 400M × 500 B ≈ 40 GB.
+</li></ul>
+<p><strong>Drill 5: Instagram image bandwidth</strong> 1B feed image views/day, average image served at 200 KB.</p>
+<ul>
+<li>Bytes/day = 1B × 200 KB = 200 TB/day → average egress ≈ 200 TB / 10^5 s ≈ <strong>2 GB/s (~16 Gbps)</strong>, peak 3× ≈ 50 Gbps.
+</li>
+<li>Conclusion: a CDN is mandatory; origin bandwidth must be a small fraction (high CDN hit ratio).
+</li></ul>
+<p><strong>Drill 6: Chat connection servers</strong> 50M concurrent WebSocket connections; one gateway server handles ~200k connections comfortably.</p>
+<ul>
+<li>Servers = 50M / 200k = <strong>250 gateways</strong>, plus ~30% headroom and zone redundancy → ~350.
+</li>
+<li>Heartbeat every 30 s → 50M / 30 ≈ 1.7M heartbeats/s across the fleet (~5k/s per server; fine).
+</li></ul>
+<p><strong>Drill 7: Notification system</strong> 1B notifications/day; 70% push, 20% email, 10% SMS; marketing peaks are 10× average.</p>
+<ul>
+<li>Average = 1B / 10^5 = 10k/s; peak = 100k/s.
+</li>
+<li>SMS = 100M/day. At ₹0.15 per SMS that&#x27;s ₹1.5 crore/day, so rate limits and fraud protection are a cost concern, not only a technical one.
+</li></ul>
+<p><strong>Drill 8: Search typeahead</strong> 200M searches/day, 8 keystrokes per search, debounced to ~4 requests per search.</p>
+<ul>
+<li>Requests/day = 800M → ~8k/s average, peak ~25k/s.
+</li>
+<li>90% of prefixes come from the top 1M prefixes. Store top 10 suggestions per prefix at ~500 B → 1M × 500 B = 500 MB → fits in memory on every serving node, and is cacheable at the CDN/browser.
+</li></ul>
+<p><strong>Drill 9: Metrics ingestion</strong> 50k servers × 500 metrics × one sample every 10 s, 16 bytes per point raw, keep raw data for 15 days.</p>
+<ul>
+<li>Points/s = 50k × 500 / 10 = <strong>2.5M/s</strong>.
+</li>
+<li>Raw bytes/day = 2.5M × 16 × 10^5 ≈ 4 TB/day. With ~10× compression (Gorilla-style) ≈ 400 GB/day → 15 days ≈ 6 TB.
+</li></ul>
+<p><strong>Drill 10: Leaderboard memory</strong> 100M players in one Redis sorted set; about 100 bytes per member including overhead.</p>
+<ul>
+<li>Memory ≈ 100M × 100 B = <strong>10 GB</strong> → fits on one large Redis node; replicate for HA. Shard only for throughput.
+</li></ul>
+<p><strong>Self-check:</strong> after each estimate, state one design decision it drives (sharding, caching, CDN, in-memory, async pipeline). That is what interviewers listen for.</p>
+<hr>
+          <footer class="chapter-footer">
+            <div class="complete-row">
+              <span>Finished revising this chapter? Track your progress across the guide.</span>
+              <button class="complete-btn" id="complete-chapter-btn" type="button">○ Mark chapter complete</button>
+            </div>
+            <div class="prev-next"><a class="pn-card prev" href="02-interview-framework.html"><span class="pn-label">← Previous</span><span class="pn-title">2. Interview framework</span></a><a class="pn-card next" href="04-networking-http-real-time.html"><span class="pn-label">Next →</span><span class="pn-title">4. Networking, HTTP &amp; real-time</span></a></div>
+          </footer>
+        </article>
+        <aside class="toc" aria-label="On this page"><div class="toc-title">On this page</div><a href="#31-numbers-to-memorize" class="">3.1 Numbers to memorize</a>
+<a href="#32-formulas" class="">3.2 Formulas</a>
+<a href="#33-worked-example-twitter-like" class="">3.3 Worked example: Twitter-like</a>
+<a href="#34-interview-tips" class="">3.4 Interview tips</a>
+<a href="#35-estimation-practice-drills-with-answers" class="">3.5 Estimation practice drills (with answers)</a></aside>
+        
+    </main>
+  </div>
+
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/nav.js"></script>
+  <script src="../assets/diagrams.js"></script>
+</body>
+</html>

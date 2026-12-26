@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>24. Interview question bank — Frontend System Design Guide</title>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <script>
+    (function(){
+      var t = localStorage.getItem('fe-sd-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+</head>
+<body data-chapter="24-interview-question-bank">
+  <div class="reading-progress" id="reading-progress"></div>
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Toggle menu">☰</button>
+    <a class="topbar-brand" href="../index.html">
+      <span class="brand-badge">FE</span>
+      <span>Frontend System Design · SDE-2</span>
+    </a>
+    <div class="topbar-spacer"></div>
+    <button class="search-trigger js-open-search" type="button" aria-label="Search chapters and diagrams">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Search chapters &amp; diagrams...</span>
+      <kbd>/</kbd>
+    </button>
+    <button class="icon-btn" id="theme-toggle" type="button">🌙 Dark</button>
+  </header>
+
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+  <div class="shell">
+    <nav class="sidebar" id="sidebar" aria-label="Chapters"></nav>
+    <main class="main">
+      
+        <article class="article">
+          <div class="chapter-meta">
+            <span class="pill">Chapter 24 of 29</span>
+            <span class="pill pill-muted">Decision Guide &amp; Prep</span>
+            <span class="pill pill-muted">⏱ 4 min read</span>
+            
+          </div>
+          <h1>24. Interview question bank</h1>
+          <h3 id="241-rapid-fire-with-short-answers">24.1 Rapid-fire (with short answers)<a class="heading-anchor" href="#241-rapid-fire-with-short-answers" aria-label="Link to section">#</a></h3>
+<ol>
+<li><strong>What are Core Web Vitals?</strong> LCP (loading), INP (responsiveness), CLS (visual stability); good values ≤ 2.5 s, ≤ 200 ms, ≤ 0.1 at the 75th percentile.
+</li>
+<li><strong>What is the critical rendering path?</strong> HTML → DOM, CSS → CSSOM, render tree, layout, paint, composite; CSS and sync JS block it.
+</li>
+<li><strong>What is code splitting?</strong> Splitting the bundle into chunks loaded on demand (routes, heavy components) to reduce initial JS.
+</li>
+<li><strong>What is tree shaking?</strong> Removing unused exports at build time using static ES module analysis.
+</li>
+<li><strong>What is hydration?</strong> Attaching event handlers and state to server-rendered HTML.
+</li>
+<li><strong>SSR vs SSG vs ISR?</strong> Per request vs at build vs static regenerated periodically/on demand.
+</li>
+<li><strong>Debounce vs throttle?</strong> Run after events stop vs run at most once per interval.
+</li>
+<li><strong>What is virtualization?</strong> Rendering only the visible part of a long list.
+</li>
+<li><strong>What is CLS caused by?</strong> Media without dimensions, injected content, font swaps, late ads.
+</li>
+<li><strong>localStorage vs sessionStorage vs IndexedDB vs cookies?</strong> Small persistent sync storage; per-tab; large async structured storage; small data sent with requests.
+</li>
+<li><strong>What is a service worker?</strong> A background script that intercepts network requests to enable caching, offline, push, and background sync.
+</li>
+<li><strong>What is CSP?</strong> A header that restricts allowed sources for scripts and other resources, mitigating XSS.
+</li>
+<li><strong>XSS vs CSRF?</strong> XSS runs attacker script in your page; CSRF makes the user&#x27;s browser send unwanted requests with their cookies.
+</li>
+<li><strong>What does <code>SameSite=Lax</code> do?</strong> Cookies are not sent on cross-site subrequests (and POSTs), only on top-level GET navigations, mitigating CSRF.
+</li>
+<li><strong>What is CORS?</strong> A browser mechanism that lets servers allow cross-origin reads via response headers.
+</li>
+<li><strong>What is the event loop?</strong> The mechanism that runs tasks, then microtasks, then rendering on the single main thread.
+</li>
+<li><strong>What is a long task?</strong> Main-thread work over 50 ms that blocks input and rendering.
+</li>
+<li><strong>What are React keys for?</strong> Stable identity of list items for correct reconciliation.
+</li>
+<li><strong>useMemo vs useCallback?</strong> Memoize a computed value vs memoize a function reference.
+</li>
+<li><strong>What causes a React re-render?</strong> State change, parent re-render, or context change.
+</li>
+<li><strong>What is server state vs client state?</strong> Data owned by the server and cached on the client vs data that exists only in the UI.
+</li>
+<li><strong>What is normalization?</strong> Storing entities once by ID and referencing them by ID.
+</li>
+<li><strong>What is optimistic UI?</strong> Updating the UI before the server confirms, rolling back on failure.
+</li>
+<li><strong>What is an error boundary?</strong> A component that catches render errors in its subtree and shows a fallback.
+</li>
+<li><strong>preload vs prefetch?</strong> Current page, high priority vs future navigation, low priority.
+</li>
+<li><strong>What is a micro-frontend?</strong> Independently built/deployed parts of a frontend owned by different teams.
+</li>
+<li><strong>What is progressive enhancement?</strong> Building a baseline that works without JS, then enhancing with JS.
+</li>
+<li><strong>What is WCAG AA contrast?</strong> 4.5:1 for normal text, 3:1 for large text and UI components.
+</li>
+<li><strong>What is <code>aria-live</code>?</strong> A region whose updates are announced by screen readers.
+</li>
+<li><strong>What is the difference between <code>defer</code> and <code>async</code>?</strong> Ordered after parsing vs as soon as downloaded.
+</li></ol>
+<h3 id="242-trade-off-questions-argue-both-sides">24.2 Trade-off questions (argue both sides)<a class="heading-anchor" href="#242-trade-off-questions-argue-both-sides" aria-label="Link to section">#</a></h3>
+<ul>
+<li>CSR vs SSR for this page?
+</li>
+<li>Infinite scroll vs pagination?
+</li>
+<li>Redux vs React Query vs Context?
+</li>
+<li>Tailwind vs CSS Modules vs CSS-in-JS?
+</li>
+<li>WebSocket vs SSE vs polling?
+</li>
+<li>Monolith frontend vs micro-frontends?
+</li>
+<li>GraphQL vs REST vs BFF?
+</li>
+<li>Canvas vs SVG vs DOM for rendering?
+</li>
+<li>localStorage vs IndexedDB?
+</li>
+<li>Optimistic vs pessimistic updates?
+</li>
+<li>Native <code>&lt;select&gt;</code>/<code>&lt;dialog&gt;</code> vs custom components?
+</li></ul>
+<h3 id="243-follow-ups-interviewers-ask-after-your-design">24.3 Follow-ups interviewers ask after your design<a class="heading-anchor" href="#243-follow-ups-interviewers-ask-after-your-design" aria-label="Link to section">#</a></h3>
+<ul>
+<li>&quot;The user is on a slow 3G connection. What do they experience?&quot;
+</li>
+<li>&quot;The list has 50,000 items. What changes?&quot;
+</li>
+<li>&quot;The API fails for one widget. What happens to the page?&quot;
+</li>
+<li>&quot;How does this work with a screen reader and keyboard only?&quot;
+</li>
+<li>&quot;Two tabs are open. Are they consistent?&quot;
+</li>
+<li>&quot;How would you make this work offline?&quot;
+</li>
+<li>&quot;How do you measure whether your design is fast in production?&quot;
+</li>
+<li>&quot;What happens when a new version is deployed while users have the app open?&quot;
+</li>
+<li>&quot;How do you prevent XSS here?&quot;
+</li>
+<li>&quot;How would you support RTL languages?&quot;
+</li></ul>
+<h3 id="244-design-x-list-practice-all">24.4 &quot;Design X&quot; list (practice all)<a class="heading-anchor" href="#244-design-x-list-practice-all" aria-label="Link to section">#</a></h3>
+<p>Components: autocomplete, carousel, modal, toast system, data table, file uploader, infinite feed, date picker, nested comments, star rating, tabs, accordion, dropdown menu, rich text editor toolbar, poll widget, progress bar, image cropper. Apps: news feed, chat, Google Docs, e-commerce PLP/PDP/checkout, YouTube/Netflix player, Pinterest/Instagram, Gmail, Airbnb search with map, analytics dashboard, whiteboard/Figma, Google Sheets (virtualized grid + formulas), Spotify web player, Trello/Jira board (drag and drop), calendar (Google Calendar), food delivery tracking page, stock trading dashboard, Twitter compose with mentions.</p>
+<hr>
+          <footer class="chapter-footer">
+            <div class="complete-row">
+              <span>Finished revising this chapter? Track your progress across the guide.</span>
+              <button class="complete-btn" id="complete-chapter-btn" type="button">○ Mark chapter complete</button>
+            </div>
+            <div class="prev-next"><a class="pn-card prev" href="23-technology-decision-guide.html"><span class="pn-label">← Previous</span><span class="pn-title">23. Technology decision guide</span></a><a class="pn-card next" href="25-common-mistakes.html"><span class="pn-label">Next →</span><span class="pn-title">25. Common mistakes</span></a></div>
+          </footer>
+        </article>
+        <aside class="toc" aria-label="On this page"><div class="toc-title">On this page</div><a href="#241-rapid-fire-with-short-answers" class="">24.1 Rapid-fire (with short answers)</a>
+<a href="#242-trade-off-questions-argue-both-sides" class="">24.2 Trade-off questions (argue both sides)</a>
+<a href="#243-follow-ups-interviewers-ask-after-your-design" class="">24.3 Follow-ups interviewers ask after your design</a>
+<a href="#244-design-x-list-practice-all" class="">24.4 &quot;Design X&quot; list (practice all)</a></aside>
+        
+    </main>
+  </div>
+
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/nav.js"></script>
+  <script src="../assets/diagrams.js"></script>
+</body>
+</html>

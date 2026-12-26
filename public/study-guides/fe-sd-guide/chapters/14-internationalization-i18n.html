@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>14. Internationalization (i18n) — Frontend System Design Guide</title>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <script>
+    (function(){
+      var t = localStorage.getItem('fe-sd-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+</head>
+<body data-chapter="14-internationalization-i18n">
+  <div class="reading-progress" id="reading-progress"></div>
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Toggle menu">☰</button>
+    <a class="topbar-brand" href="../index.html">
+      <span class="brand-badge">FE</span>
+      <span>Frontend System Design · SDE-2</span>
+    </a>
+    <div class="topbar-spacer"></div>
+    <button class="search-trigger js-open-search" type="button" aria-label="Search chapters and diagrams">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Search chapters &amp; diagrams...</span>
+      <kbd>/</kbd>
+    </button>
+    <button class="icon-btn" id="theme-toggle" type="button">🌙 Dark</button>
+  </header>
+
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+  <div class="shell">
+    <nav class="sidebar" id="sidebar" aria-label="Chapters"></nav>
+    <main class="main">
+      
+        <article class="article">
+          <div class="chapter-meta">
+            <span class="pill">Chapter 14 of 29</span>
+            <span class="pill pill-muted">Performance, Security &amp; Quality</span>
+            <span class="pill pill-muted">⏱ 2 min read</span>
+            
+          </div>
+          <h1>14. Internationalization (i18n)</h1>
+          <ul>
+<li><strong>Externalize strings</strong> into message files per locale; use ICU message format for plurals and gender (<code>{count, plural, one {# item} other {# items}}</code>). Libraries: FormatJS/react-intl, i18next, Lingui.
+</li>
+<li><strong>Formatting with <code>Intl</code>:</strong> dates (<code>Intl.DateTimeFormat</code>), numbers and currency (<code>Intl.NumberFormat(&#x27;en-IN&#x27;, { style: &#x27;currency&#x27;, currency: &#x27;INR&#x27; })</code> → ₹1,00,000.00), relative time (<code>Intl.RelativeTimeFormat</code>), lists, plural rules, collation for sorting (<code>Intl.Collator</code>).
+</li>
+<li><strong>RTL languages</strong> (Arabic, Hebrew): <code>dir=&quot;rtl&quot;</code>, CSS logical properties (<code>margin-inline-start</code> instead of <code>margin-left</code>), mirror icons where direction matters.
+</li>
+<li><strong>Text expansion:</strong> German or Finnish text can be ~30%+ longer; avoid fixed-width buttons; test with pseudo-localization.
+</li>
+<li><strong>Lazy-load translations</strong> per locale and per route to keep bundles small.
+</li>
+<li><strong>Locale detection:</strong> user setting &gt; URL (<code>/fr/</code>) &gt; <code>Accept-Language</code> &gt; default; make it changeable; persist the choice.
+</li>
+<li><strong>Time zones:</strong> store UTC, display in the user&#x27;s zone (<code>Intl.DateTimeFormat(..., { timeZone })</code>).
+</li>
+<li><strong>SEO for multiple languages:</strong> separate URLs per locale and <code>hreflang</code> tags.
+</li>
+<li>Fonts that support required scripts (Devanagari, CJK) with subsetting.
+</li></ul>
+<p><strong>Q. How would you add Arabic support to an existing app?</strong> Externalize strings, switch layout direction with <code>dir=&quot;rtl&quot;</code>, convert physical CSS properties to logical ones, mirror directional icons, check components (carousels, sliders) for direction assumptions, and test with real content.</p>
+<h3 id="141-i18n-production-bugs-and-fixes">14.1 i18n production bugs and fixes<a class="heading-anchor" href="#141-i18n-production-bugs-and-fixes" aria-label="Link to section">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>Bug</th><th>Root cause</th><th>Fix</th></tr></thead><tbody><tr><td>&quot;1 items&quot; / wrong plurals in Russian, Arabic, Polish</td><td>String concatenation (<code>count + &#x27; items&#x27;</code>)</td><td>ICU plural messages; languages have more than two plural forms</td></tr><tr><td>Broken sentences in German</td><td>Concatenating translated fragments in English word order</td><td>Translate whole sentences with placeholders (<code>&quot;{user} liked {post}&quot;</code>)</td></tr><tr><td>Buttons overflow in German/Finnish</td><td>Fixed widths designed for English</td><td>Flexible layouts, pseudo-localization tests (longer strings)</td></tr><tr><td>Arabic layout mirrored wrongly</td><td>Physical CSS (<code>margin-left</code>, <code>left: 0</code>), icons not mirrored</td><td>Logical properties, <code>dir=&quot;rtl&quot;</code>, mirror directional icons only</td></tr><tr><td>Prices formatted as &quot;1,00,000&quot; for US users or &quot;100,000&quot; for Indian users unexpectedly</td><td>Hard-coded format or locale mismatch</td><td><code>Intl.NumberFormat(userLocale, { style: &#x27;currency&#x27;, currency })</code>; separate locale from currency</td></tr><tr><td>Sorting names wrong (accents, Turkish i)</td><td><code>a &lt; b</code> or <code>localeCompare</code> without locale</td><td><code>Intl.Collator(locale)</code></td></tr><tr><td>Hydration mismatch in dates</td><td>Server formats in UTC/en-US, client in user locale/time zone</td><td>Same locale and time zone on both, or format on the client after mount</td></tr><tr><td>Missing translation crashes a page</td><td>Missing key returns undefined</td><td>Fallback to default locale, CI check for missing keys</td></tr><tr><td>All 40 languages shipped in the main bundle</td><td>Static import of all locale files</td><td>Lazy-load locale bundles per language and route</td></tr></tbody></table></div>
+<hr>
+          <footer class="chapter-footer">
+            <div class="complete-row">
+              <span>Finished revising this chapter? Track your progress across the guide.</span>
+              <button class="complete-btn" id="complete-chapter-btn" type="button">○ Mark chapter complete</button>
+            </div>
+            <div class="prev-next"><a class="pn-card prev" href="13-accessibility-a11y.html"><span class="pn-label">← Previous</span><span class="pn-title">13. Accessibility (a11y)</span></a><a class="pn-card next" href="15-testing-strategy.html"><span class="pn-label">Next →</span><span class="pn-title">15. Testing strategy</span></a></div>
+          </footer>
+        </article>
+        
+        
+    </main>
+  </div>
+
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/nav.js"></script>
+  <script src="../assets/diagrams.js"></script>
+</body>
+</html>

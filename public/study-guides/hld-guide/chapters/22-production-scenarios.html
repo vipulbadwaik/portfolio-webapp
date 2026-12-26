@@ -1,0 +1,938 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>22. Production scenarios — HLD SDE-2 Study Guide</title>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <script>
+    (function(){
+      var t = localStorage.getItem('hld-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+</head>
+<body data-chapter="22-production-scenarios">
+  <div class="reading-progress" id="reading-progress"></div>
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Toggle menu">☰</button>
+    <a class="topbar-brand" href="../index.html">
+      <span class="brand-badge">HLD</span>
+      <span>System Design Guide · SDE-2</span>
+    </a>
+    <div class="topbar-spacer"></div>
+    <button class="search-trigger js-open-search" type="button" aria-label="Search chapters and diagrams">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Search chapters &amp; diagrams...</span>
+      <kbd>/</kbd>
+    </button>
+    <button class="icon-btn" id="theme-toggle" type="button">🌙 Dark</button>
+  </header>
+
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+  <div class="shell">
+    <nav class="sidebar" id="sidebar" aria-label="Chapters"></nav>
+    <main class="main">
+      
+        <article class="article">
+          <div class="chapter-meta">
+            <span class="pill">Chapter 22 of 30</span>
+            <span class="pill pill-muted">Worked Designs &amp; Deep Dives</span>
+            <span class="pill pill-muted">⏱ 34 min read</span>
+            <span class="pill pill-success">⚡ 1 animated diagram</span>
+          </div>
+          <h1>22. Real-life production scenarios</h1>
+          <p>Interviewers at SDE-2 often ask &quot;Tell me how you would handle X in production&quot; or &quot;Your system does Y at 2 AM, what do you do?&quot;. Use the incident framework, then the scenario playbooks.</p>
+<h3 id="221-incident-response-framework">22.1 Incident response framework<a class="heading-anchor" href="#221-incident-response-framework" aria-label="Link to section">#</a></h3>
+<ol>
+<li><strong>Detect:</strong> alerts on SLOs (error rate, latency), dashboards, user reports.
+</li>
+<li><strong>Triage:</strong> how bad is it (severity), how many users, which region or feature. Assign an incident commander and open a channel.
+</li>
+<li><strong>Mitigate first, debug later:</strong> roll back the last deploy, turn off a feature flag, fail over, scale up, shed load, block abusive traffic. The goal is to stop user impact fast.
+</li>
+<li><strong>Investigate:</strong> check what changed (deploys, config, traffic, dependencies), then metrics → traces → logs.
+</li>
+<li><strong>Resolve:</strong> apply the fix and confirm metrics recover.
+</li>
+<li><strong>Postmortem (blameless):</strong> timeline, root cause, impact, what went well, what went wrong, action items with owners (alerts, tests, runbooks, design changes).
+</li></ol>
+<p><strong>First questions to ask in any incident:</strong></p>
+<ul>
+<li>What changed recently? (deploy, config, feature flag, infra, traffic pattern, dependency)
+</li>
+<li>Is it all users or some (region, device, tenant, endpoint)?
+</li>
+<li>Is it errors, latency, or wrong data?
+</li>
+<li>Which dependency is unhealthy (DB, cache, queue, third party)?
+</li></ul>
+<p><strong>Debugging toolbox:</strong> dashboards (golden signals), distributed traces, structured logs with request IDs, DB slow query logs and <code>EXPLAIN</code>, thread dumps and heap dumps, CPU profilers (flame graphs), <code>top</code>, <code>iostat</code>, <code>netstat</code>/<code>ss</code>, Kafka consumer lag metrics.</p>
+<h3 id="222-scenario-playbooks">22.2 Scenario playbooks<a class="heading-anchor" href="#222-scenario-playbooks" aria-label="Link to section">#</a></h3>
+<p>Each scenario: <strong>symptoms → likely causes → how to investigate → immediate mitigation → long-term fix.</strong></p>
+<h4 id="scenario-1-latency-spike-right-after-a-deploy">Scenario 1: Latency spike right after a deploy<a class="heading-anchor" href="#scenario-1-latency-spike-right-after-a-deploy" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Symptoms:</strong> p99 jumps from 200 ms to 2 s, starting at deploy time.
+</li>
+<li><strong>Likely causes:</strong> new slow query or missing index, N+1 queries, removed cache, heavier serialization, a new synchronous call to another service, smaller pool sizes in config.
+</li>
+<li><strong>Investigate:</strong> compare traces before and after for the slowest spans; diff the release; check DB slow query log.
+</li>
+<li><strong>Mitigate:</strong> roll back. Do not debug in production while users suffer.
+</li>
+<li><strong>Long-term:</strong> canary deployments with automatic rollback on SLO regression, performance tests in CI, query review for migrations.
+</li></ul>
+<h4 id="scenario-2-database-cpu-at-100-during-peak">Scenario 2: Database CPU at 100% during peak<a class="heading-anchor" href="#scenario-2-database-cpu-at-100-during-peak" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Symptoms:</strong> slow queries everywhere, timeouts, connection pool waits.
+</li>
+<li><strong>Likely causes:</strong> missing index (full table scans), a new expensive query, traffic spike, cache hit ratio dropped, lock contention, a heavy analytics query on the primary.
+</li>
+<li><strong>Investigate:</strong> top queries by total time (<code>pg_stat_statements</code>, Performance Insights), <code>EXPLAIN ANALYZE</code>, cache hit ratio, active locks.
+</li>
+<li><strong>Mitigate:</strong> kill the runaway query, add the missing index concurrently, route reads to replicas, enable rate limiting or shed non-critical traffic, scale the instance vertically if possible.
+</li>
+<li><strong>Long-term:</strong> query budgets and reviews, caching hot reads, read replicas, move analytics to a warehouse, shard if write-bound.
+</li></ul>
+<h4 id="scenario-3-cache-cluster-goes-down-and-the-db-melts">Scenario 3: Cache cluster goes down and the DB melts<a class="heading-anchor" href="#scenario-3-cache-cluster-goes-down-and-the-db-melts" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Symptoms:</strong> Redis errors, DB QPS jumps 10-50×, DB latency explodes, cascading timeouts.
+</li>
+<li><strong>Likely causes:</strong> Redis node failure or memory full (evictions), network issue, mass key expiry (avalanche).
+</li>
+<li><strong>Mitigate:</strong> restore cache (failover to replica), rate limit DB-bound traffic, serve stale or default responses, turn off expensive features. Warm the cache gradually.
+</li>
+<li><strong>Long-term:</strong> Redis replication with automatic failover (Sentinel/Cluster), TTL jitter, request coalescing (only one request rebuilds a key), circuit breaker around the DB, local in-process cache as a second layer, capacity plan the DB for some cache-miss load.
+</li></ul>
+<h4 id="scenario-4-kafka-consumer-lag-keeps-growing">Scenario 4: Kafka consumer lag keeps growing<a class="heading-anchor" href="#scenario-4-kafka-consumer-lag-keeps-growing" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Symptoms:</strong> events processed minutes or hours late; notifications or dashboards delayed.
+</li>
+<li><strong>Likely causes:</strong> consumers slower than producers (slow downstream DB or API), traffic spike, too few partitions for needed parallelism, one hot partition, poison message causing repeated failures, frequent consumer group rebalances.
+</li>
+<li><strong>Investigate:</strong> lag per partition (one partition or all?), consumer processing time, error logs, rebalance logs.
+</li>
+<li><strong>Mitigate:</strong> scale consumers (up to the number of partitions), skip or DLQ the poison message, batch writes downstream, temporarily drop low-value events.
+</li>
+<li><strong>Long-term:</strong> more partitions planned ahead, better partition keys, DLQ handling, autoscale consumers on lag, idempotent consumers so replays are safe.
+</li></ul>
+<h4 id="scenario-5-customers-charged-twice">Scenario 5: Customers charged twice<a class="heading-anchor" href="#scenario-5-customers-charged-twice" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Symptoms:</strong> support tickets about duplicate payments.
+</li>
+<li><strong>Likely causes:</strong> client or service retried after a timeout and the first call actually succeeded; no idempotency key; webhook processed twice; at-least-once queue without dedupe.
+</li>
+<li><strong>Mitigate:</strong> identify duplicates via ledger and provider reports, refund, pause the affected flow if ongoing.
+</li>
+<li><strong>Long-term:</strong> idempotency keys end to end (client → payment service → provider), unique constraints on <code>(order_id, attempt)</code> or idempotency key, idempotent webhook handling, daily reconciliation with provider settlement files.
+</li></ul>
+<h4 id="scenario-6-flash-sale-traffic-is-50-normal">Scenario 6: Flash sale traffic is 50× normal<a class="heading-anchor" href="#scenario-6-flash-sale-traffic-is-50-normal" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Symptoms:</strong> expected spike at a known time (sale, ticket launch, IPL match).
+</li>
+<li><strong>Plan ahead:</strong> load test at 2× expected peak, pre-scale (autoscaling is too slow for instant spikes), warm caches, put static content on CDN, use a <strong>virtual waiting room</strong> to admit users at a controlled rate, keep inventory counters in Redis with atomic decrements, make order creation async via a queue, disable non-critical features, freeze deploys.
+</li>
+<li><strong>During:</strong> watch golden signals, shed load early with friendly &quot;try again&quot; pages instead of crashing.
+</li>
+<li><strong>After:</strong> reconcile inventory and orders.
+</li></ul>
+<h4 id="scenario-7-memory-leak-pods-restart-every-few-hours">Scenario 7: Memory leak, pods restart every few hours<a class="heading-anchor" href="#scenario-7-memory-leak-pods-restart-every-few-hours" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Symptoms:</strong> memory climbs steadily, OOMKilled pods, latency spikes during GC.
+</li>
+<li><strong>Likely causes:</strong> unbounded in-memory cache or map, listeners never removed, growing queues, connection or thread leaks, large objects kept by ThreadLocals.
+</li>
+<li><strong>Investigate:</strong> heap dump and compare over time (biggest retained objects), GC logs, memory metrics per pod.
+</li>
+<li><strong>Mitigate:</strong> increase memory limit or add more pods temporarily; scheduled restarts as a band-aid.
+</li>
+<li><strong>Long-term:</strong> bounded caches with eviction (Caffeine), fix the leak, memory alerts on trend not only on limit.
+</li></ul>
+<h4 id="scenario-8-connection-pool-exhausted">Scenario 8: Connection pool exhausted<a class="heading-anchor" href="#scenario-8-connection-pool-exhausted" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Symptoms:</strong> &quot;timeout waiting for connection from pool&quot; errors, threads blocked, latency spike, DB itself may look idle.
+</li>
+<li><strong>Likely causes:</strong> slow queries holding connections, connection leaks (not closed in error paths), long transactions with external calls inside, pool too small for concurrency, downstream slowness.
+</li>
+<li><strong>Mitigate:</strong> restart affected instances, kill long-running transactions, increase pool carefully (DB limit!).
+</li>
+<li><strong>Long-term:</strong> never call external services inside a DB transaction, leak detection settings (HikariCP <code>leakDetectionThreshold</code>), query timeouts, right-size pools, PgBouncer.
+</li></ul>
+<h4 id="scenario-9-cascading-failure-from-a-slow-dependency">Scenario 9: Cascading failure from a slow dependency<a class="heading-anchor" href="#scenario-9-cascading-failure-from-a-slow-dependency" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Symptoms:</strong> one downstream service (e.g., recommendations) gets slow, then the whole site becomes slow or down.
+</li>
+<li><strong>Why:</strong> callers wait on it, threads and connections fill up, callers become slow, their callers too.
+</li>
+<li><strong>Mitigate:</strong> disable the call via feature flag, return fallback data.
+</li>
+<li><strong>Long-term:</strong> strict timeouts, circuit breakers, bulkheads (separate thread pools per dependency), async calls where possible, graceful degradation for non-critical features.
+</li></ul>
+<h4 id="scenario-10-replication-lag-shows-users-stale-data">Scenario 10: Replication lag shows users stale data<a class="heading-anchor" href="#scenario-10-replication-lag-shows-users-stale-data" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Symptoms:</strong> user updates profile, refreshes, sees the old value; &quot;order not found&quot; right after placing it.
+</li>
+<li><strong>Likely causes:</strong> reads go to async replicas that are seconds behind (heavy write load, long queries on replica, network).
+</li>
+<li><strong>Mitigate:</strong> route affected reads to the primary.
+</li>
+<li><strong>Long-term:</strong> read-your-writes routing (read from primary for N seconds after a user&#x27;s write, or use a session LSN/version token), monitor and alert on lag, reduce long queries on replicas.
+</li></ul>
+<h4 id="scenario-11-hot-partition-hot-key">Scenario 11: Hot partition / hot key<a class="heading-anchor" href="#scenario-11-hot-partition-hot-key" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Symptoms:</strong> one shard, DynamoDB partition, Redis node, or Kafka partition at 100% while others are idle; throttling errors.
+</li>
+<li><strong>Likely causes:</strong> celebrity user, viral post, poor partition key (date as key, so all of today&#x27;s writes go to one partition), a single counter row updated by everyone.
+</li>
+<li><strong>Mitigate:</strong> cache the hot item locally, rate limit the source, temporarily split the key.
+</li>
+<li><strong>Long-term:</strong> better partition keys (high cardinality), key salting (<code>post123#0..9</code> then aggregate), sharded counters, dedicated handling for celebrities (pull model in feeds).
+</li></ul>
+<h4 id="scenario-12-third-party-provider-is-down-payment-gateway-sms-maps">Scenario 12: Third-party provider is down (payment gateway, SMS, maps)<a class="heading-anchor" href="#scenario-12-third-party-provider-is-down-payment-gateway-sms-maps" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Mitigate:</strong> circuit breaker opens, fail over to a secondary provider, queue requests for later where possible (SMS), show a clear message to users for synchronous flows (payments).
+</li>
+<li><strong>Long-term:</strong> multi-provider strategy with routing by health and cost, provider health metrics, contract SLAs, idempotency for retried calls.
+</li></ul>
+<h4 id="scenario-13-disk-full-on-a-database-or-kafka-broker">Scenario 13: Disk full on a database or Kafka broker<a class="heading-anchor" href="#scenario-13-disk-full-on-a-database-or-kafka-broker" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Symptoms:</strong> writes fail, service crash, replication stops.
+</li>
+<li><strong>Likely causes:</strong> log growth, no retention, WAL not cleaned due to a stuck replication slot, table bloat, backups stored locally.
+</li>
+<li><strong>Mitigate:</strong> expand volume (cloud disks can grow online), delete old logs, reduce retention, drop unused replication slots.
+</li>
+<li><strong>Long-term:</strong> alerts at 70%/85%, retention policies, autoscaling storage, separate volumes for logs.
+</li></ul>
+<h4 id="scenario-14-tls-certificate-expired">Scenario 14: TLS certificate expired<a class="heading-anchor" href="#scenario-14-tls-certificate-expired" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Symptoms:</strong> sudden total failure for clients, &quot;certificate expired&quot; errors.
+</li>
+<li><strong>Mitigate:</strong> renew and deploy the certificate immediately.
+</li>
+<li><strong>Long-term:</strong> automatic renewal (Let&#x27;s Encrypt/ACM), expiry monitoring alerts 30 days ahead, inventory of all certificates including internal mTLS.
+</li></ul>
+<h4 id="scenario-15-retry-storm-after-a-short-outage">Scenario 15: Retry storm after a short outage<a class="heading-anchor" href="#scenario-15-retry-storm-after-a-short-outage" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Symptoms:</strong> a dependency recovers but immediately falls over again under massive traffic.
+</li>
+<li><strong>Why:</strong> all clients retry at once, multiplied at each layer.
+</li>
+<li><strong>Mitigate:</strong> shed load at the edge, open circuit breakers, bring capacity up gradually.
+</li>
+<li><strong>Long-term:</strong> exponential backoff with jitter, retry budgets, retry at one layer only, token-bucket limits on retries.
+</li></ul>
+<h4 id="scenario-16-duplicate-ids-or-out-of-order-events">Scenario 16: Duplicate IDs or out-of-order events<a class="heading-anchor" href="#scenario-16-duplicate-ids-or-out-of-order-events" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Likely causes:</strong> clock moved backwards on a Snowflake ID generator, two instances got the same worker ID, event ordering assumed across Kafka partitions.
+</li>
+<li><strong>Long-term:</strong> detect clock regression and refuse IDs (or wait), assign worker IDs via ZooKeeper/etcd leases, design consumers to handle out-of-order events (version numbers, ignore older versions).
+</li></ul>
+<h4 id="scenario-17-noisy-neighbor-in-a-multi-tenant-system">Scenario 17: Noisy neighbor in a multi-tenant system<a class="heading-anchor" href="#scenario-17-noisy-neighbor-in-a-multi-tenant-system" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Symptoms:</strong> one big tenant&#x27;s import job slows down everyone.
+</li>
+<li><strong>Mitigate:</strong> throttle that tenant, move the job to off-peak.
+</li>
+<li><strong>Long-term:</strong> per-tenant rate limits and quotas, separate queues and worker pools for heavy jobs, move large tenants to dedicated shards.
+</li></ul>
+<h4 id="scenario-18-migrating-1-billion-rows-to-a-new-database-with-no-downtime">Scenario 18: Migrating 1 billion rows to a new database with no downtime<a class="heading-anchor" href="#scenario-18-migrating-1-billion-rows-to-a-new-database-with-no-downtime" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Approach:</strong> CDC or dual writes to the new store, backfill historical data in batches with throttling, shadow reads and compare, gradual read cutover by percentage, then write cutover, keep rollback path. Validate with row counts and checksums.
+</li></ul>
+<h4 id="scenario-19-full-region-outage">Scenario 19: Full region outage<a class="heading-anchor" href="#scenario-19-full-region-outage" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Mitigate:</strong> fail over DNS / global LB to the healthy region, promote replica databases, scale up the surviving region, communicate status.
+</li>
+<li><strong>Long-term:</strong> practise failover drills, keep enough capacity headroom in each region, decide RPO/RTO up front, avoid hidden cross-region dependencies (e.g., a config service only in one region).
+</li></ul>
+<h4 id="scenario-20-search-results-or-caches-show-deleted-or-old-data">Scenario 20: Search results or caches show deleted or old data<a class="heading-anchor" href="#scenario-20-search-results-or-caches-show-deleted-or-old-data" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Likely causes:</strong> CDC/indexer pipeline lag or failure, missed invalidation events, long TTLs.
+</li>
+<li><strong>Long-term:</strong> monitor pipeline lag, periodic full reconciliation jobs, versioned updates (ignore older versions), invalidate by event with TTL as a safety net.
+</li></ul>
+<h3 id="223-production-readiness-checklist-say-this-at-the-end-of-a-design">22.3 Production readiness checklist (say this at the end of a design)<a class="heading-anchor" href="#223-production-readiness-checklist-say-this-at-the-end-of-a-design" aria-label="Link to section">#</a></h3>
+<ul>
+<li class="checklist-item"><input type="checkbox" data-check-id="22-production-scenarios-c1"><span>SLOs defined, alerts on SLO burn rate</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="22-production-scenarios-c2"><span>Dashboards for golden signals per service</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="22-production-scenarios-c3"><span>Timeouts, retries with backoff, circuit breakers on all remote calls</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="22-production-scenarios-c4"><span>Idempotency on writes that can be retried</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="22-production-scenarios-c5"><span>Rate limiting and load shedding</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="22-production-scenarios-c6"><span>Redundancy across zones; no single point of failure</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="22-production-scenarios-c7"><span>Backups tested by restoring; RPO/RTO documented</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="22-production-scenarios-c8"><span>Canary or blue-green deploys with fast rollback; feature flags</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="22-production-scenarios-c9"><span>Runbooks for common alerts</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="22-production-scenarios-c10"><span>Capacity plan with headroom; load tested</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="22-production-scenarios-c11"><span>Security: auth, encryption, secrets management, audit logs</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="22-production-scenarios-c12"><span>Data retention and deletion policies</span>
+</li></ul>
+<h3 id="224-production-interview-questions">22.4 Production interview questions<a class="heading-anchor" href="#224-production-interview-questions" aria-label="Link to section">#</a></h3>
+<p><strong>Q1. Tell me about a production incident you handled.</strong> Use STAR: situation (what broke, impact), task (your role), action (how you detected, mitigated, found root cause), result (recovery time, metrics) plus the follow-up actions you drove. Mention numbers and what you changed so it would not repeat.</p>
+<p><strong>Q2. Your API p99 doubled but averages look fine. How do you investigate?</strong> Look at traces for slow requests, group by endpoint, host, region, and tenant. Check GC pauses, a single slow instance or AZ, a slow dependency span, lock contention, or a subset of heavy requests.</p>
+<p><strong>Q3. How do you roll out a risky change safely?</strong> Feature flag, deploy dark, enable for internal users, canary to 1-5% with automatic SLO comparison, ramp gradually, keep instant rollback.</p>
+<p><strong>Q4. How do you know your backups work?</strong> Regularly restore them into a test environment and verify data. Untested backups are not backups.</p>
+<p><strong>Q5. What alerts would you set for a new service?</strong> Error rate and latency against SLO (burn-rate alerts), saturation (CPU, memory, connection pool, queue depth, consumer lag), dependency health, and business metrics (orders per minute dropping to zero). Avoid noisy alerts that do not need action.</p>
+<h3 id="225-traffic-abuse-and-overload-scenario-questions">22.5 Traffic, abuse, and overload scenario questions<a class="heading-anchor" href="#225-traffic-abuse-and-overload-scenario-questions" aria-label="Link to section">#</a></h3>
+<p>These are asked as &quot;A user is calling your API 100 times per minute, what do you do?&quot; or &quot;Your server keeps crashing under load, how do you handle it?&quot;. Answer in three layers: <strong>immediate action → short-term fix → long-term design.</strong> Always first ask: is this traffic <strong>legitimate or abusive</strong>, and is it <strong>one client or everyone</strong>?</p>
+<h4 id="2251-the-layered-defense-model-draw-this">22.5.1 The layered defense model (draw this)<a class="heading-anchor" href="#2251-the-layered-defense-model-draw-this" aria-label="Link to section">#</a></h4>
+<div class="diagram-mount" data-spec="{&quot;type&quot;: &quot;arch&quot;, &quot;title&quot;: &quot;6-Layer Traffic, Abuse &amp; Overload Defense&quot;, &quot;nodeW&quot;: 340, &quot;rowGap&quot;: 30, &quot;nodes&quot;: [{&quot;id&quot;: &quot;n0&quot;, &quot;label&quot;: &quot;Internet Traffic&quot;, &quot;role&quot;: &quot;client&quot;, &quot;col&quot;: 0, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;n1&quot;, &quot;label&quot;: &quot;① Edge: CDN + WAF + DDoS&quot;, &quot;sub&quot;: &quot;Anycast absorbs floods, IP/geo/bot rules, CAPTCHA&quot;, &quot;role&quot;: &quot;edge&quot;, &quot;col&quot;: 0, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;n2&quot;, &quot;label&quot;: &quot;② Load Balancer / Nginx&quot;, &quot;sub&quot;: &quot;Conn limits, body size limits, timeouts, per-IP limits&quot;, &quot;role&quot;: &quot;edge&quot;, &quot;col&quot;: 0, &quot;row&quot;: 2}, {&quot;id&quot;: &quot;n3&quot;, &quot;label&quot;: &quot;③ API Gateway&quot;, &quot;sub&quot;: &quot;Auth, per-user / API-key / plan quotas (Redis)&quot;, &quot;role&quot;: &quot;service&quot;, &quot;col&quot;: 0, &quot;row&quot;: 3}, {&quot;id&quot;: &quot;n4&quot;, &quot;label&quot;: &quot;④ Services&quot;, &quot;sub&quot;: &quot;Concurrency caps, load shedding, CBs, bulkheads&quot;, &quot;role&quot;: &quot;worker&quot;, &quot;col&quot;: 0, &quot;row&quot;: 4}, {&quot;id&quot;: &quot;n5&quot;, &quot;label&quot;: &quot;⑤ Data Layer&quot;, &quot;sub&quot;: &quot;Caches, read replicas, conn pools, query timeouts&quot;, &quot;role&quot;: &quot;db&quot;, &quot;col&quot;: 0, &quot;row&quot;: 5}, {&quot;id&quot;: &quot;n6&quot;, &quot;label&quot;: &quot;⑥ Async Buffers&quot;, &quot;sub&quot;: &quot;Queues absorb spikes; workers drain at safe rate&quot;, &quot;role&quot;: &quot;queue&quot;, &quot;col&quot;: 0, &quot;row&quot;: 6}], &quot;edges&quot;: [{&quot;from&quot;: &quot;n0&quot;, &quot;to&quot;: &quot;n1&quot;}, {&quot;from&quot;: &quot;n1&quot;, &quot;to&quot;: &quot;n2&quot;}, {&quot;from&quot;: &quot;n2&quot;, &quot;to&quot;: &quot;n3&quot;}, {&quot;from&quot;: &quot;n3&quot;, &quot;to&quot;: &quot;n4&quot;}, {&quot;from&quot;: &quot;n4&quot;, &quot;to&quot;: &quot;n5&quot;}, {&quot;from&quot;: &quot;n5&quot;, &quot;to&quot;: &quot;n6&quot;}], &quot;steps&quot;: [{&quot;nodes&quot;: [&quot;n0&quot;, &quot;n1&quot;, &quot;n2&quot;], &quot;edges&quot;: [0, 1], &quot;text&quot;: &quot;Stop floods and malformed payloads at the CDN/WAF and load balancer.&quot;}, {&quot;nodes&quot;: [&quot;n3&quot;, &quot;n4&quot;], &quot;edges&quot;: [2, 3], &quot;text&quot;: &quot;Enforce fair quotas at the gateway and protect threads with bulkheads and load shedding.&quot;}, {&quot;nodes&quot;: [&quot;n5&quot;, &quot;n6&quot;], &quot;edges&quot;: [4, 5], &quot;text&quot;: &quot;Shield databases with caches/pools and absorb spikes smoothly with async queues.&quot;}]}" data-ascii="Internet
+  │  ① Edge: CDN + WAF + DDoS protection (anycast absorbs floods, IP/geo/bot rules, CAPTCHA)
+  ▼
+  │  ② Load balancer / Nginx: connection limits, request size limits, timeouts, per-IP rate limits
+  ▼
+  │  ③ API gateway: auth, per-user / API-key / plan rate limits and quotas (Redis-backed)
+  ▼
+  │  ④ Services: concurrency limits, load shedding, timeouts, circuit breakers, bulkheads
+  ▼
+  │  ⑤ Data layer: caches, read replicas, connection pools, query timeouts
+  ▼
+  │  ⑥ Async buffers: queues absorb spikes; workers process at a safe rate"></div>
+<p>Each layer drops bad or excess traffic as early (and cheaply) as possible.</p>
+<h4 id="scenario-a-a-user-is-firing-your-api-100-times-per-minute">Scenario A: A user is firing your API 100 times per minute<a class="heading-anchor" href="#scenario-a-a-user-is-firing-your-api-100-times-per-minute" aria-label="Link to section">#</a></h4>
+<p><strong>Clarify first:</strong> What is the allowed rate? Is 100/min normal for this API (a dashboard that auto-refreshes) or abnormal? Is it a logged-in user, an API key, or an anonymous IP? Is it a bug in our own client?</p>
+<p><strong>If it exceeds the policy (say the limit is 60/min):</strong></p>
+<ol>
+<li><strong>Rate limit per user/API key</strong> at the API gateway with a token bucket (e.g., 60/min, burst 10). Requests over the limit get <code>429 Too Many Requests</code> with <code>Retry-After</code>.
+</li>
+<li>Return <code>RateLimit-Remaining</code> headers so well-behaved clients slow down before hitting the limit.
+</li>
+<li>If the client keeps hammering after <code>429</code>s, <strong>escalate</strong>: temporary block (e.g., 15 minutes), CAPTCHA/challenge for web traffic, or suspend the API key and notify the owner.
+</li>
+<li>Log and alert on repeated offenders; feed into abuse detection.
+</li></ol>
+<p><strong>If it is legitimate but heavy:</strong></p>
+<ul>
+<li>Check <strong>why</strong> it calls so often: polling for updates? Offer <strong>webhooks, SSE, or WebSocket</strong> instead of polling, or a <strong>batch endpoint</strong> (<code>GET /items?ids=1,2,3</code> instead of 100 calls).
+</li>
+<li><strong>Cache</strong> responses (<code>Cache-Control</code>, <code>ETag</code> → <code>304</code>) so repeated calls are cheap.
+</li>
+<li>Offer a <strong>higher plan</strong> with a bigger limit.
+</li></ul>
+<p><strong>If it is our own app with a bug (retry loop, polling too fast):</strong></p>
+<ul>
+<li>Server: rate limit to protect the backend; use <strong>remote config / feature flag</strong> to change the client&#x27;s polling interval; force-upgrade the broken version if needed.
+</li>
+<li>Client: fix with exponential backoff and jitter, honor <code>Retry-After</code>.
+</li></ul>
+<p><strong>What to say:</strong> &quot;100 requests per minute from one user is about 1.7 req/s, which a single server easily handles. The concern is fairness and abuse, so I would enforce a per-user token bucket at the gateway, return 429 with Retry-After, and look at whether polling can be replaced with push or caching.&quot;</p>
+<h4 id="scenario-b-one-client-sends-10000-requests-per-second-and-the-server-is-about-to-crash">Scenario B: One client sends 10,000 requests per second and the server is about to crash<a class="heading-anchor" href="#scenario-b-one-client-sends-10000-requests-per-second-and-the-server-is-about-to-crash" aria-label="Link to section">#</a></h4>
+<p><strong>Immediate</strong></p>
+<ul>
+<li><strong>Block or throttle at the edge</strong> (WAF rule for that IP / API key / user agent) so the traffic never reaches app servers.
+</li>
+<li>If it is an API key, <strong>revoke or suspend</strong> it.
+</li>
+<li>Make sure the app keeps serving others: load shedding for the attacker&#x27;s requests, autoscale if needed.
+</li></ul>
+<p><strong>Short-term</strong></p>
+<ul>
+<li>Add per-IP and per-key rate limits at the edge and gateway; connection limits at Nginx (<code>limit_conn</code>).
+</li></ul>
+<p><strong>Long-term</strong></p>
+<ul>
+<li>Layered rate limits (22.5.1), bot detection, anomaly alerts (&quot;one key &gt; 10× its normal rate&quot;), per-key quotas.
+</li></ul>
+<h4 id="scenario-c-the-server-keeps-crashing-during-a-legitimate-traffic-spike">Scenario C: The server keeps crashing during a legitimate traffic spike<a class="heading-anchor" href="#scenario-c-the-server-keeps-crashing-during-a-legitimate-traffic-spike" aria-label="Link to section">#</a></h4>
+<p>Example: a marketing push, a viral post, or 8 PM sale traffic goes 10× above normal.</p>
+<p><strong>Why servers crash:</strong> threads/connections exhausted, memory (OOM) from queued requests, DB connection pool exhaustion, CPU saturation causing timeouts, a slow dependency making requests pile up, and retries multiplying the load.</p>
+<p><strong>Immediate</strong></p>
+<ul>
+<li><strong>Scale out</strong> app servers (autoscaling, or manually raise min instances).
+</li>
+<li><strong>Load shedding:</strong> reject low-priority requests early (<code>503</code> + <code>Retry-After</code>) to keep critical paths (checkout, login) alive.
+</li>
+<li><strong>Graceful degradation:</strong> turn off non-critical features via feature flags (recommendations, reviews, personalized banners); serve cached or static versions of popular pages.
+</li>
+<li><strong>Rate limit</strong> per user so a few heavy users cannot consume everything.
+</li>
+<li>Protect the DB: increase cache TTLs, route reads to replicas, stop heavy background jobs.
+</li></ul>
+<p><strong>Short-term</strong></p>
+<ul>
+<li>Add <strong>concurrency limits</strong> per endpoint and <strong>timeouts</strong> on every dependency so requests fail fast instead of piling up.
+</li>
+<li><strong>Circuit breakers</strong> around slow dependencies.
+</li>
+<li>Move slow work (emails, reports, image processing) <strong>behind a queue</strong> so the request returns quickly and workers process at a safe rate.
+</li></ul>
+<p><strong>Long-term</strong></p>
+<ul>
+<li>Load test to know the breaking point; capacity plan with headroom; <strong>pre-scale</strong> before known events (autoscaling reacts in minutes, spikes happen in seconds).
+</li>
+<li>CDN for static and cacheable content; multi-layer caching.
+</li>
+<li><strong>Virtual waiting room</strong> for extreme events (ticket launches, flash sales).
+</li>
+<li>Stateless services so scaling is easy; bulkheads between features.
+</li></ul>
+<p><strong>What to say:</strong> &quot;First keep the system alive: scale out, shed low-priority traffic, and degrade non-critical features. Then make it fail gracefully next time with timeouts, concurrency limits, circuit breakers, queues, and caching. Finally, capacity plan and pre-scale for known peaks.&quot;</p>
+<h4 id="scenario-d-ddos-attack-from-thousands-of-ips">Scenario D: DDoS attack from thousands of IPs<a class="heading-anchor" href="#scenario-d-ddos-attack-from-thousands-of-ips" aria-label="Link to section">#</a></h4>
+<ul>
+<li>Per-IP limits alone do not work (each IP sends little). Defense must be at the <strong>edge</strong>:
+<ul>
+<li>CDN / DDoS protection with <strong>anycast</strong> to absorb volume (Cloudflare, AWS Shield + CloudFront, Akamai).
+</li>
+<li><strong>WAF rules:</strong> block known bad bots, signatures, suspicious user agents, unexpected countries (geo-blocking) if your users are local.
+</li>
+<li><strong>Challenges</strong> (JavaScript challenge, CAPTCHA) for suspicious traffic.
+</li>
+<li>Rate limits by <strong>ASN / subnet</strong>, by fingerprint (TLS fingerprint like JA3/JA4), and by behavior.
+</li>
+<li>SYN flood protection (SYN cookies) at the network layer; providers handle most L3/L4 floods.
+</li></ul>
+</li>
+<li>Hide the origin: only accept traffic from the CDN&#x27;s IP ranges.
+</li>
+<li>Serve cached pages for anonymous users so the origin sees little load.
+</li>
+<li><strong>Types:</strong> volumetric (L3/L4 floods, handled by provider), protocol (SYN floods), application-layer (L7 HTTP floods hitting expensive endpoints, needs WAF + rate limiting + caching).
+</li></ul>
+<h4 id="scenario-e-brute-force-or-credential-stuffing-on-the-login-api">Scenario E: Brute-force or credential-stuffing on the login API<a class="heading-anchor" href="#scenario-e-brute-force-or-credential-stuffing-on-the-login-api" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Limit per account:</strong> e.g., 5 failed attempts → increasing delay or temporary lock (careful: attackers can lock out real users, so prefer delays and step-up checks over hard locks).
+</li>
+<li><strong>Limit per IP / subnet / device:</strong> stops one source trying many accounts.
+</li>
+<li><strong>Global anomaly detection:</strong> sudden spike in failed logins across many accounts = credential stuffing.
+</li>
+<li><strong>CAPTCHA</strong> after a few failures; <strong>MFA</strong>; check passwords against breached-password lists.
+</li>
+<li>Return the same generic error for &quot;wrong user&quot; and &quot;wrong password&quot; to avoid account enumeration.
+</li>
+<li><strong>Fail closed</strong> for this limiter if Redis is down (or use a strict local fallback).
+</li></ul>
+<h4 id="scenario-f-otp-sms-abuse-sms-pumping-fraud">Scenario F: OTP / SMS abuse (SMS pumping fraud)<a class="heading-anchor" href="#scenario-f-otp-sms-abuse-sms-pumping-fraud" aria-label="Link to section">#</a></h4>
+<p>Attackers trigger thousands of OTP SMS to premium numbers, costing you money.</p>
+<ul>
+<li>Limits <strong>per phone number</strong> (e.g., 3 OTPs per 10 minutes, 10 per day), <strong>per IP</strong>, <strong>per device</strong>, and <strong>per country prefix</strong>.
+</li>
+<li><strong>Global spend cap</strong> per hour on the SMS provider with alerts.
+</li>
+<li>CAPTCHA before sending OTPs; block or require review for high-risk country codes you do not serve.
+</li>
+<li>Exponential cooldown between resend requests (&quot;Resend in 30 s, 60 s, 120 s&quot;).
+</li>
+<li>Monitor conversion rate (OTP sent vs verified); a drop signals fraud.
+</li></ul>
+<h4 id="scenario-g-a-scraper-is-crawling-all-your-product-pages">Scenario G: A scraper is crawling all your product pages<a class="heading-anchor" href="#scenario-g-a-scraper-is-crawling-all-your-product-pages" aria-label="Link to section">#</a></h4>
+<ul>
+<li>Rate limit per IP/ASN at the edge; bot management (behavioral signals, fingerprints).
+</li>
+<li>Serve product pages from cache/CDN so scraping costs little.
+</li>
+<li>Require login or API keys for bulk data; offer an official API with quotas.
+</li>
+<li>Honeypot links invisible to humans; block clients that follow them.
+</li>
+<li>Legal terms and <code>robots.txt</code> for well-behaved bots.
+</li></ul>
+<h4 id="scenario-h-an-expensive-endpoint-search-report-export-overloads-the-database">Scenario H: An expensive endpoint (search, report, export) overloads the database<a class="heading-anchor" href="#scenario-h-an-expensive-endpoint-search-report-export-overloads-the-database" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Cost-based limits:</strong> each call consumes more tokens than a cheap call.
+</li>
+<li><strong>Concurrency limit</strong> for that endpoint (e.g., max 20 in flight per service instance; extras get <code>429</code>/<code>503</code>).
+</li>
+<li>Make heavy work <strong>asynchronous</strong>: <code>202 Accepted</code> + job ID, process via queue, notify when done.
+</li>
+<li>Cache popular results; add DB indexes; move reporting to a read replica or warehouse.
+</li>
+<li>Query timeouts so one bad query cannot run for minutes.
+</li></ul>
+<h4 id="scenario-i-one-tenant-api-key-uses-all-the-capacity-noisy-neighbor">Scenario I: One tenant / API key uses all the capacity (noisy neighbor)<a class="heading-anchor" href="#scenario-i-one-tenant-api-key-uses-all-the-capacity-noisy-neighbor" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Per-tenant quotas and rate limits</strong>, tiered by plan.
+</li>
+<li><strong>Fair queuing:</strong> separate queues per tenant or weighted round robin between tenants in workers.
+</li>
+<li><strong>Bulkheads:</strong> dedicated worker pools or shards for the largest tenants.
+</li>
+<li>Alert when a tenant&#x27;s usage jumps far above its normal pattern.
+</li></ul>
+<h4 id="scenario-j-after-a-new-app-release-every-client-goes-into-an-infinite-retry-loop">Scenario J: After a new app release, every client goes into an infinite retry loop<a class="heading-anchor" href="#scenario-j-after-a-new-app-release-every-client-goes-into-an-infinite-retry-loop" aria-label="Link to section">#</a></h4>
+<ul>
+<li>The load looks like a DDoS from your own users.
+</li>
+<li><strong>Immediate:</strong> rate limit per user/device; return <code>Retry-After</code>; use a <strong>remote kill switch / remote config</strong> to stop the broken feature; force-upgrade the bad version if necessary.
+</li>
+<li><strong>Long-term:</strong> SDK-level exponential backoff with jitter and max retries; retry budgets; staged rollouts of app versions (1% → 10% → 100%) with monitoring.
+</li></ul>
+<h4 id="scenario-k-after-an-outage-all-clients-reconnect-at-once-thundering-herd">Scenario K: After an outage, all clients reconnect at once (thundering herd)<a class="heading-anchor" href="#scenario-k-after-an-outage-all-clients-reconnect-at-once-thundering-herd" aria-label="Link to section">#</a></h4>
+<ul>
+<li>Millions of WebSocket clients or retries hit the service at the same second and crash it again.
+</li>
+<li>Clients: <strong>reconnect with exponential backoff plus random jitter</strong>.
+</li>
+<li>Server: <strong>admission control</strong> (accept N new connections per second per instance), LB connection rate limits, bring capacity back gradually, warm caches before taking traffic.
+</li></ul>
+<h4 id="scenario-l-1-million-users-arrive-at-1200-for-a-flash-sale-or-ticket-launch">Scenario L: 1 million users arrive at 12:00 for a flash sale or ticket launch<a class="heading-anchor" href="#scenario-l-1-million-users-arrive-at-1200-for-a-flash-sale-or-ticket-launch" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Virtual waiting room</strong> at the edge: users get a queue position and are admitted at a rate the backend can handle (e.g., 5,000/min). Admitted users get a signed token checked by the gateway.
+</li>
+<li>Inventory counts in Redis with atomic decrements; orders queued and processed asynchronously.
+</li>
+<li>Pre-scale; static content and product pages on CDN; strict per-user limits and bot detection (one person, one queue spot).
+</li></ul>
+<h4 id="scenario-m-the-rate-limiter-itself-redis-goes-down">Scenario M: The rate limiter itself (Redis) goes down<a class="heading-anchor" href="#scenario-m-the-rate-limiter-itself-redis-goes-down" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Fail open</strong> for general APIs with a <strong>local in-memory fallback limiter</strong> per gateway (limit divided by number of gateways), so the product keeps working with approximate limits.
+</li>
+<li><strong>Fail closed</strong> (or strict local limits) for security-sensitive endpoints: login, OTP, password reset, payments.
+</li>
+<li>Circuit breaker around Redis so calls do not wait on timeouts; alert immediately; Redis replication and automatic failover.
+</li></ul>
+<h4 id="scenario-n-users-behind-the-same-officemobile-carrier-ip-get-blocked">Scenario N: Users behind the same office/mobile-carrier IP get blocked<a class="heading-anchor" href="#scenario-n-users-behind-the-same-officemobile-carrier-ip-get-blocked" aria-label="Link to section">#</a></h4>
+<ul>
+<li>Many users share one public IP (NAT, CGNAT on mobile networks).
+</li>
+<li>Prefer keys based on <strong>user ID / API key / device</strong> for authenticated traffic.
+</li>
+<li>Keep IP limits high and use them mainly for anonymous endpoints and floods.
+</li>
+<li>Allow-list known corporate partner IP ranges; use behavior signals instead of IP alone.
+</li></ul>
+<h4 id="scenario-o-a-partner-needs-10-their-normal-limit-for-a-one-day-event">Scenario O: A partner needs 10× their normal limit for a one-day event<a class="heading-anchor" href="#scenario-o-a-partner-needs-10-their-normal-limit-for-a-one-day-event" aria-label="Link to section">#</a></h4>
+<ul>
+<li>Rules are config, not code: add a <strong>temporary override</strong> for that API key with an expiry.
+</li>
+<li>Check capacity first (can the backend handle it?), maybe give a dedicated pool or schedule off-peak.
+</li></ul>
+<h4 id="scenario-p-you-call-a-third-party-api-limited-to-100-reqs-from-50-servers">Scenario P: You call a third-party API limited to 100 req/s from 50 servers<a class="heading-anchor" href="#scenario-p-you-call-a-third-party-api-limited-to-100-reqs-from-50-servers" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Outbound rate limiting:</strong> a shared token bucket in Redis that every server draws from before calling; or route calls through a <strong>queue</strong> with workers that send at most 100 req/s in total.
+</li>
+<li>Handle the provider&#x27;s <code>429</code> with backoff and <code>Retry-After</code>; circuit breaker if they are down.
+</li>
+<li>Cache responses where allowed; batch requests if the API supports it.
+</li></ul>
+<h4 id="scenario-q-server-crashes-with-out-of-memory-from-huge-requests-or-slow-clients">Scenario Q: Server crashes with out-of-memory from huge requests or slow clients<a class="heading-anchor" href="#scenario-q-server-crashes-with-out-of-memory-from-huge-requests-or-slow-clients" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Request size limits</strong> (Nginx <code>client_max_body_size</code>, gateway payload limits) → <code>413 Payload Too Large</code>.
+</li>
+<li><strong>Timeouts</strong> for reading headers and bodies (protect against <strong>Slowloris</strong>, where clients send data extremely slowly to hold connections open): <code>client_header_timeout</code>, <code>client_body_timeout</code>, <code>keepalive_timeout</code>.
+</li>
+<li>Stream large uploads directly to object storage with pre-signed URLs instead of through app servers.
+</li>
+<li>Pagination limits (<code>limit</code> max 100) so one request cannot ask for a million rows.
+</li></ul>
+<h4 id="scenario-r-an-api-key-was-leaked-and-is-being-abused">Scenario R: An API key was leaked and is being abused<a class="heading-anchor" href="#scenario-r-an-api-key-was-leaked-and-is-being-abused" aria-label="Link to section">#</a></h4>
+<ul>
+<li>Detect: unusual traffic pattern, new geographies, spike in usage.
+</li>
+<li>Revoke and rotate the key; notify the owner.
+</li>
+<li>Prevention: per-key limits and quotas, IP allow-lists for server keys, scoped keys with least privilege, short-lived tokens (OAuth) instead of permanent keys, secret scanning in repos.
+</li></ul>
+<h4 id="scenario-s-how-do-you-tell-a-legitimate-spike-from-an-attack">Scenario S: How do you tell a legitimate spike from an attack?<a class="heading-anchor" href="#scenario-s-how-do-you-tell-a-legitimate-spike-from-an-attack" aria-label="Link to section">#</a></h4>
+<div class="table-wrap"><table><thead><tr><th>Signal</th><th>Legitimate spike</th><th>Attack / abuse</th></tr></thead><tbody><tr><td>Traffic source</td><td>Many real users, normal geography</td><td>Few IPs/ASNs, data centers, unusual countries</td></tr><tr><td>Behavior</td><td>Normal user journeys (browse → cart → pay)</td><td>Same endpoint hammered, no normal navigation</td></tr><tr><td>Conversion</td><td>Orders/sign-ups rise with traffic</td><td>Traffic up, conversions flat</td></tr><tr><td>Timing</td><td>Matches a campaign, event, or news</td><td>Sudden, unexplained</td></tr><tr><td>Clients</td><td>Real browsers/app versions</td><td>Scripted user agents, missing headers, odd TLS fingerprints</td></tr></tbody></table></div>
+<p>Treat legitimate spikes with scaling, caching, and degradation; treat attacks with blocking, challenges, and limits at the edge.</p>
+<h4 id="2252-quick-answer-template-for-any-overload-question">22.5.2 Quick-answer template for any overload question<a class="heading-anchor" href="#2252-quick-answer-template-for-any-overload-question" aria-label="Link to section">#</a></h4>
+<ol>
+<li><strong>Clarify:</strong> one client or everyone? Legit or abusive? Which endpoint? Current limits?
+</li>
+<li><strong>Protect now:</strong> block/limit at the edge, shed load, scale out, degrade non-critical features.
+</li>
+<li><strong>Fix the cause:</strong> rate limits by the right key, timeouts, concurrency limits, circuit breakers, caching, queues.
+</li>
+<li><strong>Prevent:</strong> layered defenses, capacity planning, load tests, pre-scaling, alerts on anomalies, client backoff with jitter.
+</li>
+<li><strong>Communicate:</strong> <code>429</code>/<code>503</code> with <code>Retry-After</code>, status page, notify affected customers.
+</li></ol>
+<h4 id="2253-more-practice-questions-answer-them-out-loud">22.5.3 More practice questions (answer them out loud)<a class="heading-anchor" href="#2253-more-practice-questions-answer-them-out-loud" aria-label="Link to section">#</a></h4>
+<ol>
+<li>Your login endpoint gets 50,000 failed attempts per minute across 10,000 accounts. What do you do?
+</li>
+<li>A free-tier user found a way to call your search API 20 times per second. How do you stop it without hurting paid users?
+</li>
+<li>Your mobile app polls <code>/notifications</code> every 2 seconds for 5M users. The backend is struggling. How do you fix it?
+</li>
+<li>Your SMS bill jumped 20× overnight. How do you investigate and stop it?
+</li>
+<li>During a cricket final, your score API gets 2M requests per second. How do you serve it?
+</li>
+<li>Your API gateway&#x27;s Redis is at 100% CPU because of rate limit checks. What do you change?
+</li>
+<li>One customer&#x27;s webhook endpoint is slow, and your webhook workers are all stuck waiting on it. What do you do?
+</li>
+<li>Your service crashes every time a downstream payment provider becomes slow. How do you redesign it?
+</li>
+<li>How would you rate limit a GraphQL API where one query can be cheap or extremely expensive? (Hint: query cost analysis and depth limits, with token cost per query.)
+</li>
+<li>How do you apply a global limit of 1,000 requests per minute for an API key used from three regions?
+</li></ol>
+<p><strong>Short answers</strong></p>
+<ol>
+<li>Credential stuffing: per-IP/ASN limits, CAPTCHA after failures, global anomaly alerts, breached-password checks, MFA, fail-closed limiter, consider temporarily challenging all logins.
+</li>
+<li>Per-API-key token bucket by plan at the gateway, weighted cost for search, concurrency limit, <code>429</code> with upgrade message.
+</li>
+<li>Replace polling with push (SSE/WebSocket for foreground, APNs/FCM for background) or poll with <code>ETag</code>/<code>304</code> and a longer interval controlled by remote config.
+</li>
+<li>Check sends per number/country/IP, find abused endpoint, add per-phone/IP/device limits, spend cap, CAPTCHA, block unused country codes.
+</li>
+<li>CDN-cached JSON with a 1-3 s TTL (or SSE fan-out from edge), origin sees only a few requests per second per edge location.
+</li>
+<li>Local pre-check buckets with periodic sync, fewer rules per request, combine checks in one Lua script, shard Redis more, move coarse IP limits to the edge.
+</li>
+<li>Per-endpoint concurrency limits and timeouts, circuit breaker per customer endpoint, separate queues per customer, retries with backoff.
+</li>
+<li>Timeouts, circuit breaker, bulkhead thread pool for the provider, async payment confirmation via queue/webhook, secondary provider.
+</li>
+<li>Assign cost per field/resolver, compute query cost before execution, limit depth and complexity, charge tokens by cost.
+</li>
+<li>Per-region share (e.g., 400/400/200 by traffic), or home-region routing for the key, or async counter sync between regions with small over-allowance.
+</li></ol>
+<h3 id="226-scaling-and-performance-scenario-questions">22.6 Scaling and performance scenario questions<a class="heading-anchor" href="#226-scaling-and-performance-scenario-questions" aria-label="Link to section">#</a></h3>
+<p>These are asked as &quot;Your users grew 10×, and DB latency went from 20 ms to 2 s. What do you do?&quot;. The interviewer wants to see a <strong>calm, structured approach</strong>: find where the time goes, stop the bleeding, fix the cause, then scale the design.</p>
+<h4 id="2261-the-universal-approach">22.6.1 The universal approach<a class="heading-anchor" href="#2261-the-universal-approach" aria-label="Link to section">#</a></h4>
+<ol>
+<li><strong>Clarify and quantify:</strong> which metric (p50 or p99?), which endpoints, since when, reads or writes, all users or some, what changed (traffic, deploy, data size, config)?
+</li>
+<li><strong>Find the bottleneck</strong> with the <strong>USE method</strong> for each resource (Utilization, Saturation, Errors): CPU, memory, disk I/O, network, connections, locks, queues. Follow a slow request through <strong>traces</strong> to the slowest span.
+</li>
+<li><strong>Mitigate now</strong> (minutes): shed or rate-limit load, scale out, turn off non-critical features, kill runaway queries, roll back recent changes.
+</li>
+<li><strong>Fix the root cause</strong> (hours to days): indexes, query fixes, caching, connection pooling, read replicas.
+</li>
+<li><strong>Redesign for growth</strong> (weeks): partitioning, sharding, async processing, CQRS, a better data store for the access pattern.
+</li>
+<li><strong>Prevent:</strong> load tests, capacity planning, alerts on saturation, query review.
+</li></ol>
+<p><strong>Little&#x27;s Law (useful to explain pile-ups):</strong> requests in flight = arrival rate × latency. At 1,000 req/s and 20 ms, about 20 requests are in flight. At 2 s, there are 2,000 in flight. That is why pools, threads, and memory run out, and why latency problems turn into outages.</p>
+<hr>
+<h4 id="scaling-scenario-1-headline-users-grew-10-and-db-latency-went-from-20-ms-to-2-s">Scaling scenario 1 (headline): Users grew 10× and DB latency went from 20 ms to 2 s<a class="heading-anchor" href="#scaling-scenario-1-headline-users-grew-10-and-db-latency-went-from-20-ms-to-2-s" aria-label="Link to section">#</a></h4>
+<p><strong>Step 1: Clarify</strong></p>
+<ul>
+<li>Is it all queries or specific ones? Reads or writes? p99 only or p50 too?
+</li>
+<li>Did traffic grow suddenly (campaign) or gradually (growth)? Did data size also grow 10×?
+</li>
+<li>Single primary DB or primary + replicas? Is there a cache?
+</li></ul>
+<p><strong>Step 2: Diagnose: where is the 2 s going?</strong></p>
+<div class="table-wrap"><table><thead><tr><th>Check</th><th>Tool / query (PostgreSQL examples)</th><th>What it tells you</th></tr></thead><tbody><tr><td>Top queries by total time</td><td><code>pg_stat_statements</code> ordered by <code>total_exec_time</code></td><td>Which queries dominate load (often 3-5 queries cause most of it)</td></tr><tr><td>Query plans</td><td><code>EXPLAIN (ANALYZE, BUFFERS)</code> on slow queries</td><td>Sequential scans, bad joins, missing indexes, sorts spilling to disk</td></tr><tr><td>Active sessions and waits</td><td><code>pg_stat_activity</code> (state, <code>wait_event</code>)</td><td>Waiting on locks, I/O, CPU, or client</td></tr><tr><td>Locks</td><td><code>pg_locks</code> joined with <code>pg_stat_activity</code></td><td>Lock contention, long transactions blocking others</td></tr><tr><td>DB CPU</td><td>Cloud metrics / <code>top</code></td><td>CPU-bound → inefficient queries or too much load</td></tr><tr><td>Disk I/O and IOPS</td><td><code>iostat</code>, cloud metrics (read/write IOPS, queue depth)</td><td>Working set no longer fits in memory → reads hit disk</td></tr><tr><td>Buffer cache hit ratio</td><td><code>pg_stat_database</code> (<code>blks_hit</code> vs <code>blks_read</code>)</td><td>Below ~99% for OLTP means data does not fit in RAM</td></tr><tr><td>Connections</td><td><code>max_connections</code> vs active; app pool wait time</td><td>Too many connections or pool exhaustion</td></tr><tr><td>Replication lag</td><td><code>pg_stat_replication</code></td><td>Replicas falling behind under write load</td></tr><tr><td>App side</td><td>Traces, pool metrics (HikariCP pending threads)</td><td>Is the &quot;DB latency&quot; actually time waiting for a pool connection?</td></tr></tbody></table></div>
+<p><strong>Typical root causes when traffic grows 10×</strong></p>
+<ol>
+<li><strong>Missing or wrong indexes:</strong> queries that were fine on small tables now do full scans on 10× more data.
+</li>
+<li><strong>Working set outgrew RAM:</strong> the hot data no longer fits in the buffer cache, so reads go to disk (100× slower).
+</li>
+<li><strong>Connection overload:</strong> 10× more app instances each opening a pool → thousands of connections → DB spends CPU on connection management and context switching.
+</li>
+<li><strong>Lock contention:</strong> many transactions updating the same rows (counters, inventory, a &quot;last updated&quot; row), or long transactions holding locks.
+</li>
+<li><strong>N+1 queries and chatty access:</strong> fine at low traffic, multiplied 10× now.
+</li>
+<li><strong>No cache or low hit ratio:</strong> every read goes to the DB.
+</li>
+<li><strong>Write amplification:</strong> too many indexes, large transactions, heavy <code>UPDATE</code>s creating bloat (PostgreSQL MVCC dead tuples, autovacuum falling behind).
+</li>
+<li><strong>Analytics or batch jobs</strong> running on the primary during peak.
+</li>
+<li><strong>Hardware limits:</strong> CPU at 100%, IOPS capped by the disk type.
+</li></ol>
+<p><strong>Step 3: Immediate mitigation (minutes)</strong></p>
+<ul>
+<li><strong>Protect the DB:</strong> rate limit and shed non-critical traffic at the gateway; turn off expensive features with feature flags (recommendations, &quot;people also viewed&quot;, heavy dashboards).
+</li>
+<li><strong>Kill runaway queries</strong> and long-running transactions (<code>pg_terminate_backend</code>).
+</li>
+<li><strong>Pause batch/analytics jobs</strong> on the primary.
+</li>
+<li><strong>Increase cache TTLs</strong> and serve stale cache where acceptable.
+</li>
+<li><strong>Route reads to replicas</strong> if available.
+</li>
+<li><strong>Scale up the DB instance</strong> (bigger CPU/RAM; most clouds allow this with a short failover). Buys time, does not fix the design.
+</li>
+<li><strong>Roll back</strong> if a recent deploy introduced a bad query.
+</li></ul>
+<p><strong>Step 4: Root-cause fixes (hours to days)</strong></p>
+<ul>
+<li><strong>Add the right indexes</strong> (<code>CREATE INDEX CONCURRENTLY</code> to avoid locking). Composite indexes matching <code>WHERE</code> + <code>ORDER BY</code>; covering indexes for hot queries.
+</li>
+<li><strong>Rewrite bad queries:</strong> remove N+1 (batch with <code>IN</code>/joins), avoid <code>SELECT *</code>, use keyset pagination instead of large <code>OFFSET</code>, avoid functions on indexed columns in <code>WHERE</code>.
+</li>
+<li><strong>Connection pooling:</strong> PgBouncer/ProxySQL in transaction mode; smaller per-instance pools. Total DB connections should be in the low hundreds, not thousands.
+</li>
+<li><strong>Caching:</strong> Redis cache-aside for hot reads (user profiles, product details, config). A 90% hit ratio removes 90% of read load.
+</li>
+<li><strong>Read replicas</strong> for read-heavy traffic, with read-your-writes routing for recent writers.
+</li>
+<li><strong>Fix hot rows:</strong> sharded counters, batching increments, moving counters to Redis.
+</li>
+<li><strong>Shorten transactions:</strong> no external API calls inside DB transactions.
+</li>
+<li><strong>Tune autovacuum</strong> and remove unused indexes to cut write cost.
+</li></ul>
+<p><strong>Step 5: Scale the design (weeks)</strong></p>
+<ul>
+<li><strong>Partition big tables</strong> by time or key (PostgreSQL declarative partitioning) so queries touch smaller partitions and old data can be archived.
+</li>
+<li><strong>Move work off the request path:</strong> async writes via a queue (Kafka/SQS) for non-critical updates (analytics, audit logs, notifications).
+</li>
+<li><strong>CQRS:</strong> serve heavy read views from a denormalized store (Redis, Elasticsearch, a read model) built from events.
+</li>
+<li><strong>Shard</strong> the database by a high-cardinality key (user_id, tenant_id) when writes exceed one primary, or use Vitess/Citus.
+</li>
+<li><strong>Move the right data to the right store:</strong> time-series to a TSDB, search to Elasticsearch, analytics to a warehouse, high-write append data to Cassandra/DynamoDB.
+</li></ul>
+<p><strong>Step 6: Prevent</strong></p>
+<ul>
+<li>Load test at 2-3× expected peak; capacity plan with headroom.
+</li>
+<li>Alerts on DB CPU, IOPS, connections, lock waits, replication lag, cache hit ratio, slow queries.
+</li>
+<li>Query review for new code; <code>EXPLAIN</code> in CI for critical queries.
+</li></ul>
+<p><strong>What to say in the interview (summary answer)</strong></p>
+<blockquote><p>&quot;First I&#x27;d confirm whether it&#x27;s all queries or a few, and check pg_stat_statements, query plans, waits, locks, CPU, IOPS, and connection counts. To stop the impact I&#x27;d shed non-critical load, kill long queries, pause batch jobs, move reads to replicas, and scale up the instance if needed. Then I&#x27;d fix the causes, which at 10× traffic are usually missing indexes, a working set that no longer fits in memory, too many connections, and no cache. So: indexes, PgBouncer, a Redis cache-aside layer, and read replicas. For long-term growth I&#x27;d partition large tables, move non-critical writes to a queue, and shard by user_id once writes exceed one primary.&quot;</p></blockquote>
+<p><strong>The database scaling ladder (from cheapest to most complex)</strong></p>
+<div class="schema-card"><div class="code-header"><span class="code-lang">Reference Snippet</span><button class="copy-btn" type="button">Copy</button></div><pre><code>1. Optimize queries + indexes
+2. Connection pooling (PgBouncer)
+3. Cache hot reads (Redis) + CDN for public content
+4. Vertical scale (bigger instance, faster disks)
+5. Read replicas (read/write splitting)
+6. Async writes via queue, batch writes
+7. Partition large tables (by time / key), archive old data
+8. CQRS / specialized stores (search, analytics, time-series)
+9. Shard the primary database (or move to a distributed DB)</code></pre></div>
+<p>Climb only as high as needed. Interviewers like hearing that you try the cheap steps first.</p>
+<hr>
+<h4 id="scaling-scenario-2-api-p99-latency-jumped-from-200-ms-to-3-s-but-the-db-looks-healthy">Scaling scenario 2: API p99 latency jumped from 200 ms to 3 s, but the DB looks healthy<a class="heading-anchor" href="#scaling-scenario-2-api-p99-latency-jumped-from-200-ms-to-3-s-but-the-db-looks-healthy" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Look at traces:</strong> which span is slow? Common culprits:
+<ul>
+<li>Waiting for a <strong>connection pool</strong> slot (DB or HTTP client) rather than the DB itself.
+</li>
+<li>A <strong>slow downstream service</strong> or third-party API.
+</li>
+<li><strong>GC pauses</strong> in the app (heap too small for the new load), visible in GC logs.
+</li>
+<li><strong>Thread pool exhaustion:</strong> requests queue before they even start.
+</li>
+<li><strong>CPU saturation</strong> on app servers (check per-instance CPU; one bad instance or AZ?).
+</li>
+<li><strong>Cache misses</strong> after a cache restart or key change.
+</li>
+<li><strong>Lock contention</strong> inside the app (synchronized blocks, single-threaded resources).
+</li></ul>
+</li>
+<li><strong>Mitigate:</strong> scale out app servers, add timeouts and circuit breakers for slow dependencies, increase pool sizes carefully, remove the bad instance.
+</li>
+<li><strong>Fix:</strong> async/parallel downstream calls, caching, profiling hot code paths (flame graphs), tuning GC/heap.
+</li></ul>
+<h4 id="scaling-scenario-3-reads-grew-10-read-heavy-product-eg-catalog-or-profiles">Scaling scenario 3: Reads grew 10× (read-heavy product, e.g., catalog or profiles)<a class="heading-anchor" href="#scaling-scenario-3-reads-grew-10-read-heavy-product-eg-catalog-or-profiles" aria-label="Link to section">#</a></h4>
+<ul>
+<li>Cache-aside in Redis with TTL + jitter, request coalescing to prevent stampedes.
+</li>
+<li>CDN for public, cacheable responses and images.
+</li>
+<li>Read replicas for remaining reads.
+</li>
+<li>Denormalize or precompute expensive read models (materialized views, Elasticsearch for search).
+</li>
+<li>Target: DB sees only cache misses (e.g., 5-10% of reads).
+</li></ul>
+<h4 id="scaling-scenario-4-writes-grew-10-write-heavy-eg-events-orders-messages">Scaling scenario 4: Writes grew 10× (write-heavy, e.g., events, orders, messages)<a class="heading-anchor" href="#scaling-scenario-4-writes-grew-10-write-heavy-eg-events-orders-messages" aria-label="Link to section">#</a></h4>
+<ul>
+<li>Batch writes (multi-row inserts), fewer indexes on hot tables, async writes via a queue for non-critical data.
+</li>
+<li>Move append-heavy data (events, logs, messages) to a write-optimized store (Cassandra, DynamoDB, Kafka → S3/warehouse).
+</li>
+<li>Partition by time; shard by key when one primary cannot keep up.
+</li>
+<li>Watch replication lag and WAL volume.
+</li></ul>
+<h4 id="scaling-scenario-5-a-single-table-grew-to-2-billion-rows-and-queries-slowed-down">Scaling scenario 5: A single table grew to 2 billion rows and queries slowed down<a class="heading-anchor" href="#scaling-scenario-5-a-single-table-grew-to-2-billion-rows-and-queries-slowed-down" aria-label="Link to section">#</a></h4>
+<ul>
+<li>Indexes that fit in memory no longer do; inserts and vacuum slow down.
+</li>
+<li><strong>Partition</strong> by time (monthly) or by key; queries with the partition key prune to one partition.
+</li>
+<li><strong>Archive</strong> old rows to cheaper storage (S3 + Parquet, warehouse) and drop old partitions.
+</li>
+<li>Check queries always filter on the partition key; add composite indexes per partition.
+</li>
+<li>Consider sharding or a store built for that pattern if it keeps growing.
+</li></ul>
+<h4 id="scaling-scenario-6-cache-hit-ratio-dropped-from-95-to-60-db-load-tripled">Scaling scenario 6: Cache hit ratio dropped from 95% to 60%, DB load tripled<a class="heading-anchor" href="#scaling-scenario-6-cache-hit-ratio-dropped-from-95-to-60-db-load-tripled" aria-label="Link to section">#</a></h4>
+<ul>
+<li>Possible causes: cache restart/failover (cold cache), eviction because memory is full (more keys after growth), key format change in a deploy, TTL shortened, new traffic pattern (long tail).
+</li>
+<li><strong>Mitigate:</strong> add cache memory/nodes, restore TTLs, warm the cache with the hottest keys, rate-limit DB-bound traffic.
+</li>
+<li><strong>Fix:</strong> size cache for the new working set, use <code>allkeys-lru</code>/<code>lfu</code>, add a local in-process cache for the hottest keys, alert on hit ratio.
+</li></ul>
+<h4 id="scaling-scenario-7-one-query-is-slow-only-for-some-users-eg-big-customers">Scaling scenario 7: One query is slow only for some users (e.g., big customers)<a class="heading-anchor" href="#scaling-scenario-7-one-query-is-slow-only-for-some-users-eg-big-customers" aria-label="Link to section">#</a></h4>
+<ul>
+<li>Data skew: a tenant with 10M rows while most have 1,000. Plans that work for small tenants fail for big ones.
+</li>
+<li>Fix: indexes on <code>(tenant_id, ...)</code>, pagination, precomputed aggregates for large tenants, dedicated shard for very large tenants, query timeouts.
+</li></ul>
+<h4 id="scaling-scenario-8-app-servers-at-90-cpu-after-traffic-growth">Scaling scenario 8: App servers at 90% CPU after traffic growth<a class="heading-anchor" href="#scaling-scenario-8-app-servers-at-90-cpu-after-traffic-growth" aria-label="Link to section">#</a></h4>
+<ul>
+<li>Profile (flame graph) to find hot code: JSON serialization, regex, logging, encryption, inefficient loops.
+</li>
+<li>Quick wins: scale out (stateless), enable compression only where useful, reduce log volume, cache computed results.
+</li>
+<li>Longer: optimize hot paths, move heavy computation to async workers, use more efficient formats (Protobuf) for internal calls.
+</li></ul>
+<h4 id="scaling-scenario-9-message-queue-backlog-keeps-growing-after-traffic-growth">Scaling scenario 9: Message queue backlog keeps growing after traffic growth<a class="heading-anchor" href="#scaling-scenario-9-message-queue-backlog-keeps-growing-after-traffic-growth" aria-label="Link to section">#</a></h4>
+<ul>
+<li>Consumers are slower than producers. Scale consumers (up to partition count), add partitions, batch downstream writes, find slow downstream dependency.
+</li>
+<li>Drop or delay low-value messages; separate high- and low-priority topics.
+</li>
+<li>Autoscale consumers on lag.
+</li></ul>
+<h4 id="scaling-scenario-10-latency-is-fine-on-average-but-p99-is-terrible">Scaling scenario 10: Latency is fine on average but p99 is terrible<a class="heading-anchor" href="#scaling-scenario-10-latency-is-fine-on-average-but-p99-is-terrible" aria-label="Link to section">#</a></h4>
+<ul>
+<li>Tail latency causes: GC pauses, cache misses, a slow replica, noisy neighbors, lock waits, large requests, fan-out (the slowest of N parallel calls decides the total).
+</li>
+<li>Fixes: hedged requests for idempotent reads, timeouts with fallbacks, reduce fan-out, limit request sizes, isolate heavy tenants, tune GC.
+</li></ul>
+<h4 id="scaling-scenario-11-search-became-slow-after-the-product-catalog-grew-10">Scaling scenario 11: Search became slow after the product catalog grew 10×<a class="heading-anchor" href="#scaling-scenario-11-search-became-slow-after-the-product-catalog-grew-10" aria-label="Link to section">#</a></h4>
+<ul>
+<li>Do not use <code>LIKE &#x27;%term%&#x27;</code> on the DB. Move search to Elasticsearch/OpenSearch fed by CDC.
+</li>
+<li>In Elasticsearch: right shard count, filters before full-text scoring, cache filters, avoid deep pagination (<code>search_after</code>), add replicas for read throughput.
+</li></ul>
+<h4 id="scaling-scenario-12-latency-increased-only-in-one-region">Scaling scenario 12: Latency increased only in one region<a class="heading-anchor" href="#scaling-scenario-12-latency-increased-only-in-one-region" aria-label="Link to section">#</a></h4>
+<ul>
+<li>Check: is that region&#x27;s traffic going to a far-away DB (cross-region calls)? Regional dependency outage? CDN edge issue? Capacity in that region?
+</li>
+<li>Fix: regional read replicas and caches, route users to the nearest healthy region, avoid synchronous cross-region calls on the hot path.
+</li></ul>
+<h4 id="scaling-scenario-13-everything-is-slow-every-day-at-2-am">Scaling scenario 13: Everything is slow every day at 2 AM<a class="heading-anchor" href="#scaling-scenario-13-everything-is-slow-every-day-at-2-am" aria-label="Link to section">#</a></h4>
+<ul>
+<li>Scheduled jobs: backups, batch ETL, vacuum, cache rebuilds, cron jobs all at the same time.
+</li>
+<li>Spread jobs, run them on replicas, throttle batch jobs, move analytics off the primary.
+</li></ul>
+<h4 id="scaling-scenario-14-a-new-feature-makes-the-db-slow-eg-show-unread-count-everywhere">Scaling scenario 14: A new feature makes the DB slow (e.g., &quot;show unread count everywhere&quot;)<a class="heading-anchor" href="#scaling-scenario-14-a-new-feature-makes-the-db-slow-eg-show-unread-count-everywhere" aria-label="Link to section">#</a></h4>
+<ul>
+<li>Expensive query executed on every page view.
+</li>
+<li>Fix: precompute and store counts (update on write), cache per user, or compute asynchronously; avoid <code>COUNT(*)</code> over large tables on the request path.
+</li></ul>
+<h4 id="scaling-scenario-15-traffic-will-grow-10-next-month-planned-how-do-you-prepare">Scaling scenario 15: Traffic will grow 10× next month (planned). How do you prepare?<a class="heading-anchor" href="#scaling-scenario-15-traffic-will-grow-10-next-month-planned-how-do-you-prepare" aria-label="Link to section">#</a></h4>
+<ol>
+<li>Measure the current per-component capacity and identify the first bottleneck (usually DB writes, cache memory, or connection limits).
+</li>
+<li>Load test at the target load in a staging environment that mirrors production.
+</li>
+<li>Apply the database scaling ladder (Scaling scenario 1) to each bottleneck: indexes, pooling, caching, replicas, async, partitioning, sharding.
+</li>
+<li>Make services stateless and autoscaled; pre-scale for the launch.
+</li>
+<li>Add rate limits, load shedding, and feature flags for graceful degradation.
+</li>
+<li>Set up dashboards and alerts on saturation; run a game day.
+</li></ol>
+<h4 id="2262-practice-questions-answer-out-loud">22.6.2 Practice questions (answer out loud)<a class="heading-anchor" href="#2262-practice-questions-answer-out-loud" aria-label="Link to section">#</a></h4>
+<ol>
+<li>Your order history API takes 4 s for users with many orders. What do you do?
+</li>
+<li>After a marketing campaign, signup latency increased 10×. The DB shows many lock waits on the <code>users</code> table. Why, and how do you fix it?
+</li>
+<li>Your PostgreSQL has 5,000 connections and CPU is at 100% with simple queries. What is wrong?
+</li>
+<li>Read replicas lag 30 seconds behind the primary during peak. What do you do?
+</li>
+<li>Your feed endpoint makes 40 database queries per request. How do you speed it up?
+</li>
+<li>Redis memory is full and evictions spiked; DB latency followed. What happened and what do you change?
+</li>
+<li>A <code>COUNT(*)</code> on a 500M-row table runs on every dashboard load. How do you fix it?
+</li></ol>
+<p><strong>Short answers</strong></p>
+<ol>
+<li>Keyset pagination (<code>WHERE user_id=? AND created_at &lt; ? ORDER BY created_at DESC LIMIT 20</code>) with an index on <code>(user_id, created_at)</code>; cache the first page; archive very old orders.
+</li>
+<li>Likely a unique-constraint/index hot spot or long transactions (e.g., an external call inside the signup transaction). Shorten transactions, move emails/side effects to a queue, check for sequential-key contention, add pooling.
+</li>
+<li>Too many connections: each one costs memory and context switching. Add PgBouncer in transaction mode and shrink app pools.
+</li>
+<li>Reduce long-running queries on replicas, increase replica size/IOPS, reduce write volume (batching, fewer indexes), route read-your-writes to the primary, add more replicas to spread reads.
+</li>
+<li>Remove N+1 (batch queries), precompute the feed (fan-out on write to Redis), cache post data, fetch in parallel.
+</li>
+<li>The working set outgrew cache memory, so evictions lowered the hit ratio and misses hit the DB. Add memory/shards, set TTLs, use LFU, add a local cache for hot keys, alert on evictions.
+</li>
+<li>Maintain a counter table updated on insert/delete (or via events), use approximate counts (<code>pg_class.reltuples</code>) where acceptable, or cache the result with a TTL.
+</li></ol>
+<hr>
+          <footer class="chapter-footer">
+            <div class="complete-row">
+              <span>Finished revising this chapter? Track your progress across the guide.</span>
+              <button class="complete-btn" id="complete-chapter-btn" type="button">○ Mark chapter complete</button>
+            </div>
+            <div class="prev-next"><a class="pn-card prev" href="21-advanced-sde-2-topics.html"><span class="pn-label">← Previous</span><span class="pn-title">21. Advanced SDE-2 topics</span></a><a class="pn-card next" href="23-more-deep-dive-designs.html"><span class="pn-label">Next →</span><span class="pn-title">23. More deep-dive designs</span></a></div>
+          </footer>
+        </article>
+        <aside class="toc" aria-label="On this page"><div class="toc-title">On this page</div><a href="#221-incident-response-framework" class="">22.1 Incident response framework</a>
+<a href="#222-scenario-playbooks" class="">22.2 Scenario playbooks</a>
+<a href="#scenario-1-latency-spike-right-after-a-deploy" class="toc-h4">Scenario 1: Latency spike right after a deploy</a>
+<a href="#scenario-2-database-cpu-at-100-during-peak" class="toc-h4">Scenario 2: Database CPU at 100% during peak</a>
+<a href="#scenario-3-cache-cluster-goes-down-and-the-db-melts" class="toc-h4">Scenario 3: Cache cluster goes down and the DB melts</a>
+<a href="#scenario-4-kafka-consumer-lag-keeps-growing" class="toc-h4">Scenario 4: Kafka consumer lag keeps growing</a>
+<a href="#scenario-5-customers-charged-twice" class="toc-h4">Scenario 5: Customers charged twice</a>
+<a href="#scenario-6-flash-sale-traffic-is-50-normal" class="toc-h4">Scenario 6: Flash sale traffic is 50× normal</a>
+<a href="#scenario-7-memory-leak-pods-restart-every-few-hours" class="toc-h4">Scenario 7: Memory leak, pods restart every few hours</a>
+<a href="#scenario-8-connection-pool-exhausted" class="toc-h4">Scenario 8: Connection pool exhausted</a>
+<a href="#scenario-9-cascading-failure-from-a-slow-dependency" class="toc-h4">Scenario 9: Cascading failure from a slow dependency</a>
+<a href="#scenario-10-replication-lag-shows-users-stale-data" class="toc-h4">Scenario 10: Replication lag shows users stale data</a>
+<a href="#scenario-11-hot-partition-hot-key" class="toc-h4">Scenario 11: Hot partition / hot key</a>
+<a href="#scenario-12-third-party-provider-is-down-payment-gateway-sms-maps" class="toc-h4">Scenario 12: Third-party provider is down (payment gateway, SMS, maps)</a>
+<a href="#scenario-13-disk-full-on-a-database-or-kafka-broker" class="toc-h4">Scenario 13: Disk full on a database or Kafka broker</a>
+<a href="#scenario-14-tls-certificate-expired" class="toc-h4">Scenario 14: TLS certificate expired</a>
+<a href="#scenario-15-retry-storm-after-a-short-outage" class="toc-h4">Scenario 15: Retry storm after a short outage</a>
+<a href="#scenario-16-duplicate-ids-or-out-of-order-events" class="toc-h4">Scenario 16: Duplicate IDs or out-of-order events</a>
+<a href="#scenario-17-noisy-neighbor-in-a-multi-tenant-system" class="toc-h4">Scenario 17: Noisy neighbor in a multi-tenant system</a>
+<a href="#scenario-18-migrating-1-billion-rows-to-a-new-database-with-no-downtime" class="toc-h4">Scenario 18: Migrating 1 billion rows to a new database with no downtime</a>
+<a href="#scenario-19-full-region-outage" class="toc-h4">Scenario 19: Full region outage</a>
+<a href="#scenario-20-search-results-or-caches-show-deleted-or-old-data" class="toc-h4">Scenario 20: Search results or caches show deleted or old data</a>
+<a href="#223-production-readiness-checklist-say-this-at-the-end-of-a-design" class="">22.3 Production readiness checklist (say this at the end of a design)</a>
+<a href="#224-production-interview-questions" class="">22.4 Production interview questions</a>
+<a href="#225-traffic-abuse-and-overload-scenario-questions" class="">22.5 Traffic, abuse, and overload scenario questions</a>
+<a href="#2251-the-layered-defense-model-draw-this" class="toc-h4">22.5.1 The layered defense model (draw this)</a>
+<a href="#scenario-a-a-user-is-firing-your-api-100-times-per-minute" class="toc-h4">Scenario A: A user is firing your API 100 times per minute</a>
+<a href="#scenario-b-one-client-sends-10000-requests-per-second-and-the-server-is-about-to-crash" class="toc-h4">Scenario B: One client sends 10,000 requests per second and the server is about to crash</a>
+<a href="#scenario-c-the-server-keeps-crashing-during-a-legitimate-traffic-spike" class="toc-h4">Scenario C: The server keeps crashing during a legitimate traffic spike</a>
+<a href="#scenario-d-ddos-attack-from-thousands-of-ips" class="toc-h4">Scenario D: DDoS attack from thousands of IPs</a>
+<a href="#scenario-e-brute-force-or-credential-stuffing-on-the-login-api" class="toc-h4">Scenario E: Brute-force or credential-stuffing on the login API</a>
+<a href="#scenario-f-otp-sms-abuse-sms-pumping-fraud" class="toc-h4">Scenario F: OTP / SMS abuse (SMS pumping fraud)</a>
+<a href="#scenario-g-a-scraper-is-crawling-all-your-product-pages" class="toc-h4">Scenario G: A scraper is crawling all your product pages</a>
+<a href="#scenario-h-an-expensive-endpoint-search-report-export-overloads-the-database" class="toc-h4">Scenario H: An expensive endpoint (search, report, export) overloads the database</a>
+<a href="#scenario-i-one-tenant-api-key-uses-all-the-capacity-noisy-neighbor" class="toc-h4">Scenario I: One tenant / API key uses all the capacity (noisy neighbor)</a>
+<a href="#scenario-j-after-a-new-app-release-every-client-goes-into-an-infinite-retry-loop" class="toc-h4">Scenario J: After a new app release, every client goes into an infinite retry loop</a>
+<a href="#scenario-k-after-an-outage-all-clients-reconnect-at-once-thundering-herd" class="toc-h4">Scenario K: After an outage, all clients reconnect at once (thundering herd)</a>
+<a href="#scenario-l-1-million-users-arrive-at-1200-for-a-flash-sale-or-ticket-launch" class="toc-h4">Scenario L: 1 million users arrive at 12:00 for a flash sale or ticket launch</a>
+<a href="#scenario-m-the-rate-limiter-itself-redis-goes-down" class="toc-h4">Scenario M: The rate limiter itself (Redis) goes down</a>
+<a href="#scenario-n-users-behind-the-same-officemobile-carrier-ip-get-blocked" class="toc-h4">Scenario N: Users behind the same office/mobile-carrier IP get blocked</a>
+<a href="#scenario-o-a-partner-needs-10-their-normal-limit-for-a-one-day-event" class="toc-h4">Scenario O: A partner needs 10× their normal limit for a one-day event</a>
+<a href="#scenario-p-you-call-a-third-party-api-limited-to-100-reqs-from-50-servers" class="toc-h4">Scenario P: You call a third-party API limited to 100 req/s from 50 servers</a>
+<a href="#scenario-q-server-crashes-with-out-of-memory-from-huge-requests-or-slow-clients" class="toc-h4">Scenario Q: Server crashes with out-of-memory from huge requests or slow clients</a>
+<a href="#scenario-r-an-api-key-was-leaked-and-is-being-abused" class="toc-h4">Scenario R: An API key was leaked and is being abused</a>
+<a href="#scenario-s-how-do-you-tell-a-legitimate-spike-from-an-attack" class="toc-h4">Scenario S: How do you tell a legitimate spike from an attack?</a></aside>
+        
+    </main>
+  </div>
+
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/nav.js"></script>
+  <script src="../assets/diagrams.js"></script>
+</body>
+</html>

@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>9. Caching &amp; Redis — HLD SDE-2 Study Guide</title>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <script>
+    (function(){
+      var t = localStorage.getItem('hld-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+</head>
+<body data-chapter="09-caching-redis">
+  <div class="reading-progress" id="reading-progress"></div>
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Toggle menu">☰</button>
+    <a class="topbar-brand" href="../index.html">
+      <span class="brand-badge">HLD</span>
+      <span>System Design Guide · SDE-2</span>
+    </a>
+    <div class="topbar-spacer"></div>
+    <button class="search-trigger js-open-search" type="button" aria-label="Search chapters and diagrams">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Search chapters &amp; diagrams...</span>
+      <kbd>/</kbd>
+    </button>
+    <button class="icon-btn" id="theme-toggle" type="button">🌙 Dark</button>
+  </header>
+
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+  <div class="shell">
+    <nav class="sidebar" id="sidebar" aria-label="Chapters"></nav>
+    <main class="main">
+      
+        <article class="article">
+          <div class="chapter-meta">
+            <span class="pill">Chapter 9 of 30</span>
+            <span class="pill pill-muted">Data &amp; Distributed Core</span>
+            <span class="pill pill-muted">⏱ 26 min read</span>
+            <span class="pill pill-success">⚡ 3 animated diagrams</span>
+          </div>
+          <h1>9. Caching (strategies, consistency, stampede, Redis)</h1>
+          <h3 id="91-caching-fundamentals">9.1 Caching fundamentals<a class="heading-anchor" href="#91-caching-fundamentals" aria-label="Link to section">#</a></h3>
+<h4 id="911-why-cache">9.1.1 Why cache<a class="heading-anchor" href="#911-why-cache" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Lower latency:</strong> memory read (~0.1-1 ms from Redis, nanoseconds in-process) vs DB query (5-50 ms) vs cross-region call (100+ ms).
+</li>
+<li><strong>Lower load:</strong> a 95% hit ratio means the DB sees only 5% of reads, so one DB can serve 20× the traffic.
+</li>
+<li><strong>Lower cost:</strong> fewer DB replicas, less origin bandwidth (CDN), fewer paid third-party calls.
+</li>
+<li><strong>Resilience:</strong> serve stale data when the source is down.
+</li></ul>
+<h4 id="912-what-to-cache-and-what-not-to">9.1.2 What to cache (and what not to)<a class="heading-anchor" href="#912-what-to-cache-and-what-not-to" aria-label="Link to section">#</a></h4>
+<div class="table-wrap"><table><thead><tr><th>Good to cache</th><th>Be careful / avoid</th></tr></thead><tbody><tr><td>Read-heavy, rarely changing data (product details, user profiles, config, feature flags)</td><td>Data that must always be exact and fresh (account balance during a transfer, inventory at checkout)</td></tr><tr><td>Expensive computations (rendered pages, aggregates, recommendations, ML results)</td><td>Highly personalized data with low reuse (low hit ratio, lots of memory)</td></tr><tr><td>Results of slow or paid external API calls (exchange rates, maps, geocoding)</td><td>Sensitive data unless encrypted and access-controlled (and never in shared caches like CDNs)</td></tr><tr><td>Session data, auth token validation results</td><td>Data with unpredictable, long-tail access (most keys read once)</td></tr><tr><td>Static assets (images, JS, CSS, video segments)</td><td>Write-heavy data read rarely</td></tr></tbody></table></div>
+<h4 id="913-cache-hit-ratio-math">9.1.3 Cache hit ratio math<a class="heading-anchor" href="#913-cache-hit-ratio-math" aria-label="Link to section">#</a></h4>
+<div class="schema-card"><div class="code-header"><span class="code-lang">Schema / Data Layout</span><button class="copy-btn" type="button">Copy</button></div><pre><code>effective latency = hit_ratio × cache_latency + (1 − hit_ratio) × (cache_latency + db_latency)
+
+Cache 1 ms, DB 20 ms:
+  hit ratio 80% → 0.8×1 + 0.2×21 = 5.0 ms     DB load = 20% of reads
+  hit ratio 95% → 0.95×1 + 0.05×21 = 2.0 ms    DB load = 5% of reads
+  hit ratio 99% → 0.99×1 + 0.01×21 = 1.2 ms    DB load = 1% of reads</code></pre></div>
+<p>Going from 95% to 99% cuts DB load by <strong>5×</strong>. Small hit-ratio changes matter a lot, which is why a cache restart (cold cache) can take down a DB.</p>
+<h4 id="914-where-caches-live-layers">9.1.4 Where caches live (layers)<a class="heading-anchor" href="#914-where-caches-live-layers" aria-label="Link to section">#</a></h4>
+<div class="diagram-mount" data-spec="{&quot;type&quot;: &quot;arch&quot;, &quot;title&quot;: &quot;The 7 Layers of Caching&quot;, &quot;nodeW&quot;: 172, &quot;colGap&quot;: 34, &quot;rowGap&quot;: 38, &quot;nodes&quot;: [{&quot;id&quot;: &quot;u&quot;, &quot;label&quot;: &quot;User&quot;, &quot;role&quot;: &quot;client&quot;, &quot;col&quot;: 0, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;c1&quot;, &quot;label&quot;: &quot;① Browser / App&quot;, &quot;sub&quot;: &quot;HTTP cache&quot;, &quot;role&quot;: &quot;client&quot;, &quot;col&quot;: 1, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;c2&quot;, &quot;label&quot;: &quot;② CDN Edge&quot;, &quot;sub&quot;: &quot;Global PoPs&quot;, &quot;role&quot;: &quot;edge&quot;, &quot;col&quot;: 2, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;c3&quot;, &quot;label&quot;: &quot;③ LB / Nginx Cache&quot;, &quot;sub&quot;: &quot;Reverse proxy&quot;, &quot;role&quot;: &quot;edge&quot;, &quot;col&quot;: 3, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;c4&quot;, &quot;label&quot;: &quot;④ API Gateway&quot;, &quot;sub&quot;: &quot;Response cache&quot;, &quot;role&quot;: &quot;edge&quot;, &quot;col&quot;: 3, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;c5&quot;, &quot;label&quot;: &quot;⑤ App In-Process&quot;, &quot;sub&quot;: &quot;L1 local RAM&quot;, &quot;role&quot;: &quot;cache&quot;, &quot;col&quot;: 2, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;c6&quot;, &quot;label&quot;: &quot;⑥ Redis / Memcached&quot;, &quot;sub&quot;: &quot;L2 distributed&quot;, &quot;role&quot;: &quot;cache&quot;, &quot;col&quot;: 1, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;c7&quot;, &quot;label&quot;: &quot;⑦ DB Buffer Pool&quot;, &quot;sub&quot;: &quot;→ Disk read&quot;, &quot;role&quot;: &quot;db&quot;, &quot;col&quot;: 0, &quot;row&quot;: 1}], &quot;edges&quot;: [{&quot;from&quot;: &quot;u&quot;, &quot;to&quot;: &quot;c1&quot;}, {&quot;from&quot;: &quot;c1&quot;, &quot;to&quot;: &quot;c2&quot;}, {&quot;from&quot;: &quot;c2&quot;, &quot;to&quot;: &quot;c3&quot;}, {&quot;from&quot;: &quot;c3&quot;, &quot;to&quot;: &quot;c4&quot;}, {&quot;from&quot;: &quot;c4&quot;, &quot;to&quot;: &quot;c5&quot;}, {&quot;from&quot;: &quot;c5&quot;, &quot;to&quot;: &quot;c6&quot;}, {&quot;from&quot;: &quot;c6&quot;, &quot;to&quot;: &quot;c7&quot;}], &quot;steps&quot;: [{&quot;nodes&quot;: [&quot;u&quot;, &quot;c1&quot;, &quot;c2&quot;], &quot;edges&quot;: [0, 1], &quot;text&quot;: &quot;Nearest caches absorb static assets and public pages before they ever hit your datacenter.&quot;}, {&quot;nodes&quot;: [&quot;c3&quot;, &quot;c4&quot;], &quot;edges&quot;: [2, 3], &quot;text&quot;: &quot;Edge proxies and API gateways cache shared GET responses at the cluster boundary.&quot;}, {&quot;nodes&quot;: [&quot;c5&quot;, &quot;c6&quot;], &quot;edges&quot;: [4, 5], &quot;text&quot;: &quot;Hot objects are served from in-process RAM (L1) or shared Redis/Memcached (L2).&quot;}, {&quot;nodes&quot;: [&quot;c7&quot;], &quot;edges&quot;: [6], &quot;text&quot;: &quot;Only cache misses reach the database buffer pool or disk.&quot;}]}" data-ascii="User ─▶ ① Browser / app cache ─▶ ② CDN edge ─▶ ③ Load balancer / reverse proxy (Nginx) cache
+     ─▶ ④ API gateway cache ─▶ ⑤ App in-process cache (L1) ─▶ ⑥ Distributed cache: Redis/Memcached (L2)
+     ─▶ ⑦ Database buffer pool / query cache ─▶ disk"></div>
+<div class="table-wrap"><table><thead><tr><th>Layer</th><th>Latency</th><th>Scope</th><th>Best for</th><th>Invalidation</th></tr></thead><tbody><tr><td>① Browser/app</td><td>0 network</td><td>One user</td><td>Static assets, user&#x27;s own data</td><td><code>Cache-Control</code>, <code>ETag</code>, versioned URLs</td></tr><tr><td>② CDN</td><td>~5-30 ms (near user)</td><td>All users in a region</td><td>Static files, media, public API/HTML</td><td>TTL, purge API, versioned URLs</td></tr><tr><td>③ Reverse proxy</td><td>~1 ms</td><td>All users of that proxy</td><td>Public API responses, rendered pages</td><td>TTL, purge</td></tr><tr><td>④ API gateway</td><td>~1 ms</td><td>All users</td><td>GET responses by route</td><td>TTL</td></tr><tr><td>⑤ In-process (Caffeine, Guava)</td><td>Nanoseconds-µs</td><td>One app instance</td><td>Very hot small data, config, reference data</td><td>TTL, pub/sub invalidation</td></tr><tr><td>⑥ Redis/Memcached</td><td>~0.2-1 ms</td><td>All app instances</td><td>Objects, sessions, computed results, counters</td><td>TTL, delete on write, events</td></tr><tr><td>⑦ DB buffer pool</td><td>µs (in RAM)</td><td>DB</td><td>Hot pages of tables and indexes</td><td>Automatic</td></tr></tbody></table></div>
+<h4 id="915-multi-level-caching-l1-in-process-l2-redis">9.1.5 Multi-level caching (L1 in-process + L2 Redis)<a class="heading-anchor" href="#915-multi-level-caching-l1-in-process-l2-redis" aria-label="Link to section">#</a></h4>
+<div class="schema-card"><div class="code-header"><span class="code-lang">Formula / Pseudocode</span><button class="copy-btn" type="button">Copy</button></div><pre><code>read(key):
+  v = L1.get(key)                  # local, nanoseconds
+  if v: return v
+  v = L2.get(key)                  # Redis, ~1 ms
+  if v: L1.put(key, v, ttl=30s); return v
+  v = db.load(key)
+  L2.set(key, v, ttl=1h ± jitter); L1.put(key, v, ttl=30s)
+  return v
+
+write(key):
+  db.update(key)
+  L2.delete(key)
+  publish(&quot;invalidate&quot;, key)       # every instance removes key from its L1 (Redis Pub/Sub / Kafka)</code></pre></div>
+<ul>
+<li>L1 removes network hops and protects Redis from <strong>hot keys</strong>.
+</li>
+<li>Keep L1 TTLs short (seconds), because invalidation messages can be missed.
+</li>
+<li>Common in high-traffic systems (product pages, feature flags, pricing rules).
+</li></ul>
+<hr>
+<h3 id="92-caching-strategies-read-and-write-patterns">9.2 Caching strategies (read and write patterns)<a class="heading-anchor" href="#92-caching-strategies-read-and-write-patterns" aria-label="Link to section">#</a></h3>
+<h4 id="921-read-patterns">9.2.1 Read patterns<a class="heading-anchor" href="#921-read-patterns" aria-label="Link to section">#</a></h4>
+<p><strong>Cache-aside (lazy loading)</strong> is the most common pattern. The application manages the cache.</p>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code>Product getProduct(<span class="tok-kw">String</span> id) {
+    <span class="tok-kw">String</span> key = <span class="tok-str">&quot;product:v3:&quot;</span> + id;                       <span class="tok-cm">// version in key (see 9.4.6)</span>
+    Product p = redis.get(key);
+    <span class="tok-kw">if</span> (p != <span class="tok-kw">null</span>) <span class="tok-kw">return</span> p;                               <span class="tok-cm">// hit</span>
+    p = db.findProduct(id);                                <span class="tok-cm">// miss</span>
+    <span class="tok-kw">if</span> (p != <span class="tok-kw">null</span>) redis.setex(key, <span class="tok-num">3600</span> + rnd(<span class="tok-num">0</span>, <span class="tok-num">300</span>), p); <span class="tok-cm">// TTL with jitter</span>
+    <span class="tok-kw">else</span> redis.setex(key, <span class="tok-num">60</span>, NULL_MARKER);                <span class="tok-cm">// negative caching (9.4.4)</span>
+    <span class="tok-kw">return</span> p;
+}</code></pre></div>
+<ul>
+<li>Pros: only requested data is cached; cache failure does not break reads (fall back to DB).
+</li>
+<li>Cons: first request is slow (miss); stale data until TTL or invalidation; stampede risk on hot keys.
+</li></ul>
+<p><strong>Read-through:</strong> the cache itself loads from the DB on a miss (a caching library or provider with a loader function, e.g., Caffeine <code>LoadingCache</code>, NCache, DAX for DynamoDB). Simpler app code; same staleness concerns.</p>
+<p><strong>Refresh-ahead:</strong> refresh popular keys <strong>before</strong> they expire (e.g., when 80% of TTL has passed and the key is still being read). Avoids misses for hot keys; wastes work on keys that are no longer needed.</p>
+<h4 id="922-write-patterns">9.2.2 Write patterns<a class="heading-anchor" href="#922-write-patterns" aria-label="Link to section">#</a></h4>
+<div class="table-wrap"><table><thead><tr><th>Pattern</th><th>Flow</th><th>Pros</th><th>Cons</th><th>Use when</th></tr></thead><tbody><tr><td><strong>Write-around + invalidate</strong> (with cache-aside)</td><td>Write DB, <strong>delete</strong> cache key</td><td>Simple, avoids caching unread data</td><td>Next read is a miss</td><td>Default choice</td></tr><tr><td><strong>Write-through</strong></td><td>Write cache and DB synchronously (cache layer writes to DB)</td><td>Cache always has latest data</td><td>Slower writes; caches data that may never be read</td><td>Reads right after writes must be fresh</td></tr><tr><td><strong>Write-behind (write-back)</strong></td><td>Write cache, flush to DB asynchronously in batches</td><td>Very fast writes, absorbs write spikes, batches DB load</td><td>Data loss if cache fails before flush; complex</td><td>Counters, view counts, likes, metrics, game state</td></tr><tr><td><strong>Write-update</strong> (update cache on write)</td><td>Write DB, then <strong>set</strong> new value in cache</td><td>No miss after write</td><td>Race conditions can leave stale data (9.4.2)</td><td>Rarely; prefer delete</td></tr></tbody></table></div>
+<p><strong>Write-behind example (view counts)</strong></p>
+<div class="schema-card"><div class="code-header"><span class="code-lang">Redis Commands</span><button class="copy-btn" type="button">Copy</button></div><pre><code>on view:   INCR views:post:123          (Redis, fast)
+every 10s: worker reads and resets counters (GETDEL or a Lua script), then
+           UPDATE posts SET views = views + :delta WHERE id = 123   (batched)</code></pre></div>
+<h4 id="923-choosing-a-strategy">9.2.3 Choosing a strategy<a class="heading-anchor" href="#923-choosing-a-strategy" aria-label="Link to section">#</a></h4>
+<div class="table-wrap"><table><thead><tr><th>Situation</th><th>Strategy</th></tr></thead><tbody><tr><td>Read-heavy, brief staleness OK</td><td>Cache-aside + TTL + delete on write</td></tr><tr><td>Reads must see the latest write</td><td>Write-through, or read from DB for that path</td></tr><tr><td>Very write-heavy, small loss acceptable</td><td>Write-behind</td></tr><tr><td>Hot keys that must never miss</td><td>Refresh-ahead, or no TTL + event-driven updates</td></tr><tr><td>Data written once and rarely read soon</td><td>Write-around</td></tr></tbody></table></div>
+<hr>
+<h3 id="93-eviction-policies">9.3 Eviction policies<a class="heading-anchor" href="#93-eviction-policies" aria-label="Link to section">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>Policy</th><th>Evicts</th><th>Good for</th><th>Weakness</th></tr></thead><tbody><tr><td><strong>LRU</strong> (Least Recently Used)</td><td>Item not accessed for the longest time</td><td>General workloads with recency (most common)</td><td>A one-time scan of many keys pushes out hot items</td></tr><tr><td><strong>LFU</strong> (Least Frequently Used)</td><td>Item with fewest accesses</td><td>Stable popularity (top products)</td><td>Old popular items stay too long without aging</td></tr><tr><td><strong>FIFO</strong></td><td>Oldest inserted</td><td>Simple, time-ordered data</td><td>Ignores usage</td></tr><tr><td><strong>Random</strong></td><td>Random item</td><td>Uniform access, very cheap</td><td>Unpredictable</td></tr><tr><td><strong>TTL-based</strong></td><td>Expired items</td><td>Time-sensitive data</td><td>Not a size policy by itself</td></tr><tr><td><strong>W-TinyLFU</strong> (Caffeine)</td><td>Combines recency and frequency with an admission filter</td><td>High hit ratios for app caches</td><td>Library-specific</td></tr><tr><td><strong>ARC</strong></td><td>Adapts between recency and frequency</td><td>Mixed workloads</td><td>More complex</td></tr></tbody></table></div>
+<ul>
+<li>Redis uses approximate LRU/LFU (see 9.5.4). Caffeine (Java) uses W-TinyLFU, one of the best-performing local caches.
+</li>
+<li><strong>Size-based limits:</strong> cap by memory (bytes), not just item count, when values vary in size.
+</li>
+<li>Implementation of LRU (HashMap + doubly linked list) is covered in the LLD guide.
+</li></ul>
+<hr>
+<h3 id="94-cache-consistency-problems-and-fixes">9.4 Cache consistency, problems, and fixes<a class="heading-anchor" href="#94-cache-consistency-problems-and-fixes" aria-label="Link to section">#</a></h3>
+<h4 id="941-cache-invalidation-options">9.4.1 Cache invalidation options<a class="heading-anchor" href="#941-cache-invalidation-options" aria-label="Link to section">#</a></h4>
+<p>&quot;There are only two hard things in computer science: cache invalidation and naming things.&quot; (Phil Karlton)</p>
+<div class="table-wrap"><table><thead><tr><th>Method</th><th>How</th><th>Freshness</th><th>Notes</th></tr></thead><tbody><tr><td>TTL only</td><td>Keys expire after N seconds</td><td>Stale up to TTL</td><td>Simplest; good safety net for all other methods</td></tr><tr><td>Delete on write</td><td>App deletes key after DB commit</td><td>Fresh after next read</td><td>Default with cache-aside</td></tr><tr><td>Event-driven / CDC</td><td>DB change → Kafka (Debezium) → invalidator deletes keys</td><td>Seconds</td><td>Catches writes from any service or script, not only one app</td></tr><tr><td>Versioned keys</td><td>Key includes a version (<code>user:42:v17</code>); bump version on write</td><td>Immediate</td><td>Old keys expire naturally; no delete needed</td></tr><tr><td>Pub/Sub broadcast</td><td>Publish key to all instances to clear L1 caches</td><td>Milliseconds</td><td>Messages can be missed; keep L1 TTL short</td></tr><tr><td>Purge API</td><td>Explicit purge (CDN, proxy)</td><td>Seconds</td><td>For CDN/HTTP caches</td></tr></tbody></table></div>
+<h4 id="942-the-cache-aside-race-condition-common-deep-dive-question">9.4.2 The cache-aside race condition (common deep-dive question)<a class="heading-anchor" href="#942-the-cache-aside-race-condition-common-deep-dive-question" aria-label="Link to section">#</a></h4>
+<div class="diagram-mount" data-spec="{&quot;type&quot;: &quot;sequence&quot;, &quot;title&quot;: &quot;Cache-Aside Stale Data Race Condition&quot;, &quot;actors&quot;: [{&quot;id&quot;: &quot;ra&quot;, &quot;label&quot;: &quot;Reader A&quot;, &quot;sub&quot;: &quot;GET user:42&quot;, &quot;role&quot;: &quot;client&quot;}, {&quot;id&quot;: &quot;ca&quot;, &quot;label&quot;: &quot;Cache (Redis)&quot;, &quot;sub&quot;: &quot;user:42&quot;, &quot;role&quot;: &quot;cache&quot;}, {&quot;id&quot;: &quot;db&quot;, &quot;label&quot;: &quot;Database&quot;, &quot;sub&quot;: &quot;Source of truth&quot;, &quot;role&quot;: &quot;db&quot;}, {&quot;id&quot;: &quot;wb&quot;, &quot;label&quot;: &quot;Writer B&quot;, &quot;sub&quot;: &quot;UPDATE user:42&quot;, &quot;role&quot;: &quot;worker&quot;}], &quot;messages&quot;: [{&quot;tag&quot;: &quot;t1&quot;, &quot;from&quot;: &quot;ra&quot;, &quot;to&quot;: &quot;ca&quot;, &quot;label&quot;: &quot;cache miss for user:42&quot;}, {&quot;tag&quot;: &quot;t2&quot;, &quot;from&quot;: &quot;ra&quot;, &quot;to&quot;: &quot;db&quot;, &quot;label&quot;: &quot;reads OLD value&quot;}, {&quot;tag&quot;: &quot;t3&quot;, &quot;from&quot;: &quot;wb&quot;, &quot;to&quot;: &quot;db&quot;, &quot;label&quot;: &quot;updates DB to NEW value&quot;}, {&quot;tag&quot;: &quot;t4&quot;, &quot;from&quot;: &quot;wb&quot;, &quot;to&quot;: &quot;ca&quot;, &quot;label&quot;: &quot;deletes cache key&quot;}, {&quot;tag&quot;: &quot;t5&quot;, &quot;from&quot;: &quot;ra&quot;, &quot;to&quot;: &quot;ca&quot;, &quot;label&quot;: &quot;writes OLD value into cache (stale until TTL!)&quot;}], &quot;steps&quot;: [{&quot;nodes&quot;: [&quot;ra&quot;, &quot;ca&quot;], &quot;edges&quot;: [0], &quot;text&quot;: &quot;t1: Reader A misses the cache for user:42.&quot;}, {&quot;nodes&quot;: [&quot;ra&quot;, &quot;db&quot;], &quot;edges&quot;: [1], &quot;text&quot;: &quot;t2: Reader A reads the OLD value from the DB and gets paused before caching it.&quot;}, {&quot;nodes&quot;: [&quot;wb&quot;, &quot;db&quot;, &quot;ca&quot;], &quot;edges&quot;: [2, 3], &quot;text&quot;: &quot;t3–t4: Writer B writes NEW to DB and invalidates Redis.&quot;}, {&quot;nodes&quot;: [&quot;ra&quot;, &quot;ca&quot;], &quot;edges&quot;: [4], &quot;text&quot;: &quot;t5: Reader A resumes and stores the OLD value — stale data lingers until TTL expires!&quot;}]}" data-ascii="Time  Reader A                         Writer B
+t1    cache miss for user:42
+t2    reads OLD value from DB
+t3                                     updates DB to NEW value
+t4                                     deletes cache key
+t5    writes OLD value into cache  ← stale data stays until TTL expires"></div>
+<p><strong>Fixes</strong></p>
+<ul>
+<li><strong>Short TTL</strong> as a safety net (staleness is bounded).
+</li>
+<li><strong>Delayed double delete:</strong> delete after the DB write, and again ~500 ms-1 s later (via a delayed job) to clean any stale value written in between.
+</li>
+<li><strong>Versioning / compare-and-set:</strong> store a version with the value; only write the cache if the version is newer than what is cached (Lua script compares versions).
+</li>
+<li><strong>Leases</strong> (from Facebook&#x27;s memcache paper): on a miss, the cache gives the reader a lease token; a delete invalidates outstanding leases, so a slow reader&#x27;s stale <code>set</code> is rejected.
+</li>
+<li><strong>CDC-based invalidation</strong> so deletes happen after commit from the DB log.
+</li></ul>
+<p>Also: <strong>delete, do not update</strong> the cache on writes (two concurrent writers updating the cache in different orders can leave the older value). And always invalidate <strong>after</strong> the DB transaction commits, not before.</p>
+<h4 id="943-cache-stampede-thundering-herd-dog-piling">9.4.3 Cache stampede (thundering herd / dog-piling)<a class="heading-anchor" href="#943-cache-stampede-thundering-herd-dog-piling" aria-label="Link to section">#</a></h4>
+<p>A hot key expires and thousands of concurrent requests miss at once and hit the DB.</p>
+<div class="table-wrap"><table><thead><tr><th>Fix</th><th>How</th></tr></thead><tbody><tr><td><strong>Mutex / lock per key</strong></td><td>First request takes <code>SET lock:key NX PX 5000</code>, rebuilds; others wait briefly and retry, or get stale data</td></tr><tr><td><strong>Request coalescing (single-flight)</strong></td><td>In each app instance, concurrent misses for the same key share one in-flight load (Go <code>singleflight</code>, Caffeine <code>LoadingCache</code>)</td></tr><tr><td><strong>Stale-while-revalidate</strong></td><td>Keep serving the old value past its soft TTL while one request refreshes it in the background</td></tr><tr><td><strong>Probabilistic early expiration (XFetch)</strong></td><td>Each reader randomly decides to refresh slightly before expiry; the hotter the key, the more likely someone refreshes early</td></tr><tr><td><strong>Refresh-ahead</strong></td><td>Background job refreshes known hot keys before expiry</td></tr><tr><td><strong>TTL jitter</strong></td><td>Avoid many keys expiring at the same time</td></tr></tbody></table></div>
+<p><strong>Soft TTL + hard TTL pattern</strong></p>
+<div class="schema-card"><div class="code-header"><span class="code-lang">Schema / Data Layout</span><button class="copy-btn" type="button">Copy</button></div><pre><code>value stored as {data, soft_expiry}; Redis TTL = hard expiry (longer)
+read: if now &lt; soft_expiry → return data
+      else if acquire refresh lock → refresh in background, return current (stale) data
+      else → return current (stale) data</code></pre></div>
+<h4 id="944-cache-penetration-requests-for-data-that-does-not-exist">9.4.4 Cache penetration (requests for data that does not exist)<a class="heading-anchor" href="#944-cache-penetration-requests-for-data-that-does-not-exist" aria-label="Link to section">#</a></h4>
+<p>Attackers or bugs request IDs that do not exist (<code>/user/-1</code>, random IDs). Every request misses the cache and hits the DB.</p>
+<ul>
+<li><strong>Negative caching:</strong> cache &quot;not found&quot; with a short TTL (30-60 s).
+</li>
+<li><strong>Bloom filter</strong> of all valid IDs in front of the cache: &quot;definitely not present&quot; requests are rejected without touching cache or DB.
+</li>
+<li><strong>Input validation</strong> and rate limiting.
+</li></ul>
+<h4 id="945-cache-avalanche-many-keys-fail-at-once">9.4.5 Cache avalanche (many keys fail at once)<a class="heading-anchor" href="#945-cache-avalanche-many-keys-fail-at-once" aria-label="Link to section">#</a></h4>
+<p>Cause: many keys expire at the same time, or the cache cluster goes down.</p>
+<ul>
+<li>TTL <strong>jitter</strong> (e.g., 3600 ± 10%).
+</li>
+<li>Highly available cache (replicas, cluster, multi-AZ).
+</li>
+<li><strong>Circuit breaker + rate limit</strong> in front of the DB so it is not crushed while the cache recovers.
+</li>
+<li>Multi-level caching (L1 survives an L2 outage briefly).
+</li>
+<li><strong>Cache warming</strong> before sending traffic (preload top keys after a deploy or restart).
+</li></ul>
+<h4 id="946-cache-key-design">9.4.6 Cache key design<a class="heading-anchor" href="#946-cache-key-design" aria-label="Link to section">#</a></h4>
+<ul>
+<li>Include everything that changes the result: <code>product:{id}:locale:{en-IN}:currency:{INR}:v3</code>.
+</li>
+<li>Add a <strong>schema version</strong> (<code>v3</code>) so a deploy that changes the cached object format does not read old incompatible values (just bump the version).
+</li>
+<li>Include <strong>tenant ID</strong> in multi-tenant systems to avoid data leaks between tenants.
+</li>
+<li>Normalize inputs (lowercase, sorted query params) so equivalent requests share a key.
+</li>
+<li>Keep keys short but readable; use <code>:</code> as a separator; use hash tags <code>{}</code> in Redis Cluster for related keys.
+</li></ul>
+<h4 id="947-other-practical-issues">9.4.7 Other practical issues<a class="heading-anchor" href="#947-other-practical-issues" aria-label="Link to section">#</a></h4>
+<div class="table-wrap"><table><thead><tr><th>Issue</th><th>Fix</th></tr></thead><tbody><tr><td><strong>Hot keys</strong> (one key gets huge traffic)</td><td>L1 in-process cache, replicate the key with suffixes across shards, read from replicas</td></tr><tr><td><strong>Big values</strong> (MB-sized objects)</td><td>Compress, split, cache only needed fields, or use a CDN/object storage</td></tr><tr><td><strong>Serialization cost</strong></td><td>Use efficient formats (Protobuf, MessagePack) for large objects; cache already-rendered responses</td></tr><tr><td><strong>Cold start</strong> after deploy or failover</td><td>Warm up hot keys, ramp traffic gradually</td></tr><tr><td><strong>Caching errors</strong></td><td>Never cache 5xx responses or exceptions (or cache very briefly)</td></tr><tr><td><strong>Stale data in UI after user&#x27;s own update</strong></td><td>Read-your-writes: bypass cache for the author for a few seconds, or update the cache for that user</td></tr><tr><td><strong>Memory blow-up</strong></td><td>Always set TTLs, size limits, and an eviction policy</td></tr></tbody></table></div>
+<h4 id="948-how-to-size-a-cache">9.4.8 How to size a cache<a class="heading-anchor" href="#948-how-to-size-a-cache" aria-label="Link to section">#</a></h4>
+<div class="schema-card"><div class="code-header"><span class="code-lang">Formula / Pseudocode</span><button class="copy-btn" type="button">Copy</button></div><pre><code>memory ≈ number of hot keys × (average value size + key size + overhead ~50-100 bytes)
+Example: 10M hot products × 2 KB ≈ 20 GB (+ overhead) → ~25-30 GB, sharded over a few Redis nodes, with replicas.</code></pre></div>
+<p>Start from the <strong>working set</strong> (e.g., the top 20% of items that get 80% of reads), then tune based on hit ratio and eviction metrics.</p>
+<h4 id="949-what-to-monitor">9.4.9 What to monitor<a class="heading-anchor" href="#949-what-to-monitor" aria-label="Link to section">#</a></h4>
+<ul>
+<li>Hit ratio (overall and per key prefix), miss rate.
+</li>
+<li>Evictions per second (rising evictions = cache too small).
+</li>
+<li>Latency (p99) of cache calls, timeouts, errors.
+</li>
+<li>Memory usage, key count, big keys, hot keys.
+</li>
+<li>DB load when the hit ratio changes (they move together).
+</li></ul>
+<h4 id="9410-end-to-end-example-caching-a-product-page-for-an-e-commerce-site">9.4.10 End-to-end example: caching a product page for an e-commerce site<a class="heading-anchor" href="#9410-end-to-end-example-caching-a-product-page-for-an-e-commerce-site" aria-label="Link to section">#</a></h4>
+<div class="schema-card"><div class="code-header"><span class="code-lang">Schema / Data Layout</span><button class="copy-btn" type="button">Copy</button></div><pre><code>1. Browser:   product images and JS/CSS cached for a year (versioned URLs).
+2. CDN:       product HTML/JSON cached 60 s with stale-while-revalidate; images cached for days.
+3. Nginx:     microcache API responses for 1-5 s to absorb spikes (proxy_cache_lock on).
+4. App L1:    Caffeine cache of hot products, TTL 30 s, invalidated via pub/sub.
+5. Redis L2:  product:{id}:v3 with TTL 1 h ± jitter; price and stock cached separately with short TTL (10 s),
+              because they change often and must be fresh.
+6. DB:        source of truth; checkout reads stock and price from the DB (no cache) to avoid selling at a wrong price.
+7. Invalidation: product updates → CDC → Kafka → invalidator deletes Redis keys, broadcasts L1 invalidation,
+                 and purges the CDN by surrogate key &quot;product-123&quot;.</code></pre></div>
+<p>Key point: <strong>cache different fields with different TTLs</strong> based on how often they change and how fresh they must be.</p>
+<h3 id="95-redis-in-depth">9.5 Redis in depth<a class="heading-anchor" href="#95-redis-in-depth" aria-label="Link to section">#</a></h3>
+<h4 id="951-what-redis-is-and-why-it-is-fast">9.5.1 What Redis is and why it is fast<a class="heading-anchor" href="#951-what-redis-is-and-why-it-is-fast" aria-label="Link to section">#</a></h4>
+<p>Redis is an in-memory data structure store used as a cache, database, message broker, and for coordination (locks, rate limits).</p>
+<p>Why it is fast:</p>
+<ul>
+<li><strong>Data lives in RAM.</strong> Memory access is ~100 ns vs ~100 µs for an SSD read.
+</li>
+<li><strong>Single-threaded command execution.</strong> One event loop runs commands one at a time, so there are no locks or context switches. Every single command is atomic.
+</li>
+<li><strong>I/O multiplexing</strong> (epoll/kqueue) lets one thread handle thousands of connections.
+</li>
+<li><strong>Efficient data structures</strong> with compact encodings for small values.
+</li>
+<li>Redis 6+ can use extra <strong>I/O threads</strong> for reading and writing sockets, but commands still execute on one thread.
+</li></ul>
+<p>Consequence: one slow command (e.g., <code>KEYS *</code> on 10M keys, or a big <code>SMEMBERS</code>) blocks every other client. Avoid O(N) commands on large data.</p>
+<p>Typical performance: ~100k+ simple ops/s per instance, sub-millisecond latency, more with pipelining.</p>
+<h4 id="952-data-types-commands-and-use-cases">9.5.2 Data types, commands, and use cases<a class="heading-anchor" href="#952-data-types-commands-and-use-cases" aria-label="Link to section">#</a></h4>
+<div class="table-wrap"><table><thead><tr><th>Type</th><th>Key commands</th><th>Complexity</th><th>Use cases</th></tr></thead><tbody><tr><td>String</td><td><code>SET</code>, <code>GET</code>, <code>INCR</code>, <code>INCRBY</code>, <code>SETNX</code>, <code>SET k v NX EX 30</code>, <code>MGET</code></td><td>O(1)</td><td>Cache values, counters, rate limits, locks, idempotency keys</td></tr><tr><td>Hash</td><td><code>HSET</code>, <code>HGET</code>, <code>HGETALL</code>, <code>HINCRBY</code></td><td>O(1) per field</td><td>Objects (user profile fields), per-user counters</td></tr><tr><td>List</td><td><code>LPUSH</code>, <code>RPUSH</code>, <code>LPOP</code>, <code>BRPOP</code>, <code>LRANGE</code>, <code>LTRIM</code>, <code>LMOVE</code></td><td>O(1) at ends</td><td>Queues, recent items (&quot;last 100 posts&quot;), timelines</td></tr><tr><td>Set</td><td><code>SADD</code>, <code>SREM</code>, <code>SISMEMBER</code>, <code>SINTER</code>, <code>SCARD</code></td><td>O(1) add/check</td><td>Unique tags, followers, &quot;who liked&quot;, dedupe</td></tr><tr><td>Sorted set (ZSET)</td><td><code>ZADD</code>, <code>ZINCRBY</code>, <code>ZREVRANGE</code>, <code>ZRANK</code>, <code>ZRANGEBYSCORE</code>, <code>ZREMRANGEBYSCORE</code></td><td>O(log N)</td><td>Leaderboards, priority queues, delayed jobs, sliding-window rate limit</td></tr><tr><td>Bitmap</td><td><code>SETBIT</code>, <code>GETBIT</code>, <code>BITCOUNT</code></td><td>O(1) per bit</td><td>Daily active users (bit per user ID), feature flags per user</td></tr><tr><td>HyperLogLog</td><td><code>PFADD</code>, <code>PFCOUNT</code>, <code>PFMERGE</code></td><td>O(1)</td><td>Approximate unique counts (~0.81% error, 12 KB per key)</td></tr><tr><td>Geo</td><td><code>GEOADD</code>, <code>GEOSEARCH</code></td><td>O(log N)</td><td>Nearby drivers, stores</td></tr><tr><td>Stream</td><td><code>XADD</code>, <code>XREADGROUP</code>, <code>XACK</code>, <code>XPENDING</code></td><td>O(1) append</td><td>Lightweight event log with consumer groups</td></tr><tr><td>Pub/Sub</td><td><code>PUBLISH</code>, <code>SUBSCRIBE</code></td><td>O(subscribers)</td><td>Real-time fan-out (chat, notifications), no persistence</td></tr></tbody></table></div>
+<p>Internals worth knowing: sorted sets use a <strong>skip list + hash table</strong> (fast rank and score lookups); small hashes, lists, and sets use a compact <strong>listpack/intset</strong> encoding to save memory.</p>
+<h4 id="953-expiry-ttl">9.5.3 Expiry (TTL)<a class="heading-anchor" href="#953-expiry-ttl" aria-label="Link to section">#</a></h4>
+<ul>
+<li><code>EXPIRE key 60</code>, <code>SET key value EX 60</code>, <code>TTL key</code>.
+</li>
+<li>Expired keys are removed in two ways:
+<ul>
+<li><strong>Lazy:</strong> when a key is accessed and found expired, it is deleted.
+</li>
+<li><strong>Active:</strong> a background task samples random keys with TTLs and deletes expired ones.
+</li></ul>
+</li>
+<li>Add <strong>random jitter</strong> to TTLs (e.g., 3600 ± 300 s) so many keys do not expire at the same moment (cache avalanche).
+</li></ul>
+<h4 id="954-memory-limits-and-eviction-policies">9.5.4 Memory limits and eviction policies<a class="heading-anchor" href="#954-memory-limits-and-eviction-policies" aria-label="Link to section">#</a></h4>
+<p>Set <code>maxmemory</code> (e.g., 75% of RAM, leaving room for fork and fragmentation). When full, Redis applies <code>maxmemory-policy</code>:</p>
+<div class="table-wrap"><table><thead><tr><th>Policy</th><th>Evicts</th><th>Use when</th></tr></thead><tbody><tr><td><code>noeviction</code> (default)</td><td>Nothing; writes return errors</td><td>Redis used as a primary store where losing data is not OK</td></tr><tr><td><code>allkeys-lru</code></td><td>Least recently used, any key</td><td>General-purpose cache (most common)</td></tr><tr><td><code>allkeys-lfu</code></td><td>Least frequently used, any key</td><td>Cache with stable popular items</td></tr><tr><td><code>volatile-lru</code> / <code>volatile-lfu</code></td><td>LRU/LFU among keys that have a TTL</td><td>Mix of cache keys (with TTL) and permanent keys</td></tr><tr><td><code>allkeys-random</code> / <code>volatile-random</code></td><td>Random</td><td>Uniform access</td></tr><tr><td><code>volatile-ttl</code></td><td>Keys with nearest expiry</td><td>Short-lived data</td></tr></tbody></table></div>
+<p>Redis LRU is <strong>approximate</strong>: it samples a few keys (<code>maxmemory-samples</code>, default 5) and evicts the best candidate, which saves memory compared to a full LRU list.</p>
+<h4 id="955-persistence">9.5.5 Persistence<a class="heading-anchor" href="#955-persistence" aria-label="Link to section">#</a></h4>
+<div class="table-wrap"><table><thead><tr><th>Mode</th><th>How</th><th>Pros</th><th>Cons</th></tr></thead><tbody><tr><td>RDB snapshots</td><td><code>BGSAVE</code> forks a child that writes a point-in-time file</td><td>Compact, fast restarts, good for backups</td><td>Lose writes since last snapshot; fork can pause big instances</td></tr><tr><td>AOF (append-only file)</td><td>Logs every write; <code>appendfsync always / everysec / no</code></td><td><code>everysec</code> loses at most ~1 s</td><td>Bigger files, needs rewrite (compaction)</td></tr><tr><td>RDB + AOF (hybrid)</td><td>AOF rewrite starts with an RDB preamble</td><td>Fast restart + low data loss</td><td>More disk I/O</td></tr><tr><td>None</td><td>Pure cache</td><td>Fastest</td><td>Everything lost on restart</td></tr></tbody></table></div>
+<p>Fork uses <strong>copy-on-write</strong>. With a write-heavy, large dataset, memory can nearly double during a snapshot. Leave headroom.</p>
+<h4 id="956-replication">9.5.6 Replication<a class="heading-anchor" href="#956-replication" aria-label="Link to section">#</a></h4>
+<ul>
+<li>A primary asynchronously streams writes to replicas (<code>REPLICAOF host port</code>).
+</li>
+<li>Replicas serve reads (may be slightly stale) and are failover targets.
+</li>
+<li><strong>Partial resync (PSYNC):</strong> after a short disconnect, a replica catches up from the primary&#x27;s replication backlog instead of a full copy.
+</li>
+<li>Because replication is async, a failover can lose the last few writes. <code>WAIT numreplicas timeout</code> makes a write wait for replica acks when it matters.
+</li></ul>
+<h4 id="957-high-availability-sentinel">9.5.7 High availability: Sentinel<a class="heading-anchor" href="#957-high-availability-sentinel" aria-label="Link to section">#</a></h4>
+<ul>
+<li>Sentinel processes monitor the primary and replicas.
+</li>
+<li>If a quorum of Sentinels agree the primary is down, they promote a replica and tell clients the new primary address.
+</li>
+<li>Run at least 3 Sentinels on separate machines.
+</li>
+<li>Good for a single dataset that fits on one node.
+</li></ul>
+<h4 id="958-scaling-redis-cluster">9.5.8 Scaling: Redis Cluster<a class="heading-anchor" href="#958-scaling-redis-cluster" aria-label="Link to section">#</a></h4>
+<ul>
+<li>Data is split into <strong>16,384 hash slots</strong>. <code>slot = CRC16(key) mod 16384</code>.
+</li>
+<li>Each primary owns a range of slots, and each primary has replicas. Failover is automatic.
+</li>
+<li>Nodes talk over a cluster bus (gossip) to share slot maps and detect failures.
+</li>
+<li><strong>Smart clients</strong> cache the slot map and send each command to the right node. If the slot moved, the node replies <code>MOVED</code> (or <code>ASK</code> during migration) and the client retries on the right node.
+</li>
+<li><strong>Multi-key commands</strong> (<code>MGET</code>, transactions, Lua) work only if all keys are in the same slot. Use <strong>hash tags</strong>: only the part inside <code>{}</code> is hashed, so <code>{user:42}:profile</code> and <code>{user:42}:cart</code> land in the same slot.
+</li>
+<li><strong>Resharding:</strong> move slots between nodes online when adding capacity.
+</li></ul>
+<div class="diagram-mount" data-spec="{&quot;type&quot;: &quot;arch&quot;, &quot;title&quot;: &quot;Redis Cluster Hash Slot Routing (16,384 Slots)&quot;, &quot;nodeW&quot;: 195, &quot;nodes&quot;: [{&quot;id&quot;: &quot;cli&quot;, &quot;label&quot;: &quot;Redis Client&quot;, &quot;sub&quot;: &quot;Slot map cached locally&quot;, &quot;role&quot;: &quot;client&quot;, &quot;col&quot;: 0, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;k1&quot;, &quot;label&quot;: &quot;\&quot;{user:42}:cart\&quot;&quot;, &quot;sub&quot;: &quot;CRC16(&#x27;user:42&#x27;) % 16384 = 8000&quot;, &quot;role&quot;: &quot;service&quot;, &quot;col&quot;: 1, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;k2&quot;, &quot;label&quot;: &quot;\&quot;product:9\&quot;&quot;, &quot;sub&quot;: &quot;Slot 1200&quot;, &quot;role&quot;: &quot;service&quot;, &quot;col&quot;: 1, &quot;row&quot;: 2}, {&quot;id&quot;: &quot;na&quot;, &quot;label&quot;: &quot;Node A + Replica A&#x27;&quot;, &quot;sub&quot;: &quot;Slots 0 – 5,460&quot;, &quot;role&quot;: &quot;cache&quot;, &quot;col&quot;: 2, &quot;row&quot;: 2}, {&quot;id&quot;: &quot;nb&quot;, &quot;label&quot;: &quot;Node B + Replica B&#x27;&quot;, &quot;sub&quot;: &quot;Slots 5,461 – 10,922&quot;, &quot;role&quot;: &quot;cache&quot;, &quot;col&quot;: 2, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;nc&quot;, &quot;label&quot;: &quot;Node C + Replica C&#x27;&quot;, &quot;sub&quot;: &quot;Slots 10,923 – 16,383&quot;, &quot;role&quot;: &quot;cache&quot;, &quot;col&quot;: 2, &quot;row&quot;: 1}], &quot;edges&quot;: [{&quot;from&quot;: &quot;cli&quot;, &quot;to&quot;: &quot;k1&quot;, &quot;label&quot;: &quot;hash tag&quot;}, {&quot;from&quot;: &quot;cli&quot;, &quot;to&quot;: &quot;k2&quot;, &quot;label&quot;: &quot;CRC16&quot;}, {&quot;from&quot;: &quot;k1&quot;, &quot;to&quot;: &quot;nb&quot;, &quot;label&quot;: &quot;slot 8000&quot;}, {&quot;from&quot;: &quot;k2&quot;, &quot;to&quot;: &quot;na&quot;, &quot;label&quot;: &quot;slot 1200&quot;}], &quot;steps&quot;: [{&quot;nodes&quot;: [&quot;cli&quot;], &quot;edges&quot;: [], &quot;text&quot;: &quot;The client caches the slot-to-node map so requests go straight to the right shard.&quot;}, {&quot;nodes&quot;: [&quot;cli&quot;, &quot;k1&quot;, &quot;nb&quot;], &quot;edges&quot;: [0, 2], &quot;text&quot;: &quot;Hash tags like {user:42} co-locate related keys on the same slot (8000 → Node B).&quot;}, {&quot;nodes&quot;: [&quot;cli&quot;, &quot;k2&quot;, &quot;na&quot;], &quot;edges&quot;: [1, 3], &quot;text&quot;: &quot;product:9 hashes to slot 1200, routed directly to Node A.&quot;}, {&quot;nodes&quot;: [&quot;na&quot;, &quot;nb&quot;, &quot;nc&quot;], &quot;edges&quot;: [], &quot;text&quot;: &quot;Each primary covers ~1/3 of the 16,384 slots and pairs with a replica for failover.&quot;}]}" data-ascii="Client (slot map cached)
+   ├── key &quot;{user:42}:cart&quot;  → CRC16(&quot;user:42&quot;) % 16384 = slot 8000 → Node B
+   └── key &quot;product:9&quot;       → slot 1200                         → Node A
+Node A (slots 0-5460) + replica A&#x27;
+Node B (slots 5461-10922) + replica B&#x27;
+Node C (slots 10923-16383) + replica C&#x27;"></div>
+<p>Alternatives: client-side consistent hashing over independent Redis nodes, or a proxy (Twemproxy, Envoy Redis proxy).</p>
+<h4 id="959-transactions-lua-scripts-pipelining">9.5.9 Transactions, Lua scripts, pipelining<a class="heading-anchor" href="#959-transactions-lua-scripts-pipelining" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Pipelining:</strong> send many commands without waiting for each reply. Cuts round trips (e.g., 1,000 <code>GET</code>s in one network round trip). Not atomic.
+</li>
+<li><strong>MULTI / EXEC:</strong> queue commands and run them together without other clients interleaving. No rollback if one command fails.
+</li>
+<li><strong>WATCH:</strong> optimistic locking. <code>WATCH key</code>, read, <code>MULTI</code>, write, <code>EXEC</code>. If the key changed, <code>EXEC</code> returns nil and you retry.
+</li>
+<li><strong>Lua scripts (<code>EVAL</code>, <code>EVALSHA</code>) / Redis Functions:</strong> run read-check-write logic atomically on the server. Best tool for rate limiters, inventory decrement, and safe lock release. Keep scripts short because they block the server.
+</li></ul>
+<h4 id="9510-common-patterns-with-code">9.5.10 Common patterns with code<a class="heading-anchor" href="#9510-common-patterns-with-code" aria-label="Link to section">#</a></h4>
+<p><strong>Cache-aside with stampede protection (Java, Jedis-style pseudocode)</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">String</span> get(<span class="tok-kw">String</span> key) {
+    <span class="tok-kw">String</span> v = redis.get(key);
+    <span class="tok-kw">if</span> (v != <span class="tok-kw">null</span>) <span class="tok-kw">return</span> v.equals(<span class="tok-str">&quot;NULL&quot;</span>) ? <span class="tok-kw">null</span> : v;           <span class="tok-cm">// cached null (penetration guard)</span>
+
+    <span class="tok-kw">String</span> lockKey = <span class="tok-str">&quot;lock:&quot;</span> + key;
+    <span class="tok-kw">String</span> token = UUID.randomUUID().toString();
+    <span class="tok-kw">boolean</span> gotLock = <span class="tok-str">&quot;OK&quot;</span>.equals(redis.set(lockKey, token, SetParams.setParams().nx().px(<span class="tok-num">5000</span>)));
+    <span class="tok-kw">if</span> (!gotLock) {                                               <span class="tok-cm">// someone else is rebuilding</span>
+        sleep(<span class="tok-num">50</span>);
+        <span class="tok-kw">return</span> get(key);                                          <span class="tok-cm">// retry (bounded in real code)</span>
+    }
+    <span class="tok-kw">try</span> {
+        v = db.load(key);
+        <span class="tok-kw">int</span> ttl = <span class="tok-num">3600</span> + ThreadLocalRandom.current().nextInt(<span class="tok-num">300</span>); <span class="tok-cm">// TTL jitter</span>
+        redis.setex(key, v == <span class="tok-kw">null</span> ? <span class="tok-num">60</span> : ttl, v == <span class="tok-kw">null</span> ? <span class="tok-str">&quot;NULL&quot;</span> : v);
+        <span class="tok-kw">return</span> v;
+    } finally {
+        releaseLock(lockKey, token);                              <span class="tok-cm">// compare-and-delete via Lua</span>
+    }
+}</code></pre></div>
+<p><strong>Safe lock release (Lua)</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">lua</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-cm">-- KEYS[1] = lock key, ARGV[1] = token of the owner</span>
+<span class="tok-kw">if</span> redis.call(<span class="tok-str">&#x27;GET&#x27;</span>, KEYS[<span class="tok-num">1</span>]) == ARGV[<span class="tok-num">1</span>] <span class="tok-kw">then</span>
+  <span class="tok-kw">return</span> redis.call(<span class="tok-str">&#x27;DEL&#x27;</span>, KEYS[<span class="tok-num">1</span>])
+<span class="tok-kw">else</span>
+  <span class="tok-kw">return</span> <span class="tok-num">0</span>
+<span class="tok-kw">end</span></code></pre></div>
+<p>Never <code>DEL</code> a lock blindly: your lock may have expired and another client may now own it.</p>
+<p><strong>Distributed lock caveats:</strong> <code>SET lock token NX PX 30000</code> is fine for efficiency (avoid duplicate work). For correctness (two writers must never overlap), add <strong>fencing tokens</strong> checked by the storage, or use a consensus-based system (etcd, ZooKeeper). The multi-node Redlock algorithm is debated for this reason.</p>
+<p><strong>Sliding-window rate limiter with a sorted set</strong></p>
+<div class="schema-card"><div class="code-header"><span class="code-lang">Redis Commands</span><button class="copy-btn" type="button">Copy</button></div><pre><code>-- per request, atomically in Lua:
+ZREMRANGEBYSCORE rl:{user42} 0 (now - window)    -- drop old entries
+ZCARD rl:{user42}                                 -- count in window
+if count &lt; limit: ZADD rl:{user42} now &lt;unique-id&gt;; PEXPIRE rl:{user42} window; allow
+else: reject</code></pre></div>
+<p><strong>Token bucket in Lua</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">lua</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-cm">-- KEYS[1]=bucket, ARGV: capacity, refill_per_sec, now_ms, cost</span>
+<span class="tok-kw">local</span> b = redis.call(<span class="tok-str">&#x27;HMGET&#x27;</span>, KEYS[<span class="tok-num">1</span>], <span class="tok-str">&#x27;tokens&#x27;</span>, <span class="tok-str">&#x27;ts&#x27;</span>)
+<span class="tok-kw">local</span> cap, rate, now, cost = tonumber(ARGV[<span class="tok-num">1</span>]), tonumber(ARGV[<span class="tok-num">2</span>]), tonumber(ARGV[<span class="tok-num">3</span>]), tonumber(ARGV[<span class="tok-num">4</span>])
+<span class="tok-kw">local</span> tokens = tonumber(b[<span class="tok-num">1</span>]) <span class="tok-kw">or</span> cap
+<span class="tok-kw">local</span> ts = tonumber(b[<span class="tok-num">2</span>]) <span class="tok-kw">or</span> now
+tokens = math.min(cap, tokens + (now - ts) / <span class="tok-num">1000</span> * rate)
+<span class="tok-kw">local</span> allowed = <span class="tok-num">0</span>
+<span class="tok-kw">if</span> tokens &gt;= cost <span class="tok-kw">then</span> tokens = tokens - cost; allowed = <span class="tok-num">1</span> <span class="tok-kw">end</span>
+redis.call(<span class="tok-str">&#x27;HSET&#x27;</span>, KEYS[<span class="tok-num">1</span>], <span class="tok-str">&#x27;tokens&#x27;</span>, tokens, <span class="tok-str">&#x27;ts&#x27;</span>, now)
+redis.call(<span class="tok-str">&#x27;PEXPIRE&#x27;</span>, KEYS[<span class="tok-num">1</span>], math.ceil(cap / rate * <span class="tok-num">1000</span>) + <span class="tok-num">1000</span>)
+<span class="tok-kw">return</span> allowed</code></pre></div>
+<p><strong>Leaderboard</strong></p>
+<div class="schema-card"><div class="code-header"><span class="code-lang">Redis Commands</span><button class="copy-btn" type="button">Copy</button></div><pre><code>ZINCRBY lb:weekly 50 player:42
+ZREVRANGE lb:weekly 0 9 WITHSCORES      # top 10
+ZREVRANK lb:weekly player:42             # rank</code></pre></div>
+<p><strong>Reliable queue with a list</strong></p>
+<div class="schema-card"><div class="code-header"><span class="code-lang">Redis Commands</span><button class="copy-btn" type="button">Copy</button></div><pre><code>LMOVE jobs processing:worker1 RIGHT LEFT   # atomically move job to a per-worker list
+... process ...
+LREM processing:worker1 1 &lt;job&gt;            # ack
+# a reaper re-queues jobs stuck in processing lists after a timeout</code></pre></div>
+<p>For anything more than a simple queue, prefer Redis Streams (consumer groups, acks, pending list) or Kafka/SQS.</p>
+<p><strong>Daily active users with bitmaps:</strong> <code>SETBIT dau:2025-03-10 &lt;userId&gt; 1</code>, <code>BITCOUNT dau:2025-03-10</code>. 100M users = 12.5 MB per day.</p>
+<p><strong>Unique visitors with HyperLogLog:</strong> <code>PFADD uv:page:9 &lt;visitorId&gt;</code>, <code>PFCOUNT uv:page:9</code>.</p>
+<p><strong>Session store:</strong> <code>SET session:&lt;id&gt; &lt;json&gt; EX 1800</code>, refresh TTL on each request.</p>
+<p><strong>Idempotency key:</strong> <code>SET idem:&lt;key&gt; &quot;processing&quot; NX EX 86400</code>. If it fails, the request is a duplicate.</p>
+<h4 id="9511-pubsub-vs-streams-vs-kafka">9.5.11 Pub/Sub vs Streams vs Kafka<a class="heading-anchor" href="#9511-pubsub-vs-streams-vs-kafka" aria-label="Link to section">#</a></h4>
+<div class="table-wrap"><table><thead><tr><th></th><th>Redis Pub/Sub</th><th>Redis Streams</th><th>Kafka</th></tr></thead><tbody><tr><td>Persistence</td><td>None (offline subscribers miss messages)</td><td>Yes (in memory, optional disk)</td><td>Yes (disk, days/weeks)</td></tr><tr><td>Consumer groups / acks</td><td>No</td><td>Yes (<code>XREADGROUP</code>, <code>XACK</code>, pending list)</td><td>Yes</td></tr><tr><td>Replay</td><td>No</td><td>Yes (by ID)</td><td>Yes (by offset)</td></tr><tr><td>Throughput / size</td><td>High, small</td><td>Medium, bounded by RAM</td><td>Very high, bounded by disk</td></tr><tr><td>Use</td><td>Live fan-out to online users (chat gateways, cache invalidation broadcast)</td><td>Small/medium job queues, simple event streams</td><td>Large-scale event streaming, analytics, CDC</td></tr></tbody></table></div>
+<h4 id="9512-production-pitfalls-and-how-to-avoid-them">9.5.12 Production pitfalls and how to avoid them<a class="heading-anchor" href="#9512-production-pitfalls-and-how-to-avoid-them" aria-label="Link to section">#</a></h4>
+<div class="table-wrap"><table><thead><tr><th>Pitfall</th><th>Why it hurts</th><th>Fix</th></tr></thead><tbody><tr><td><code>KEYS *</code>, <code>FLUSHALL</code>, big <code>HGETALL</code>/<code>SMEMBERS</code></td><td>Blocks the single thread</td><td>Use <code>SCAN</code>, <code>HSCAN</code>, <code>SSCAN</code>; rename/disable dangerous commands</td></tr><tr><td><strong>Big keys</strong> (a 100 MB hash or a list with millions of items)</td><td>Slow commands, slow deletes, uneven cluster memory, slow migration</td><td>Split into smaller keys; <code>UNLINK</code> (async delete) instead of <code>DEL</code></td></tr><tr><td><strong>Hot keys</strong></td><td>One shard overloaded</td><td>Local in-process cache, replicate key with suffixes (<code>key#1..N</code>), read from replicas</td></tr><tr><td>No TTL on cache keys</td><td>Memory fills, evictions or write errors</td><td>Always set TTLs for cache data; alert on memory</td></tr><tr><td>Large instance + fork</td><td>Latency spikes and memory doubling during RDB/AOF rewrite</td><td>Smaller shards, leave memory headroom, schedule snapshots, persist on replicas</td></tr><tr><td>Long Lua scripts</td><td>Block everything</td><td>Keep scripts tiny</td></tr><tr><td>Too many connections</td><td>Memory and CPU overhead</td><td>Connection pooling (Lettuce/Jedis pool), limits</td></tr><tr><td>Treating Redis as the only copy of important data</td><td>Async replication can lose recent writes</td><td>Keep a durable source of truth (DB), or use AOF + <code>WAIT</code>, or MemoryDB</td></tr><tr><td>Cache and DB inconsistency</td><td>Stale reads</td><td>Delete-on-write, TTLs, CDC-based invalidation</td></tr></tbody></table></div>
+<p><strong>What to monitor:</strong> <code>used_memory</code> vs <code>maxmemory</code>, <code>evicted_keys</code>, <code>keyspace_hits</code> / <code>keyspace_misses</code> (hit ratio), <code>connected_clients</code>, <code>instantaneous_ops_per_sec</code>, <code>SLOWLOG GET</code>, replication lag (<code>master_repl_offset</code> vs replica offset), latency (<code>LATENCY DOCTOR</code>), CPU.</p>
+<h4 id="9513-redis-vs-memcached-vs-others">9.5.13 Redis vs Memcached vs others<a class="heading-anchor" href="#9513-redis-vs-memcached-vs-others" aria-label="Link to section">#</a></h4>
+<div class="table-wrap"><table><thead><tr><th></th><th>Redis</th><th>Memcached</th><th>DynamoDB / Cassandra</th></tr></thead><tbody><tr><td>Data model</td><td>Rich types</td><td>Strings only</td><td>Key-value / wide-column</td></tr><tr><td>Threads</td><td>Single command thread (+ I/O threads)</td><td>Multi-threaded</td><td>Distributed</td></tr><tr><td>Persistence</td><td>RDB/AOF</td><td>None</td><td>Durable on disk</td></tr><tr><td>Replication / HA</td><td>Yes (Sentinel, Cluster)</td><td>No (client-side sharding)</td><td>Built in</td></tr><tr><td>Best for</td><td>Cache + data structures + coordination</td><td>Simple, large, multi-threaded cache</td><td>Durable primary storage at scale</td></tr></tbody></table></div>
+<p>Managed options: AWS ElastiCache (Redis/Valkey/Memcached), AWS MemoryDB (durable Redis-compatible), Azure Cache for Redis, GCP Memorystore. Valkey is the open-source fork of Redis created in 2024.</p>
+<h4 id="9514-redis-interview-questions">9.5.14 Redis interview questions<a class="heading-anchor" href="#9514-redis-interview-questions" aria-label="Link to section">#</a></h4>
+<p><strong>Q1. Redis is single-threaded. How is it so fast?</strong> All data is in memory, commands are simple and run without locks, and one event loop multiplexes many connections. Network is usually the bottleneck, so pipelining and I/O threads help more than more command threads would.</p>
+<p><strong>Q2. How does Redis Cluster decide which node holds a key?</strong> <code>CRC16(key) mod 16384</code> gives a hash slot, and each primary owns a range of slots. Clients cache the slot map and follow <code>MOVED</code> redirects.</p>
+<p><strong>Q3. How do you run a multi-key operation in Redis Cluster?</strong> Put the keys in the same slot with hash tags, e.g., <code>{order:7}:items</code> and <code>{order:7}:total</code>.</p>
+<p><strong>Q4. RDB vs AOF?</strong> RDB: periodic snapshots, compact, faster restart, more data loss. AOF: logs each write, at most ~1 s loss with <code>everysec</code>, larger files. Use both for important data.</p>
+<p><strong>Q5. Which eviction policy for a cache?</strong> <code>allkeys-lru</code> in most cases; <code>allkeys-lfu</code> when popularity is stable; <code>volatile-*</code> if some keys must never be evicted.</p>
+<p><strong>Q6. How do you implement a distributed lock with Redis, and what can go wrong?</strong> <code>SET key token NX PX ttl</code>, release with a Lua compare-and-delete. Risks: the lock expires while the holder is paused (GC), so two holders overlap; async replication can lose the lock on failover. Use fencing tokens or etcd/ZooKeeper when correctness is critical.</p>
+<p><strong>Q7. How do you find and fix a hot key?</strong> Use <code>redis-cli --hotkeys</code> (with LFU policy), client-side metrics, or <code>MONITOR</code> sampling briefly. Fix with local caching, key replication across shards, or read replicas.</p>
+<p><strong>Q8. What is a big key and why is it bad?</strong> A key with a huge value or millions of members. Commands on it block Redis, deletion is slow, and it unbalances cluster memory. Split it and use <code>UNLINK</code>.</p>
+<p><strong>Q9. How does Redis expire keys?</strong> Lazily when accessed, and actively by sampling keys with TTLs in the background.</p>
+<p><strong>Q10. Can you use Redis as a primary database?</strong> For some use cases (sessions, leaderboards, counters) with AOF and replicas, or with a durable variant like MemoryDB. For critical data that needs strong durability and complex queries, use a real database and Redis as a cache.</p>
+<p><strong>Q11. MULTI/EXEC vs Lua script?</strong> MULTI/EXEC runs queued commands together but cannot make decisions based on values read inside the transaction (only WATCH for optimistic retry). Lua can read, decide, and write atomically.</p>
+<p><strong>Q12. Pub/Sub vs Streams?</strong> Pub/Sub is fire-and-forget to currently connected subscribers. Streams persist messages and support consumer groups, acks, and replay.</p>
+<p><strong>Q13. Your Redis memory keeps growing. What do you check?</strong> Keys without TTL (<code>SCAN</code> + <code>TTL</code> sampling, <code>redis-cli --bigkeys</code>, <code>MEMORY USAGE key</code>), big keys, fragmentation (<code>mem_fragmentation_ratio</code>), client output buffers (slow pub/sub subscribers), and the eviction policy.</p>
+<h3 id="96-interview-questions">9.6 Interview questions<a class="heading-anchor" href="#96-interview-questions" aria-label="Link to section">#</a></h3>
+<p><strong>Q1. Why delete the cache key on update instead of setting the new value?</strong> Concurrent writers can set values in the wrong order and leave stale data. Deleting forces the next read to load fresh data. Short TTLs bound any remaining inconsistency.</p>
+<p><strong>Q2. How do you size a cache?</strong> Estimate the hot working set (e.g., 20% of daily read data) × object size, plus overhead. Monitor hit ratio.</p>
+<p><strong>Q3. Redis vs Memcached?</strong> Redis has rich data types, persistence, replication, clustering, Lua scripting. Memcached is simpler, multi-threaded, pure key-value cache.</p>
+<p><strong>Q4. What is a good cache hit ratio?</strong> Depends on workload. 90%+ is common for read-heavy systems. Monitor it and tune TTL and size.</p>
+<p><strong>Q5. How do you prevent a cache stampede on a hot key?</strong> Per-key lock or request coalescing so one request rebuilds, stale-while-revalidate (soft TTL + hard TTL), probabilistic early refresh, and TTL jitter.</p>
+<p><strong>Q6. Cache penetration vs stampede vs avalanche?</strong> Penetration: requests for keys that do not exist bypass the cache (fix: negative caching, Bloom filter). Stampede: one hot key expires and many requests rebuild it (fix: locks, coalescing). Avalanche: many keys expire together or the cache dies (fix: jitter, HA cache, DB protection).</p>
+<p><strong>Q7. How do you keep the cache consistent with the database?</strong> Cache-aside with delete-after-commit, short TTLs as a safety net, CDC-driven invalidation for writes from any source, versioned keys or compare-and-set to prevent stale overwrites, and read-your-writes for the user who made the change.</p>
+<p><strong>Q8. Explain the cache-aside race condition and how to fix it.</strong> A slow reader loads an old value, a writer updates the DB and deletes the key, then the reader writes the old value back. Fix with short TTLs, delayed double delete, version checks, or leases.</p>
+<p><strong>Q9. When would you use write-behind?</strong> For very write-heavy, loss-tolerant data such as view counts, likes, and metrics: increment in Redis, flush aggregated deltas to the DB every few seconds.</p>
+<p><strong>Q10. Local in-process cache or Redis?</strong> Local for tiny, very hot, rarely changing data (config, feature flags, hot products) with short TTLs. Redis when many instances must share the cache, data is larger, or you need TTLs and atomic operations. Often both (L1 + L2).</p>
+<p><strong>Q11. Your cache restarts and the DB falls over. How do you prevent this?</strong> Replicated cache with failover, cache warming before traffic, rate limiting and circuit breaker in front of the DB, request coalescing, and capacity planning so the DB survives some miss traffic.</p>
+<p><strong>Q12. What should not be cached?</strong> Data that must be exact at all times (balances during transfers, stock at checkout), highly personalized low-reuse data, sensitive data in shared caches, and error responses.</p>
+<p><strong>Q13. How do you choose TTLs?</strong> By how often the data changes and how much staleness the feature tolerates: config minutes, product details an hour, price/stock seconds, static assets a year with versioned URLs. Add jitter.</p>
+<hr>
+          <footer class="chapter-footer">
+            <div class="complete-row">
+              <span>Finished revising this chapter? Track your progress across the guide.</span>
+              <button class="complete-btn" id="complete-chapter-btn" type="button">○ Mark chapter complete</button>
+            </div>
+            <div class="prev-next"><a class="pn-card prev" href="08-cap-pacelc-consistency.html"><span class="pn-label">← Previous</span><span class="pn-title">8. CAP, PACELC &amp; consistency</span></a><a class="pn-card next" href="10-load-balancing-nginx-cdn.html"><span class="pn-label">Next →</span><span class="pn-title">10. Load balancing, Nginx &amp; CDN</span></a></div>
+          </footer>
+        </article>
+        <aside class="toc" aria-label="On this page"><div class="toc-title">On this page</div><a href="#91-caching-fundamentals" class="">9.1 Caching fundamentals</a>
+<a href="#911-why-cache" class="toc-h4">9.1.1 Why cache</a>
+<a href="#912-what-to-cache-and-what-not-to" class="toc-h4">9.1.2 What to cache (and what not to)</a>
+<a href="#913-cache-hit-ratio-math" class="toc-h4">9.1.3 Cache hit ratio math</a>
+<a href="#914-where-caches-live-layers" class="toc-h4">9.1.4 Where caches live (layers)</a>
+<a href="#915-multi-level-caching-l1-in-process-l2-redis" class="toc-h4">9.1.5 Multi-level caching (L1 in-process + L2 Redis)</a>
+<a href="#92-caching-strategies-read-and-write-patterns" class="">9.2 Caching strategies (read and write patterns)</a>
+<a href="#921-read-patterns" class="toc-h4">9.2.1 Read patterns</a>
+<a href="#922-write-patterns" class="toc-h4">9.2.2 Write patterns</a>
+<a href="#923-choosing-a-strategy" class="toc-h4">9.2.3 Choosing a strategy</a>
+<a href="#93-eviction-policies" class="">9.3 Eviction policies</a>
+<a href="#94-cache-consistency-problems-and-fixes" class="">9.4 Cache consistency, problems, and fixes</a>
+<a href="#941-cache-invalidation-options" class="toc-h4">9.4.1 Cache invalidation options</a>
+<a href="#942-the-cache-aside-race-condition-common-deep-dive-question" class="toc-h4">9.4.2 The cache-aside race condition (common deep-dive question)</a>
+<a href="#943-cache-stampede-thundering-herd-dog-piling" class="toc-h4">9.4.3 Cache stampede (thundering herd / dog-piling)</a>
+<a href="#944-cache-penetration-requests-for-data-that-does-not-exist" class="toc-h4">9.4.4 Cache penetration (requests for data that does not exist)</a>
+<a href="#945-cache-avalanche-many-keys-fail-at-once" class="toc-h4">9.4.5 Cache avalanche (many keys fail at once)</a>
+<a href="#946-cache-key-design" class="toc-h4">9.4.6 Cache key design</a>
+<a href="#947-other-practical-issues" class="toc-h4">9.4.7 Other practical issues</a>
+<a href="#948-how-to-size-a-cache" class="toc-h4">9.4.8 How to size a cache</a>
+<a href="#949-what-to-monitor" class="toc-h4">9.4.9 What to monitor</a>
+<a href="#9410-end-to-end-example-caching-a-product-page-for-an-e-commerce-site" class="toc-h4">9.4.10 End-to-end example: caching a product page for an e-commerce site</a>
+<a href="#95-redis-in-depth" class="">9.5 Redis in depth</a>
+<a href="#951-what-redis-is-and-why-it-is-fast" class="toc-h4">9.5.1 What Redis is and why it is fast</a>
+<a href="#952-data-types-commands-and-use-cases" class="toc-h4">9.5.2 Data types, commands, and use cases</a>
+<a href="#953-expiry-ttl" class="toc-h4">9.5.3 Expiry (TTL)</a>
+<a href="#954-memory-limits-and-eviction-policies" class="toc-h4">9.5.4 Memory limits and eviction policies</a>
+<a href="#955-persistence" class="toc-h4">9.5.5 Persistence</a>
+<a href="#956-replication" class="toc-h4">9.5.6 Replication</a>
+<a href="#957-high-availability-sentinel" class="toc-h4">9.5.7 High availability: Sentinel</a>
+<a href="#958-scaling-redis-cluster" class="toc-h4">9.5.8 Scaling: Redis Cluster</a>
+<a href="#959-transactions-lua-scripts-pipelining" class="toc-h4">9.5.9 Transactions, Lua scripts, pipelining</a>
+<a href="#9510-common-patterns-with-code" class="toc-h4">9.5.10 Common patterns with code</a>
+<a href="#9511-pubsub-vs-streams-vs-kafka" class="toc-h4">9.5.11 Pub/Sub vs Streams vs Kafka</a>
+<a href="#9512-production-pitfalls-and-how-to-avoid-them" class="toc-h4">9.5.12 Production pitfalls and how to avoid them</a>
+<a href="#9513-redis-vs-memcached-vs-others" class="toc-h4">9.5.13 Redis vs Memcached vs others</a>
+<a href="#9514-redis-interview-questions" class="toc-h4">9.5.14 Redis interview questions</a>
+<a href="#96-interview-questions" class="">9.6 Interview questions</a></aside>
+        
+    </main>
+  </div>
+
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/nav.js"></script>
+  <script src="../assets/diagrams.js"></script>
+</body>
+</html>

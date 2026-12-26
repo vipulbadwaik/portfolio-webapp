@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>12. Storage: blob, file &amp; search — HLD SDE-2 Study Guide</title>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <script>
+    (function(){
+      var t = localStorage.getItem('hld-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+</head>
+<body data-chapter="12-storage-blob-file-search">
+  <div class="reading-progress" id="reading-progress"></div>
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Toggle menu">☰</button>
+    <a class="topbar-brand" href="../index.html">
+      <span class="brand-badge">HLD</span>
+      <span>System Design Guide · SDE-2</span>
+    </a>
+    <div class="topbar-spacer"></div>
+    <button class="search-trigger js-open-search" type="button" aria-label="Search chapters and diagrams">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Search chapters &amp; diagrams...</span>
+      <kbd>/</kbd>
+    </button>
+    <button class="icon-btn" id="theme-toggle" type="button">🌙 Dark</button>
+  </header>
+
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+  <div class="shell">
+    <nav class="sidebar" id="sidebar" aria-label="Chapters"></nav>
+    <main class="main">
+      
+        <article class="article">
+          <div class="chapter-meta">
+            <span class="pill">Chapter 12 of 30</span>
+            <span class="pill pill-muted">Data &amp; Distributed Core</span>
+            <span class="pill pill-muted">⏱ 3 min read</span>
+            
+          </div>
+          <h1>12. Storage: blob, file, search</h1>
+          <h3 id="121-storage-types">12.1 Storage types<a class="heading-anchor" href="#121-storage-types" aria-label="Link to section">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>Type</th><th>Examples</th><th>Use</th></tr></thead><tbody><tr><td>Block</td><td>EBS, local disk</td><td>Databases, VM disks</td></tr><tr><td>File</td><td>NFS, EFS</td><td>Shared file systems</td></tr><tr><td>Object (blob)</td><td>S3, GCS, Azure Blob</td><td>Images, videos, backups, logs. Cheap, durable, HTTP access</td></tr></tbody></table></div>
+<p><strong>Pattern for media uploads:</strong></p>
+<ol>
+<li>Client asks the app server for an upload URL.
+</li>
+<li>Server returns a <strong>pre-signed URL</strong> for S3.
+</li>
+<li>Client uploads directly to S3 (app servers do not carry the bytes).
+</li>
+<li>S3 event triggers processing (thumbnails, transcoding).
+</li>
+<li>Metadata (URL, owner, size) saved in the DB. Content served via CDN.
+</li></ol>
+<p>Large files: <strong>multipart / chunked upload</strong> with resume support.</p>
+<h3 id="122-search">12.2 Search<a class="heading-anchor" href="#122-search" aria-label="Link to section">#</a></h3>
+<ul>
+<li><strong>Inverted index:</strong> term → list of document IDs. Basis of Elasticsearch and Lucene.
+</li>
+<li>Pipeline: tokenize, lowercase, remove stop words, stem.
+</li>
+<li>Ranking: TF-IDF, BM25, plus business signals.
+</li>
+<li>Keep the primary DB as source of truth. Sync to Elasticsearch via CDC or a queue. Search is eventually consistent.
+</li></ul>
+<h3 id="123-interview-questions">12.3 Interview questions<a class="heading-anchor" href="#123-interview-questions" aria-label="Link to section">#</a></h3>
+<p><strong>Q1. Why not store images in the database?</strong> Large blobs bloat the DB, slow backups and replication, and cost more. Store them in object storage, keep only metadata in the DB.</p>
+<p><strong>Q2. How do you keep Elasticsearch in sync with the DB?</strong> Publish change events (outbox or CDC) to a queue, and an indexer consumer updates Elasticsearch.</p>
+<h3 id="124-search-relevance-and-ranking-basics">12.4 Search relevance and ranking basics<a class="heading-anchor" href="#124-search-relevance-and-ranking-basics" aria-label="Link to section">#</a></h3>
+<p><strong>How a search request is processed</strong></p>
+<ol>
+<li><strong>Query understanding:</strong> tokenize, lowercase, remove stop words, stem/lemmatize, fix spelling (&quot;iphnoe&quot; → &quot;iphone&quot;), expand synonyms (&quot;tv&quot; → &quot;television&quot;), detect intent or category.
+</li>
+<li><strong>Retrieval (recall):</strong> fetch candidate documents from the inverted index (and/or a vector index for semantic matches), applying filters (in stock, price range, location).
+</li>
+<li><strong>Ranking (precision):</strong> score candidates.
+<ul>
+<li>Text relevance: <strong>BM25</strong> (improves TF-IDF with term-frequency saturation and length normalization).
+</li>
+<li>Field boosts: title matches count more than description matches.
+</li>
+<li>Business signals: popularity, click-through rate, conversion rate, rating, freshness, margin, distance.
+</li>
+<li><strong>Learning to rank:</strong> an ML model trained on click and purchase logs re-ranks the top few hundred candidates.
+</li></ul>
+</li>
+<li><strong>Post-processing:</strong> dedupe, diversity, personalization, sponsored results, pagination.
+</li></ol>
+<p><strong>Hybrid search:</strong> combine keyword (BM25) and vector (embedding) results, e.g., with reciprocal rank fusion, then re-rank. Handles both exact terms (model numbers) and meaning (&quot;shoes for running in rain&quot;).</p>
+<p><strong>Index design tips</strong></p>
+<ul>
+<li>Separate <strong>analyzers</strong> for indexing and searching (edge n-grams for prefix search, phonetic analyzers for names).
+</li>
+<li>Choose shard count by data size (tens of GB per shard is a common target) and replicas by read QPS.
+</li>
+<li>Use <strong>filters</strong> (cached, no scoring) for structured constraints and full-text <strong>queries</strong> only for text.
+</li>
+<li>Avoid deep pagination (<code>from=10000</code>); use <code>search_after</code> with a sort key.
+</li>
+<li>Reindex with <strong>aliases</strong>: build a new index in the background, then switch the alias atomically.
+</li></ul>
+<p><strong>Evaluating search quality</strong></p>
+<ul>
+<li>Offline: precision@k, recall, NDCG (normalized discounted cumulative gain) on labeled queries.
+</li>
+<li>Online: click-through rate, zero-result rate, conversion, time to first click, A/B tests.
+</li></ul>
+<p><strong>Q. Search results are relevant but slow. What do you check?</strong> Expensive queries (wildcards, scripts, deep pagination), too many or too few shards, missing filter caching, heavy aggregations, and JVM/GC pressure. Add replicas for read QPS and cache popular queries.</p>
+<hr>
+          <footer class="chapter-footer">
+            <div class="complete-row">
+              <span>Finished revising this chapter? Track your progress across the guide.</span>
+              <button class="complete-btn" id="complete-chapter-btn" type="button">○ Mark chapter complete</button>
+            </div>
+            <div class="prev-next"><a class="pn-card prev" href="11-message-queues-kafka.html"><span class="pn-label">← Previous</span><span class="pn-title">11. Message queues &amp; Kafka</span></a><a class="pn-card next" href="13-distributed-systems-concepts.html"><span class="pn-label">Next →</span><span class="pn-title">13. Distributed systems concepts</span></a></div>
+          </footer>
+        </article>
+        <aside class="toc" aria-label="On this page"><div class="toc-title">On this page</div><a href="#121-storage-types" class="">12.1 Storage types</a>
+<a href="#122-search" class="">12.2 Search</a>
+<a href="#123-interview-questions" class="">12.3 Interview questions</a>
+<a href="#124-search-relevance-and-ranking-basics" class="">12.4 Search relevance and ranking basics</a></aside>
+        
+    </main>
+  </div>
+
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/nav.js"></script>
+  <script src="../assets/diagrams.js"></script>
+</body>
+</html>

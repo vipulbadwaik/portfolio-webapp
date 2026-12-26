@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Spring Security — Java, Spring Boot &amp; DB Guide</title>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <script>
+    (function(){
+      var t = localStorage.getItem('java-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+</head>
+<body data-chapter="14-spring-security">
+  <div class="reading-progress" id="reading-progress"></div>
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Toggle menu">☰</button>
+    <a class="topbar-brand" href="../index.html">
+      <span class="brand-badge">JVM</span>
+      <span>Java · Spring Boot · DB</span>
+    </a>
+    <div class="topbar-spacer"></div>
+    <button class="search-trigger js-open-search" type="button" aria-label="Search chapters and diagrams">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Search chapters &amp; diagrams...</span>
+      <kbd>/</kbd>
+    </button>
+    <button class="icon-btn" id="theme-toggle" type="button">🌙 Dark</button>
+  </header>
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+  <div class="shell">
+    <nav class="sidebar" id="sidebar" aria-label="Chapters"></nav>
+    <main class="main">
+        <article class="article">
+          <div class="chapter-meta"><span class="pill">Chapter 14 of 30</span><span class="pill pill-muted">Spring &amp; Spring Boot</span><span class="pill pill-muted">⏱ 2 min read</span><span class="pill pill-success">⚡ 1 animated diagram</span></div>
+          <h1>14. Spring Security</h1>
+          <h3 id="141-architecture">14.1 Architecture<a class="heading-anchor" href="#141-architecture" aria-label="Link to section">#</a></h3>
+<div class="diagram-mount" data-spec="{&quot;type&quot;: &quot;arch&quot;, &quot;title&quot;: &quot;Spring Security Filter Chain&quot;, &quot;nodeW&quot;: 176, &quot;colGap&quot;: 48, &quot;rowGap&quot;: 46, &quot;nodes&quot;: [{&quot;id&quot;: &quot;r&quot;, &quot;label&quot;: &quot;HTTP Request&quot;, &quot;role&quot;: &quot;client&quot;, &quot;col&quot;: 0, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;df&quot;, &quot;label&quot;: &quot;DelegatingFilterProxy&quot;, &quot;sub&quot;: &quot;→ FilterChainProxy&quot;, &quot;role&quot;: &quot;edge&quot;, &quot;col&quot;: 1, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;cc&quot;, &quot;label&quot;: &quot;CORS / CSRF / Auth&quot;, &quot;sub&quot;: &quot;Bearer JWT / OAuth2&quot;, &quot;role&quot;: &quot;service&quot;, &quot;col&quot;: 2, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;sc&quot;, &quot;label&quot;: &quot;SecurityContextHolder&quot;, &quot;sub&quot;: &quot;Principal + authorities&quot;, &quot;role&quot;: &quot;cache&quot;, &quot;col&quot;: 3, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;az&quot;, &quot;label&quot;: &quot;AuthorizationFilter&quot;, &quot;sub&quot;: &quot;URL rules + @PreAuthorize&quot;, &quot;role&quot;: &quot;worker&quot;, &quot;col&quot;: 3, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;et&quot;, &quot;label&quot;: &quot;ExceptionTranslation&quot;, &quot;sub&quot;: &quot;401 / 403 handler&quot;, &quot;role&quot;: &quot;queue&quot;, &quot;col&quot;: 2, &quot;row&quot;: 1}], &quot;edges&quot;: [{&quot;from&quot;: &quot;r&quot;, &quot;to&quot;: &quot;df&quot;}, {&quot;from&quot;: &quot;df&quot;, &quot;to&quot;: &quot;cc&quot;}, {&quot;from&quot;: &quot;cc&quot;, &quot;to&quot;: &quot;sc&quot;}, {&quot;from&quot;: &quot;sc&quot;, &quot;to&quot;: &quot;az&quot;}, {&quot;from&quot;: &quot;az&quot;, &quot;to&quot;: &quot;et&quot;, &quot;dashed&quot;: true, &quot;label&quot;: &quot;denied&quot;}], &quot;steps&quot;: [{&quot;nodes&quot;: [&quot;r&quot;, &quot;df&quot;], &quot;edges&quot;: [0], &quot;text&quot;: &quot;Servlet container delegates into Spring&#x27;s SecurityFilterChain via DelegatingFilterProxy.&quot;}, {&quot;nodes&quot;: [&quot;cc&quot;, &quot;sc&quot;], &quot;edges&quot;: [1, 2], &quot;text&quot;: &quot;Auth filters verify tokens/credentials and populate SecurityContextHolder.&quot;}, {&quot;nodes&quot;: [&quot;az&quot;, &quot;et&quot;], &quot;edges&quot;: [3, 4], &quot;text&quot;: &quot;URL &amp; method rules authorize the call — failures return clean 401/403 responses.&quot;}]}" data-ascii="Request → DelegatingFilterProxy → FilterChainProxy → SecurityFilterChain (ordered filters):
+   CORS → CSRF → authentication filters (BearerTokenAuthenticationFilter, UsernamePasswordAuthenticationFilter, OAuth2 login)
+   → SecurityContextHolder populated with Authentication (principal + authorities)
+   → AuthorizationFilter (URL rules) → Controller (method security: @PreAuthorize)
+   → ExceptionTranslationFilter (401 AuthenticationEntryPoint / 403 AccessDeniedHandler)"></div>
+<ul>
+<li><code>Authentication</code> holds the principal and <code>GrantedAuthority</code>s; <code>SecurityContextHolder</code> stores it per thread (ThreadLocal) for the request.
+</li>
+<li><code>AuthenticationManager</code> → <code>AuthenticationProvider</code>s (e.g., <code>DaoAuthenticationProvider</code> with <code>UserDetailsService</code> + <code>PasswordEncoder</code>).
+</li></ul>
+<h3 id="142-jwt-resource-server-configuration-spring-security-6">14.2 JWT resource server configuration (Spring Security 6)<a class="heading-anchor" href="#142-jwt-resource-server-configuration-spring-security-6" aria-label="Link to section">#</a></h3>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code>@Configuration
+@EnableMethodSecurity
+<span class="tok-kw">class</span> SecurityConfig {
+    @Bean
+    SecurityFilterChain api(HttpSecurity http) <span class="tok-kw">throws</span> Exception {
+        <span class="tok-kw">return</span> http
+            .csrf(csrf -&gt; csrf.disable())                                       <span class="tok-cm">// stateless API with bearer tokens</span>
+            .sessionManagement(s -&gt; s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+            .authorizeHttpRequests(auth -&gt; auth
+                .requestMatchers(<span class="tok-str">&quot;/actuator/health/**&quot;</span>, <span class="tok-str">&quot;/api/v1/public/**&quot;</span>).permitAll()
+                .requestMatchers(HttpMethod.POST, <span class="tok-str">&quot;/api/v1/admin/**&quot;</span>).hasRole(<span class="tok-str">&quot;ADMIN&quot;</span>)
+                .anyRequest().authenticated())
+            .oauth2ResourceServer(o -&gt; o.jwt(Customizer.withDefaults()))     <span class="tok-cm">// validates JWT via issuer/JWKS</span>
+            .build();
+    }
+    @Bean PasswordEncoder passwordEncoder() { <span class="tok-kw">return</span> PasswordEncoderFactories.createDelegatingPasswordEncoder(); }   <span class="tok-cm">// bcrypt default</span>
+}
+<span class="tok-cm">// application.yml: spring.security.oauth2.resourceserver.jwt.issuer-uri: https://auth.example.com/</span>
+
+@Service
+<span class="tok-kw">class</span> OrderQueryService {
+    @PreAuthorize(<span class="tok-str">&quot;hasAuthority(&#x27;SCOPE_orders:read&#x27;) and @orderAccess.canRead(authentication, #orderId)&quot;</span>)
+    <span class="tok-kw">public</span> OrderResponse get(UUID orderId) { ... }        <span class="tok-cm">// method-level, resource-specific authorization</span>
+}</code></pre></div>
+<ul>
+<li><strong>CSRF:</strong> keep enabled for cookie/session-based browser apps; disable only for stateless token APIs not using cookies.
+</li>
+<li><strong>CORS:</strong> configure <code>CorsConfigurationSource</code> with specific origins; with credentials, never <code>*</code>.
+</li>
+<li><strong>Passwords:</strong> bcrypt/argon2 via <code>PasswordEncoder</code>; never plain text.
+</li>
+<li><strong>Authorization:</strong> URL rules for coarse checks, <code>@PreAuthorize</code> and domain checks for resource ownership (prevent IDOR).
+</li>
+<li><strong>Async/threads:</strong> the SecurityContext is ThreadLocal; propagate it to async tasks (<code>DelegatingSecurityContextExecutor</code>) when needed.
+</li></ul>
+<h3 id="143-security-interview-questions">14.3 Security interview questions<a class="heading-anchor" href="#143-security-interview-questions" aria-label="Link to section">#</a></h3>
+<p><strong>Q1. How does Spring Security authenticate a JWT request?</strong> The bearer token filter extracts the token, a <code>JwtDecoder</code> validates signature (JWKS), expiry, and issuer, converts claims to authorities, and stores an <code>Authentication</code> in the SecurityContext for authorization checks.</p>
+<p><strong>Q2. 401 vs 403 in Spring Security?</strong> 401 from the AuthenticationEntryPoint when not authenticated; 403 from the AccessDeniedHandler when authenticated but not authorized.</p>
+<p><strong>Q3. When should CSRF protection be disabled?</strong> Only for stateless APIs authenticated by headers (bearer tokens), not cookies. Browser apps using session cookies need CSRF protection.</p>
+<p><strong>Q4. <code>hasRole</code> vs <code>hasAuthority</code>?</strong> <code>hasRole(&#x27;ADMIN&#x27;)</code> checks for authority <code>ROLE_ADMIN</code>; <code>hasAuthority</code> checks the exact string (e.g., <code>SCOPE_orders:read</code>).</p>
+<hr>
+          <footer class="chapter-footer">
+            <div class="complete-row"><span>Finished revising this chapter? Track your progress across the guide.</span><button class="complete-btn" id="complete-chapter-btn" type="button">○ Mark chapter complete</button></div>
+            <div class="prev-next"><a class="pn-card prev" href="13-transactions-in-spring.html"><span class="pn-label">← Previous</span><span class="pn-title">Transactions in Spring</span></a><a class="pn-card next" href="15-caching-async-resilience.html"><span class="pn-label">Next →</span><span class="pn-title">Caching, async &amp; resilience</span></a></div>
+          </footer>
+        </article><aside class="toc" aria-label="On this page"><div class="toc-title">On this page</div><a href="#141-architecture" class="">14.1 Architecture</a>
+<a href="#142-jwt-resource-server-configuration-spring-security-6" class="">14.2 JWT resource server configuration (Spring Security 6)</a>
+<a href="#143-security-interview-questions" class="">14.3 Security interview questions</a></aside></main>
+  </div>
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/nav.js"></script>
+  <script src="../assets/diagrams.js"></script>
+</body>
+</html>

@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>14. JS output questions — JavaScript &amp; React Guide</title>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <script>
+    (function(){
+      var t = localStorage.getItem('js-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+</head>
+<body data-chapter="14-js-output-questions">
+  <div class="reading-progress" id="reading-progress"></div>
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Toggle menu">☰</button>
+    <a class="topbar-brand" href="../index.html">
+      <span class="brand-badge">JS</span>
+      <span>JavaScript &amp; React · SDE-2</span>
+    </a>
+    <div class="topbar-spacer"></div>
+    <button class="search-trigger js-open-search" type="button" aria-label="Search chapters and diagrams">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Search chapters &amp; diagrams...</span>
+      <kbd>/</kbd>
+    </button>
+    <button class="icon-btn" id="theme-toggle" type="button">🌙 Dark</button>
+  </header>
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+  <div class="shell">
+    <nav class="sidebar" id="sidebar" aria-label="Chapters"></nav>
+    <main class="main">
+        <article class="article">
+          <div class="chapter-meta"><span class="pill">Chapter 14 of 31</span><span class="pill pill-muted">Coding &amp; Output Rounds</span><span class="pill pill-muted">⏱ 15 min read</span></div>
+          <h1>14. JavaScript output questions</h1>
+          <p>Predict the output, then read the explanation. Questions 1-22 are warm-ups, 23-52 are medium, and 53-77 are hard. All answers were checked by running the code in Node.js.</p>
+<h3 id="140-warm-up-output-questions">14.0 Warm-up output questions<a class="heading-anchor" href="#140-warm-up-output-questions" aria-label="Link to section">#</a></h3>
+<p><strong>1.</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code>console.log(<span class="tok-kw">typeof</span> <span class="tok-kw">typeof</span> <span class="tok-num">1</span>);</code></pre></div>
+<p><code>&#x27;string&#x27;</code>: <code>typeof 1</code> is <code>&#x27;number&#x27;</code>, and <code>typeof &#x27;number&#x27;</code> is <code>&#x27;string&#x27;</code>.</p>
+<p><strong>2.</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">var</span> x = <span class="tok-num">1</span>;
+<span class="tok-kw">function</span> f() { console.log(x); <span class="tok-kw">var</span> x = <span class="tok-num">2</span>; }
+f();</code></pre></div>
+<p><code>undefined</code>: the inner <code>var x</code> is hoisted within <code>f</code>, shadowing the outer <code>x</code>.</p>
+<p><strong>3.</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">let</span> a = { n: <span class="tok-num">1</span> };
+<span class="tok-kw">let</span> b = a;
+a.n = <span class="tok-num">2</span>;
+a = { n: <span class="tok-num">3</span> };
+console.log(b.n);</code></pre></div>
+<p><code>2</code>: <code>b</code> still points to the first object, which was mutated before <code>a</code> was reassigned.</p>
+<p><strong>4.</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">const</span> obj = {
+  name: <span class="tok-str">&#x27;obj&#x27;</span>,
+  regular() { <span class="tok-kw">return</span> <span class="tok-kw">this</span>.name; },
+  arrow: () =&gt; <span class="tok-kw">this</span>?.name,
+};
+console.log(obj.regular(), obj.arrow());</code></pre></div>
+<p><code>&#x27;obj&#x27; undefined</code>: arrow functions take <code>this</code> from the module scope (<code>undefined</code> in modules).</p>
+<p><strong>5.</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">for</span> (<span class="tok-kw">var</span> i = <span class="tok-num">0</span>; i &lt; <span class="tok-num">3</span>; i++) setTimeout(() =&gt; console.log(i));</code></pre></div>
+<p><code>3 3 3</code>.</p>
+<p><strong>6.</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code>console.log([<span class="tok-num">1</span>, <span class="tok-num">2</span>, <span class="tok-num">3</span>] + [<span class="tok-num">4</span>, <span class="tok-num">5</span>]);</code></pre></div>
+<p><code>&#x27;1,2,34,5&#x27;</code>: arrays become strings and are concatenated.</p>
+<p><strong>7.</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code>console.log(<span class="tok-num">0.1</span> + <span class="tok-num">0.2</span> === <span class="tok-num">0.3</span>, Number((<span class="tok-num">0.1</span> + <span class="tok-num">0.2</span>).toFixed(<span class="tok-num">2</span>)) === <span class="tok-num">0.3</span>);</code></pre></div>
+<p><code>false true</code>.</p>
+<p><strong>8.</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code>setTimeout(() =&gt; console.log(<span class="tok-str">&#x27;timeout&#x27;</span>));
+Promise.resolve().then(() =&gt; console.log(<span class="tok-str">&#x27;promise&#x27;</span>));
+(<span class="tok-kw">async</span> () =&gt; { console.log(<span class="tok-str">&#x27;async start&#x27;</span>); <span class="tok-kw">await</span> <span class="tok-num">0</span>; console.log(<span class="tok-str">&#x27;async end&#x27;</span>); })();
+console.log(<span class="tok-str">&#x27;sync&#x27;</span>);</code></pre></div>
+<p><code>async start</code>, <code>sync</code>, <code>promise</code>, <code>async end</code>, <code>timeout</code>.</p>
+<p><strong>9.</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">const</span> p = <span class="tok-kw">new</span> Promise((resolve) =&gt; { console.log(<span class="tok-num">1</span>); resolve(<span class="tok-num">2</span>); console.log(<span class="tok-num">3</span>); });
+p.then(v =&gt; console.log(v));
+console.log(<span class="tok-num">4</span>);</code></pre></div>
+<p><code>1 3 4 2</code>: the executor runs synchronously; <code>resolve</code> does not stop it.</p>
+<p><strong>10.</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code>Promise.reject(<span class="tok-kw">new</span> Error(<span class="tok-str">&#x27;x&#x27;</span>))
+  .then(() =&gt; console.log(<span class="tok-str">&#x27;then&#x27;</span>))
+  .<span class="tok-kw">catch</span>(e =&gt; { console.log(<span class="tok-str">&#x27;caught&#x27;</span>, e.message); <span class="tok-kw">return</span> <span class="tok-str">&#x27;recovered&#x27;</span>; })
+  .then(v =&gt; console.log(v));</code></pre></div>
+<p><code>caught x</code>, <code>recovered</code>.</p>
+<p><strong>11.</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">function</span> Foo() { <span class="tok-kw">this</span>.a = <span class="tok-num">1</span>; <span class="tok-kw">return</span> { a: <span class="tok-num">2</span> }; }
+console.log(<span class="tok-kw">new</span> Foo().a);</code></pre></div>
+<p><code>2</code>: if a constructor returns an object, <code>new</code> returns that object.</p>
+<p><strong>12.</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">const</span> arr = [<span class="tok-num">10</span>, <span class="tok-num">1</span>, <span class="tok-num">5</span>];
+console.log(arr.sort());</code></pre></div>
+<p><code>[1, 10, 5]</code>: default sort compares strings.</p>
+<p><strong>13.</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code>console.log([...<span class="tok-str">&quot;hello&quot;</span>].reverse().join(<span class="tok-str">&#x27;&#x27;</span>), Array.<span class="tok-kw">from</span>({ length: <span class="tok-num">3</span> }, (_, i) =&gt; i * <span class="tok-num">2</span>));</code></pre></div>
+<p><code>&#x27;olleh&#x27; [0, 2, 4]</code>.</p>
+<p><strong>14.</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">let</span> count = <span class="tok-num">0</span>;
+<span class="tok-kw">const</span> inc = () =&gt; count++;
+console.log(inc(), inc(), count);</code></pre></div>
+<p><code>0 1 2</code>: postfix <code>++</code> returns the old value.</p>
+<p><strong>15.</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code>console.log(<span class="tok-num">1</span> &lt; <span class="tok-num">2</span> &lt; <span class="tok-num">3</span>, <span class="tok-num">3</span> &gt; <span class="tok-num">2</span> &gt; <span class="tok-num">1</span>);</code></pre></div>
+<p><code>true false</code>: <code>3 &gt; 2</code> is <code>true</code>, and <code>true &gt; 1</code> → <code>1 &gt; 1</code> → <code>false</code>.</p>
+<p><strong>16.</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">const</span> a = [<span class="tok-num">1</span>, <span class="tok-num">2</span>, <span class="tok-num">3</span>];
+a[<span class="tok-num">10</span>] = <span class="tok-num">11</span>;
+console.log(a.length, a.filter(() =&gt; <span class="tok-kw">true</span>).length);</code></pre></div>
+<p><code>11 4</code>: holes are skipped by <code>filter</code>.</p>
+<p><strong>17.</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code>console.log(NaN === NaN, [NaN].includes(NaN), [NaN].indexOf(NaN));</code></pre></div>
+<p><code>false true -1</code>: <code>includes</code> uses SameValueZero, <code>indexOf</code> uses <code>===</code>.</p>
+<p><strong>18.</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">const</span> user = { name: <span class="tok-str">&#x27;A&#x27;</span>, greet() { <span class="tok-kw">return</span> () =&gt; <span class="tok-kw">this</span>.name; } };
+<span class="tok-kw">const</span> fn = user.greet();
+console.log(fn());</code></pre></div>
+<p><code>&#x27;A&#x27;</code>: the arrow captures <code>this</code> from <code>greet</code>, which was called on <code>user</code>.</p>
+<p><strong>19.</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">async</span> <span class="tok-kw">function</span> a() { <span class="tok-kw">throw</span> <span class="tok-kw">new</span> Error(<span class="tok-str">&#x27;boom&#x27;</span>); }
+a().<span class="tok-kw">catch</span>(e =&gt; console.log(<span class="tok-str">&#x27;handled&#x27;</span>, e.message));
+console.log(<span class="tok-str">&#x27;after&#x27;</span>);</code></pre></div>
+<p><code>after</code>, then <code>handled boom</code>.</p>
+<p><strong>20.</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">const</span> key1 = { id: <span class="tok-num">1</span> }, key2 = { id: <span class="tok-num">1</span> };
+<span class="tok-kw">const</span> m = <span class="tok-kw">new</span> Map([[key1, <span class="tok-str">&#x27;one&#x27;</span>]]);
+console.log(m.get(key2), m.get(key1));</code></pre></div>
+<p><code>undefined &#x27;one&#x27;</code>: Map keys compare objects by reference.</p>
+<p><strong>21.</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code>console.log(<span class="tok-kw">typeof</span> <span class="tok-kw">class</span> {}, <span class="tok-kw">typeof</span> <span class="tok-kw">null</span>, <span class="tok-kw">typeof</span> <span class="tok-kw">undefined</span>, <span class="tok-kw">typeof</span> []);</code></pre></div>
+<p><code>&#x27;function&#x27; &#x27;object&#x27; &#x27;undefined&#x27; &#x27;object&#x27;</code>.</p>
+<p><strong>22.</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">let</span> x = <span class="tok-num">10</span>;
+{ console.log(x); <span class="tok-kw">let</span> x = <span class="tok-num">20</span>; }</code></pre></div>
+<p><code>ReferenceError</code>: the inner <code>let x</code> is in its TDZ when logged.</p>
+<h3 id="141-medium-level-output-questions">14.1 Medium-level output questions<a class="heading-anchor" href="#141-medium-level-output-questions" aria-label="Link to section">#</a></h3>
+<p>Assume code runs as an ES module (strict mode) in a modern browser or Node unless stated.</p>
+<p><strong>23. Function vs variable hoisting</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code>console.log(<span class="tok-kw">typeof</span> foo);
+<span class="tok-kw">var</span> foo = <span class="tok-str">&#x27;bar&#x27;</span>;
+<span class="tok-kw">function</span> foo() {}
+console.log(<span class="tok-kw">typeof</span> foo);</code></pre></div>
+<p><code>&#x27;function&#x27;</code> then <code>&#x27;string&#x27;</code>. Function declarations are hoisted with their body and win over <code>var</code> during hoisting; the assignment <code>foo = &#x27;bar&#x27;</code> runs later.</p>
+<p><strong>24. Shadowing by a hoisted function</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">var</span> a = <span class="tok-num">1</span>;
+<span class="tok-kw">function</span> b() { a = <span class="tok-num">10</span>; <span class="tok-kw">return</span>; <span class="tok-kw">function</span> a() {} }
+b();
+console.log(a);</code></pre></div>
+<p><code>1</code>. Inside <code>b</code>, <code>function a</code> is hoisted, creating a local <code>a</code>; <code>a = 10</code> changes the local, not the global.</p>
+<p><strong>25. Closures in a loop with <code>var</code></strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">const</span> fns = [];
+<span class="tok-kw">for</span> (<span class="tok-kw">var</span> i = <span class="tok-num">0</span>; i &lt; <span class="tok-num">3</span>; i++) fns.push(() =&gt; i);
+console.log(fns.map(f =&gt; f()));</code></pre></div>
+<p><code>[3, 3, 3]</code>. All closures share one <code>i</code>. With <code>let</code>: <code>[0, 1, 2]</code>.</p>
+<p><strong>26. Closure captures the binding, not the value</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">let</span> obj = { count: <span class="tok-num">0</span> };
+<span class="tok-kw">const</span> getCount = () =&gt; obj.count;
+obj = { count: <span class="tok-num">5</span> };
+console.log(getCount());</code></pre></div>
+<p><code>5</code>. The arrow reads the current value of the variable <code>obj</code> when called.</p>
+<p><strong>27. Lexical (not dynamic) scope</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">const</span> x = <span class="tok-num">1</span>;
+<span class="tok-kw">function</span> a() { console.log(x); }
+<span class="tok-kw">function</span> b() { <span class="tok-kw">const</span> x = <span class="tok-num">2</span>; a(); }
+b();</code></pre></div>
+<p><code>1</code>. <code>a</code> looks up <code>x</code> where it was defined, not where it was called.</p>
+<p><strong>28. <code>this</code> in a nested regular function</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">const</span> obj = {
+  name: <span class="tok-str">&#x27;obj&#x27;</span>,
+  outer() {
+    <span class="tok-kw">function</span> inner() { <span class="tok-kw">return</span> <span class="tok-kw">this</span>; }
+    <span class="tok-kw">return</span> inner();
+  },
+};
+console.log(obj.outer());</code></pre></div>
+<p><code>undefined</code>. <code>inner()</code> is a plain call; in strict mode <code>this</code> is <code>undefined</code>. (In sloppy browser scripts it would be <code>window</code>.)</p>
+<p><strong>29. Method extracted from a class</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">class</span> Counter {
+  count = <span class="tok-num">0</span>;
+  inc() { <span class="tok-kw">this</span>.count++; <span class="tok-kw">return</span> <span class="tok-kw">this</span>.count; }
+}
+<span class="tok-kw">const</span> c = <span class="tok-kw">new</span> Counter();
+<span class="tok-kw">const</span> { inc } = c;
+<span class="tok-kw">try</span> { inc(); } <span class="tok-kw">catch</span> (e) { console.log(e.constructor.name); }</code></pre></div>
+<p><code>TypeError</code>. Class bodies are strict; the extracted method is called without a receiver, so <code>this</code> is <code>undefined</code>.</p>
+<p><strong>30. <code>bind</code> cannot be re-bound</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">function</span> getX() { <span class="tok-kw">return</span> <span class="tok-kw">this</span>.x; }
+<span class="tok-kw">const</span> bound = getX.bind({ x: <span class="tok-num">1</span> }).bind({ x: <span class="tok-num">2</span> });
+console.log(bound(), bound.call({ x: <span class="tok-num">3</span> }));</code></pre></div>
+<p><code>1 1</code>. The first <code>bind</code> fixes <code>this</code> permanently.</p>
+<p><strong>31. Arrow functions ignore <code>call</code></strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">const</span> arrow = () =&gt; <span class="tok-kw">this</span>;
+console.log(arrow.call({ a: <span class="tok-num">1</span> }));</code></pre></div>
+<p><code>undefined</code> (module scope <code>this</code>). Arrow functions take <code>this</code> lexically.</p>
+<p><strong>32. Object keys are strings</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">const</span> a = {}, b = { k: <span class="tok-num">1</span> }, c = { k: <span class="tok-num">2</span> };
+a[b] = <span class="tok-num">123</span>;
+a[c] = <span class="tok-num">456</span>;
+console.log(a[b]);</code></pre></div>
+<p><code>456</code>. Both objects convert to the key <code>&#x27;[object Object]&#x27;</code>.</p>
+<p><strong>33. <code>map(parseInt)</code></strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code>console.log([<span class="tok-str">&#x27;1&#x27;</span>, <span class="tok-str">&#x27;2&#x27;</span>, <span class="tok-str">&#x27;3&#x27;</span>].map(parseInt));</code></pre></div>
+<p><code>[1, NaN, NaN]</code>. <code>map</code> passes <code>(value, index)</code>: <code>parseInt(&#x27;1&#x27;, 0)</code> → 1, <code>parseInt(&#x27;2&#x27;, 1)</code> → NaN (radix 1 invalid), <code>parseInt(&#x27;3&#x27;, 2)</code> → NaN (&#x27;3&#x27; is not binary).</p>
+<p><strong>34. Arrow function body without return</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code>console.log([<span class="tok-num">1</span>, <span class="tok-num">2</span>, <span class="tok-num">3</span>].map(x =&gt; { x * <span class="tok-num">2</span> }));</code></pre></div>
+<p><code>[undefined, undefined, undefined]</code>. Braces create a block; there is no <code>return</code>.</p>
+<p><strong>35. Coercion puzzle</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code>console.log([] == ![], <span class="tok-str">&#x27;b&#x27;</span> + <span class="tok-str">&#x27;a&#x27;</span> + +<span class="tok-str">&#x27;a&#x27;</span> + <span class="tok-str">&#x27;a&#x27;</span>, [] + <span class="tok-kw">null</span> + <span class="tok-num">1</span>, [<span class="tok-num">1</span>, <span class="tok-num">2</span>] == <span class="tok-str">&#x27;1,2&#x27;</span>);</code></pre></div>
+<p><code>true &#x27;baNaNa&#x27; &#x27;null1&#x27; true</code>. <code>![]</code> is <code>false</code>; <code>[] == false</code> → <code>&#x27;&#x27; == 0</code> → <code>0 == 0</code>. <code>+&#x27;a&#x27;</code> is <code>NaN</code>.</p>
+<p><strong>36. Unary operators</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code>console.log(<span class="tok-num">1</span> + - + + + - + <span class="tok-num">1</span>);</code></pre></div>
+<p><code>2</code>. Evaluate right to left: <code>+1</code> = 1, <code>-1</code> = -1, three <code>+</code> keep -1, <code>-(-1)</code> = 1, then <code>1 + 1</code>.</p>
+<p><strong>37. Property order</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code>console.log(Object.keys({ b: <span class="tok-num">1</span>, <span class="tok-num">2</span>: <span class="tok-num">1</span>, a: <span class="tok-num">1</span>, <span class="tok-num">1</span>: <span class="tok-num">1</span> }));</code></pre></div>
+<p><code>[&#x27;1&#x27;, &#x27;2&#x27;, &#x27;b&#x27;, &#x27;a&#x27;]</code>. Integer-like keys first (ascending), then strings in insertion order.</p>
+<p><strong>38. <code>Object.freeze</code> is shallow</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">const</span> o = Object.freeze({ a: { b: <span class="tok-num">1</span> } });
+o.a.b = <span class="tok-num">2</span>;
+o.c = <span class="tok-num">3</span>;          <span class="tok-cm">// ignored in sloppy mode; TypeError in strict mode</span>
+console.log(o.a.b);</code></pre></div>
+<p>In a module (strict), <code>o.c = 3</code> throws <code>TypeError: Cannot add property c, object is not extensible</code>, so nothing is logged unless you wrap it. Without that line, <code>2</code>: nested objects are not frozen.</p>
+<p><strong>39. Array length tricks</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">const</span> arr = [<span class="tok-num">1</span>, <span class="tok-num">2</span>, <span class="tok-num">3</span>, <span class="tok-num">4</span>];
+arr.length = <span class="tok-num">2</span>;
+console.log(arr, [, , ,].length, Array(<span class="tok-num">3</span>).join(<span class="tok-str">&#x27;-&#x27;</span>));</code></pre></div>
+<p><code>[1, 2] 3 &#x27;--&#x27;</code>. Setting <code>length</code> truncates; trailing comma is not counted; <code>join</code> on 3 holes gives two separators.</p>
+<p><strong>40. Default parameters vs <code>null</code></strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">function</span> f(a, b = a * <span class="tok-num">2</span>) { <span class="tok-kw">return</span> [a, b]; }
+<span class="tok-kw">const</span> { x = <span class="tok-num">5</span> } = { x: <span class="tok-kw">null</span> };
+console.log(f(<span class="tok-num">2</span>), f(<span class="tok-num">2</span>, <span class="tok-kw">undefined</span>), f(<span class="tok-num">2</span>, <span class="tok-kw">null</span>), x);</code></pre></div>
+<p><code>[2, 4] [2, 4] [2, null] null</code>. Defaults apply only for <code>undefined</code>.</p>
+<p><strong>41. <code>JSON.stringify</code> behaviors</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code>console.log(JSON.stringify({ a: <span class="tok-kw">undefined</span>, b: () =&gt; <span class="tok-num">1</span>, c: NaN, d: [<span class="tok-kw">undefined</span>, Symbol(<span class="tok-str">&#x27;s&#x27;</span>)], e: <span class="tok-kw">new</span> Date(<span class="tok-num">0</span>) }));</code></pre></div>
+<p><code>{&quot;c&quot;:null,&quot;d&quot;:[null,null],&quot;e&quot;:&quot;1970-01-01T00:00:00.000Z&quot;}</code>. Undefined/functions/symbols are dropped in objects and become <code>null</code> in arrays; NaN becomes <code>null</code>; Dates use <code>toJSON</code>.</p>
+<p><strong>42. Timers and microtasks interleaving</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code>setTimeout(() =&gt; {
+  console.log(<span class="tok-str">&#x27;t1&#x27;</span>);
+  Promise.resolve().then(() =&gt; console.log(<span class="tok-str">&#x27;p1&#x27;</span>));
+}, <span class="tok-num">0</span>);
+setTimeout(() =&gt; console.log(<span class="tok-str">&#x27;t2&#x27;</span>), <span class="tok-num">0</span>);</code></pre></div>
+<p><code>t1 p1 t2</code>. Microtasks run after each task, before the next timer.</p>
+<p><strong>43. <code>await</code> inside <code>forEach</code></strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code>[<span class="tok-num">1</span>, <span class="tok-num">2</span>, <span class="tok-num">3</span>].forEach(<span class="tok-kw">async</span> (n) =&gt; { <span class="tok-kw">await</span> <span class="tok-kw">null</span>; console.log(n); });
+console.log(<span class="tok-str">&#x27;done&#x27;</span>);</code></pre></div>
+<p><code>done 1 2 3</code>. <code>forEach</code> does not wait for async callbacks.</p>
+<p><strong>44. Promise executor after resolve</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">new</span> Promise((resolve, reject) =&gt; {
+  resolve(<span class="tok-str">&#x27;first&#x27;</span>);
+  reject(<span class="tok-kw">new</span> Error(<span class="tok-str">&#x27;ignored&#x27;</span>));
+  resolve(<span class="tok-str">&#x27;second&#x27;</span>);
+  console.log(<span class="tok-str">&#x27;still runs&#x27;</span>);
+}).then(v =&gt; console.log(v), e =&gt; console.log(<span class="tok-str">&#x27;err&#x27;</span>, e.message));</code></pre></div>
+<p><code>still runs</code>, then <code>first</code>. A promise settles only once; the executor continues running.</p>
+<p><strong>45. Throwing after resolve</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">new</span> Promise((resolve) =&gt; { resolve(<span class="tok-num">1</span>); <span class="tok-kw">throw</span> <span class="tok-kw">new</span> Error(<span class="tok-str">&#x27;x&#x27;</span>); })
+  .then(v =&gt; console.log(<span class="tok-str">&#x27;then&#x27;</span>, v))
+  .<span class="tok-kw">catch</span>(() =&gt; console.log(<span class="tok-str">&#x27;catch&#x27;</span>));</code></pre></div>
+<p><code>then 1</code>. The throw happens after the promise is already fulfilled, so it is ignored.</p>
+<p><strong>46. <code>.then</code> with a non-function</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code>Promise.resolve(<span class="tok-num">1</span>).then(<span class="tok-num">2</span>).then(Promise.resolve(<span class="tok-num">3</span>)).then(console.log);</code></pre></div>
+<p><code>1</code>. Non-function arguments to <code>then</code> are ignored; the value passes through.</p>
+<p><strong>47. <code>finally</code> does not change the value</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code>Promise.resolve(<span class="tok-num">1</span>).<span class="tok-kw">finally</span>(() =&gt; <span class="tok-num">2</span>).then(v =&gt; console.log(<span class="tok-str">&#x27;a&#x27;</span>, v));
+Promise.reject(<span class="tok-num">1</span>).<span class="tok-kw">finally</span>(() =&gt; <span class="tok-num">2</span>).<span class="tok-kw">catch</span>(v =&gt; console.log(<span class="tok-str">&#x27;b&#x27;</span>, v));
+Promise.resolve(<span class="tok-num">1</span>).<span class="tok-kw">finally</span>(() =&gt; { <span class="tok-kw">throw</span> <span class="tok-num">3</span>; }).<span class="tok-kw">catch</span>(v =&gt; console.log(<span class="tok-str">&#x27;c&#x27;</span>, v));</code></pre></div>
+<p>Values: <code>a 1</code>, <code>b 1</code>, <code>c 3</code>. <code>finally</code> passes through the original result unless it throws (or returns a rejected promise). Printed order is <code>c 3</code>, <code>a 1</code>, <code>b 1</code>: when the <code>finally</code> callback returns normally, the original value is re-delivered through an extra promise step, while a <code>finally</code> that throws rejects right away.</p>
+<p><strong>48. <code>try/finally</code> return override</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">function</span> f() { <span class="tok-kw">try</span> { <span class="tok-kw">return</span> <span class="tok-str">&#x27;try&#x27;</span>; } <span class="tok-kw">finally</span> { <span class="tok-kw">return</span> <span class="tok-str">&#x27;finally&#x27;</span>; } }
+<span class="tok-kw">function</span> g() { <span class="tok-kw">try</span> { <span class="tok-kw">throw</span> <span class="tok-kw">new</span> Error(<span class="tok-str">&#x27;x&#x27;</span>); } <span class="tok-kw">catch</span> { <span class="tok-kw">return</span> <span class="tok-str">&#x27;catch&#x27;</span>; } <span class="tok-kw">finally</span> { console.log(<span class="tok-str">&#x27;cleanup&#x27;</span>); } }
+console.log(f());
+console.log(g());</code></pre></div>
+<p><code>finally</code>, then <code>cleanup</code> and <code>catch</code>. A <code>return</code> in <code>finally</code> overrides the <code>try</code>&#x27;s return.</p>
+<p><strong>49. Generators with <code>next(value)</code></strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">function</span>* gen() {
+  <span class="tok-kw">const</span> x = yield <span class="tok-num">1</span>;
+  console.log(<span class="tok-str">&#x27;x =&#x27;</span>, x);
+  <span class="tok-kw">const</span> y = yield x * <span class="tok-num">2</span>;
+  <span class="tok-kw">return</span> x + y;
+}
+<span class="tok-kw">const</span> it = gen();
+console.log(it.next(<span class="tok-num">10</span>));
+console.log(it.next(<span class="tok-num">5</span>));
+console.log(it.next(<span class="tok-num">3</span>));
+console.log(it.next());</code></pre></div>
+<p><code>{ value: 1, done: false }</code>, then <code>x = 5</code> and <code>{ value: 10, done: false }</code>, then <code>{ value: 8, done: true }</code>, then <code>{ value: undefined, done: true }</code>. The first <code>next</code> argument is ignored; each later argument becomes the result of the paused <code>yield</code>.</p>
+<p><strong>50. Changing the prototype after creation</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">function</span> Person() {}
+Person.prototype.say = () =&gt; <span class="tok-str">&#x27;hi&#x27;</span>;
+<span class="tok-kw">const</span> p = <span class="tok-kw">new</span> Person();
+Person.prototype = { say: () =&gt; <span class="tok-str">&#x27;hello&#x27;</span> };
+console.log(p.say(), <span class="tok-kw">new</span> Person().say(), p <span class="tok-kw">instanceof</span> Person);</code></pre></div>
+<p><code>&#x27;hi&#x27; &#x27;hello&#x27; false</code>. <code>p</code> keeps its original prototype object; <code>instanceof</code> checks against the new <code>Person.prototype</code>.</p>
+<p><strong>51. Getter and <code>this</code></strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">const</span> user = {
+  first: <span class="tok-str">&#x27;Asha&#x27;</span>, last: <span class="tok-str">&#x27;K&#x27;</span>,
+  get full() { <span class="tok-kw">return</span> <span class="tok-str">`${this.first} ${this.last}`</span>; },
+};
+<span class="tok-kw">const</span> copy = { ...user, first: <span class="tok-str">&#x27;Ravi&#x27;</span> };
+console.log(user.full, copy.full);</code></pre></div>
+<p><code>&#x27;Asha K&#x27; &#x27;Asha K&#x27;</code>. Spread copies the getter&#x27;s <strong>value</strong> at copy time, not the getter itself.</p>
+<p><strong>52. <code>Set</code> and <code>Map</code> equality</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">const</span> s = <span class="tok-kw">new</span> Set([<span class="tok-num">1</span>, <span class="tok-str">&#x27;1&#x27;</span>, <span class="tok-num">1</span>, NaN, NaN, {}, {}]);
+console.log(s.size);</code></pre></div>
+<p><code>5</code>. <code>1</code>, <code>&#x27;1&#x27;</code>, <code>NaN</code> (deduplicated with SameValueZero), and two different objects.</p>
+<h3 id="142-hard-level-output-questions">14.2 Hard-level output questions<a class="heading-anchor" href="#142-hard-level-output-questions" aria-label="Link to section">#</a></h3>
+<p><strong>53. The classic async ordering</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">async</span> <span class="tok-kw">function</span> async1() {
+  console.log(<span class="tok-str">&#x27;async1 start&#x27;</span>);
+  <span class="tok-kw">await</span> async2();
+  console.log(<span class="tok-str">&#x27;async1 end&#x27;</span>);
+}
+<span class="tok-kw">async</span> <span class="tok-kw">function</span> async2() { console.log(<span class="tok-str">&#x27;async2&#x27;</span>); }
+console.log(<span class="tok-str">&#x27;script start&#x27;</span>);
+setTimeout(() =&gt; console.log(<span class="tok-str">&#x27;setTimeout&#x27;</span>), <span class="tok-num">0</span>);
+async1();
+<span class="tok-kw">new</span> Promise((resolve) =&gt; { console.log(<span class="tok-str">&#x27;promise1&#x27;</span>); resolve(); }).then(() =&gt; console.log(<span class="tok-str">&#x27;promise2&#x27;</span>));
+console.log(<span class="tok-str">&#x27;script end&#x27;</span>);</code></pre></div>
+<div class="schema-card"><div class="code-header"><span class="code-lang">Output</span><button class="copy-btn" type="button">Copy</button></div><pre><code>script start
+async1 start
+async2
+promise1
+script end
+async1 end
+promise2
+setTimeout</code></pre></div>
+<p>Sync code first. <code>await async2()</code> schedules the continuation as a microtask (modern engines need one tick when awaiting a native promise), queued before <code>promise2</code>. Timers last.</p>
+<p><strong>54. Returning a promise from <code>then</code> costs extra ticks</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code>Promise.resolve()
+  .then(() =&gt; { console.log(<span class="tok-num">0</span>); <span class="tok-kw">return</span> Promise.resolve(<span class="tok-num">4</span>); })
+  .then((v) =&gt; console.log(v));
+Promise.resolve()
+  .then(() =&gt; console.log(<span class="tok-num">1</span>))
+  .then(() =&gt; console.log(<span class="tok-num">2</span>))
+  .then(() =&gt; console.log(<span class="tok-num">3</span>))
+  .then(() =&gt; console.log(<span class="tok-num">5</span>))
+  .then(() =&gt; console.log(<span class="tok-num">6</span>));</code></pre></div>
+<p><code>0 1 2 3 4 5 6</code>. When a <code>then</code> callback returns a promise, resolving the outer promise takes two extra microtask turns (a job to call <code>then</code> on the returned promise, then its reaction), so <code>4</code> lands after <code>3</code>.</p>
+<p><strong>55. Nested microtasks and macrotasks</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code>console.log(<span class="tok-str">&#x27;1&#x27;</span>);
+setTimeout(() =&gt; {
+  console.log(<span class="tok-str">&#x27;2&#x27;</span>);
+  Promise.resolve().then(() =&gt; console.log(<span class="tok-str">&#x27;3&#x27;</span>));
+}, <span class="tok-num">0</span>);
+Promise.resolve().then(() =&gt; {
+  console.log(<span class="tok-str">&#x27;4&#x27;</span>);
+  setTimeout(() =&gt; console.log(<span class="tok-str">&#x27;5&#x27;</span>), <span class="tok-num">0</span>);
+  Promise.resolve().then(() =&gt; console.log(<span class="tok-str">&#x27;6&#x27;</span>));
+});
+queueMicrotask(() =&gt; console.log(<span class="tok-str">&#x27;7&#x27;</span>));
+console.log(<span class="tok-str">&#x27;8&#x27;</span>);</code></pre></div>
+<p><code>1 8 4 7 6 2 3 5</code>. Sync: 1, 8. Microtasks in order: 4 (queues timer 5 and microtask 6), 7, 6. Timers in order of creation: 2 (then its microtask 3), then 5.</p>
+<p><strong>56. <code>async</code> function returning a value vs a promise</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">async</span> <span class="tok-kw">function</span> a() { <span class="tok-kw">return</span> <span class="tok-num">1</span>; }
+<span class="tok-kw">async</span> <span class="tok-kw">function</span> b() { <span class="tok-kw">return</span> Promise.resolve(<span class="tok-num">2</span>); }
+b().then(v =&gt; console.log(<span class="tok-str">&#x27;b&#x27;</span>, v));
+a().then(v =&gt; console.log(<span class="tok-str">&#x27;a&#x27;</span>, v));
+Promise.resolve().then(() =&gt; console.log(<span class="tok-str">&#x27;c&#x27;</span>));</code></pre></div>
+<p><code>a 1</code>, <code>c</code>, <code>b 2</code>. Returning a promise from an async function adopts it, which takes extra microtask turns, so <code>b</code> resolves later even though it was called first.</p>
+<p><strong>57. <code>await</code> on a non-promise vs a thenable</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">const</span> thenable = { then(resolve) { console.log(<span class="tok-str">&#x27;then called&#x27;</span>); resolve(<span class="tok-str">&#x27;T&#x27;</span>); } };
+(<span class="tok-kw">async</span> () =&gt; {
+  console.log(<span class="tok-str">&#x27;start&#x27;</span>);
+  <span class="tok-kw">const</span> v = <span class="tok-kw">await</span> thenable;
+  console.log(v);
+})();
+console.log(<span class="tok-str">&#x27;sync end&#x27;</span>);</code></pre></div>
+<p><code>start</code>, <code>sync end</code>, <code>then called</code>, <code>T</code>. <code>await</code> wraps the thenable; its <code>then</code> is called in a microtask, not synchronously.</p>
+<p><strong>58. Promise.all ordering vs completion order</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">const</span> delay = (ms, v) =&gt; <span class="tok-kw">new</span> Promise(r =&gt; setTimeout(() =&gt; { console.log(<span class="tok-str">&#x27;done&#x27;</span>, v); r(v); }, ms));
+Promise.all([delay(<span class="tok-num">300</span>, <span class="tok-str">&#x27;A&#x27;</span>), delay(<span class="tok-num">100</span>, <span class="tok-str">&#x27;B&#x27;</span>), delay(<span class="tok-num">200</span>, <span class="tok-str">&#x27;C&#x27;</span>)]).then(r =&gt; console.log(r));</code></pre></div>
+<p><code>done B</code>, <code>done C</code>, <code>done A</code>, then <code>[&#x27;A&#x27;, &#x27;B&#x27;, &#x27;C&#x27;]</code>. Results keep input order, not completion order.</p>
+<p><strong>59. Promise.race with a rejection</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">const</span> p1 = <span class="tok-kw">new</span> Promise(r =&gt; setTimeout(() =&gt; r(<span class="tok-str">&#x27;slow&#x27;</span>), <span class="tok-num">100</span>));
+<span class="tok-kw">const</span> p2 = <span class="tok-kw">new</span> Promise((_, rej) =&gt; setTimeout(() =&gt; rej(<span class="tok-kw">new</span> Error(<span class="tok-str">&#x27;fast fail&#x27;</span>)), <span class="tok-num">50</span>));
+Promise.race([p1, p2]).then(v =&gt; console.log(<span class="tok-str">&#x27;ok&#x27;</span>, v)).<span class="tok-kw">catch</span>(e =&gt; console.log(<span class="tok-str">&#x27;err&#x27;</span>, e.message));
+Promise.any([p1, p2]).then(v =&gt; console.log(<span class="tok-str">&#x27;any&#x27;</span>, v));</code></pre></div>
+<p><code>err fast fail</code> (at 50 ms), then <code>any slow</code> (at 100 ms). <code>race</code> settles with the first settled promise; <code>any</code> waits for the first fulfillment.</p>
+<p><strong>60. Sequential vs parallel timing</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">const</span> sleep = (ms, v) =&gt; <span class="tok-kw">new</span> Promise(r =&gt; setTimeout(() =&gt; { console.log(v); r(); }, ms));
+(<span class="tok-kw">async</span> () =&gt; { <span class="tok-kw">await</span> sleep(<span class="tok-num">100</span>, <span class="tok-str">&#x27;a&#x27;</span>); <span class="tok-kw">await</span> sleep(<span class="tok-num">50</span>, <span class="tok-str">&#x27;b&#x27;</span>); })();
+(<span class="tok-kw">async</span> () =&gt; { <span class="tok-kw">await</span> Promise.all([sleep(<span class="tok-num">100</span>, <span class="tok-str">&#x27;c&#x27;</span>), sleep(<span class="tok-num">50</span>, <span class="tok-str">&#x27;d&#x27;</span>)]); console.log(<span class="tok-str">&#x27;all done&#x27;</span>); })();</code></pre></div>
+<p><code>d</code> (50 ms), <code>a</code> (100 ms), <code>c</code> (100 ms), <code>all done</code>, <code>b</code> (150 ms). The first function waits for <code>a</code> before scheduling <code>b</code>; the second runs <code>c</code> and <code>d</code> in parallel.</p>
+<p><strong>61. Closure and <code>setTimeout</code> with changing variable</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">let</span> i = <span class="tok-num">0</span>;
+<span class="tok-kw">for</span> (; i &lt; <span class="tok-num">3</span>; i++) setTimeout(() =&gt; console.log(i));</code></pre></div>
+<p><code>3 3 3</code>. <code>i</code> is declared outside the loop header, so there is one binding shared by all callbacks.</p>
+<p><strong>62. <code>let</code> per-iteration binding with mutation</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">for</span> (<span class="tok-kw">let</span> i = <span class="tok-num">0</span>; i &lt; <span class="tok-num">3</span>; i++) {
+  setTimeout(() =&gt; console.log(i));
+  i++;
+}</code></pre></div>
+<p><code>1 3</code>. Iterations run with <code>i</code> = 0 and 2; inside each, <code>i++</code> makes it 1 and 3 before the callbacks run. (Each iteration&#x27;s binding is copied to the next before the update expression.)</p>
+<p><strong>63. Class fields vs prototype methods and <code>this</code></strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">class</span> A {
+  name = <span class="tok-str">&#x27;A&#x27;</span>;
+  arrow = () =&gt; <span class="tok-kw">this</span>.name;
+  method() { <span class="tok-kw">return</span> <span class="tok-kw">this</span>.name; }
+}
+<span class="tok-kw">const</span> a = <span class="tok-kw">new</span> A();
+<span class="tok-kw">const</span> { arrow, method } = a;
+console.log(arrow());
+<span class="tok-kw">try</span> { console.log(method()); } <span class="tok-kw">catch</span> (e) { console.log(<span class="tok-str">&#x27;TypeError&#x27;</span>); }
+console.log(Object.hasOwn(a, <span class="tok-str">&#x27;arrow&#x27;</span>), Object.hasOwn(a, <span class="tok-str">&#x27;method&#x27;</span>));</code></pre></div>
+<p><code>&#x27;A&#x27;</code>, <code>TypeError</code>, <code>true false</code>. Arrow class fields are created per instance and capture <code>this</code>; methods live on the prototype and need a receiver.</p>
+<p><strong>64. Inheritance and field initialization order</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">class</span> Parent {
+  name = <span class="tok-str">&#x27;parent&#x27;</span>;
+  constructor() { console.log(<span class="tok-kw">this</span>.name, <span class="tok-kw">this</span>.describe()); }
+  describe() { <span class="tok-kw">return</span> <span class="tok-str">&#x27;Parent describe&#x27;</span>; }
+}
+<span class="tok-kw">class</span> Child <span class="tok-kw">extends</span> Parent {
+  name = <span class="tok-str">&#x27;child&#x27;</span>;
+  describe() { <span class="tok-kw">return</span> <span class="tok-str">&#x27;Child describe &#x27;</span> + <span class="tok-kw">this</span>.name; }
+}
+<span class="tok-kw">new</span> Child();</code></pre></div>
+<p><code>parent Child describe parent</code>. The parent constructor runs before the child&#x27;s fields are initialized, but method lookup already uses the child&#x27;s prototype.</p>
+<p><strong>65. <code>super</code> and static members</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">class</span> A { static who() { <span class="tok-kw">return</span> <span class="tok-str">&#x27;A&#x27;</span>; } static call() { <span class="tok-kw">return</span> <span class="tok-kw">this</span>.who(); } }
+<span class="tok-kw">class</span> B <span class="tok-kw">extends</span> A { static who() { <span class="tok-kw">return</span> <span class="tok-str">&#x27;B&#x27;</span>; } }
+console.log(A.call(), B.call());</code></pre></div>
+<p><code>&#x27;A&#x27; &#x27;B&#x27;</code>. In static methods, <code>this</code> is the class the method was called on.</p>
+<p><strong>66. <code>typeof</code> and the TDZ</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code>console.log(<span class="tok-kw">typeof</span> undeclaredVariable);
+<span class="tok-kw">try</span> { console.log(<span class="tok-kw">typeof</span> laterLet); } <span class="tok-kw">catch</span> (e) { console.log(e.name); }
+<span class="tok-kw">let</span> laterLet = <span class="tok-num">1</span>;</code></pre></div>
+<p><code>&#x27;undefined&#x27;</code>, then <code>ReferenceError</code>. <code>typeof</code> is safe for undeclared names but not for <code>let</code>/<code>const</code> in their TDZ.</p>
+<p><strong>67. Labels in object literal vs block</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">const</span> f = () =&gt; { a: <span class="tok-num">1</span> };
+<span class="tok-kw">const</span> g = () =&gt; ({ a: <span class="tok-num">1</span> });
+console.log(f(), g());</code></pre></div>
+<p><code>undefined { a: 1 }</code>. In <code>f</code>, <code>{ a: 1 }</code> is a block with a label <code>a:</code> and an expression statement; nothing is returned.</p>
+<p><strong>68. <code>this</code> inside <code>setTimeout</code> in an object method</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">const</span> timer = {
+  seconds: <span class="tok-num">10</span>,
+  startRegular() { setTimeout(<span class="tok-kw">function</span> () { console.log(<span class="tok-kw">this</span>?.seconds); }, <span class="tok-num">0</span>); },
+  startArrow() { setTimeout(() =&gt; console.log(<span class="tok-kw">this</span>.seconds), <span class="tok-num">0</span>); },
+};
+timer.startRegular();
+timer.startArrow();</code></pre></div>
+<p>In browsers: <code>undefined</code> then <code>10</code> (the regular callback&#x27;s <code>this</code> is <code>window</code>, which has no <code>seconds</code>). In Node: <code>undefined</code> then <code>10</code> (the regular callback&#x27;s <code>this</code> is the Timeout object). Arrow functions keep the method&#x27;s <code>this</code>.</p>
+<p><strong>69. Equality and object conversion with <code>valueOf</code>/<code>toString</code></strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">const</span> weird = { valueOf: () =&gt; <span class="tok-num">42</span>, toString: () =&gt; <span class="tok-str">&#x27;str&#x27;</span> };
+console.log(weird + <span class="tok-num">1</span>, <span class="tok-str">`${weird}`</span>, weird == <span class="tok-num">42</span>, String(weird));</code></pre></div>
+<p><code>43 &#x27;str&#x27; true &#x27;str&#x27;</code>. <code>+</code> and <code>==</code> use the default hint (calls <code>valueOf</code> first); template literals and <code>String()</code> use the string hint (calls <code>toString</code> first).</p>
+<p><strong>70. Making <code>a == 1 &amp;&amp; a == 2 &amp;&amp; a == 3</code> true</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">const</span> a = { v: <span class="tok-num">1</span>, valueOf() { <span class="tok-kw">return</span> <span class="tok-kw">this</span>.v++; } };
+console.log(a == <span class="tok-num">1</span> &amp;&amp; a == <span class="tok-num">2</span> &amp;&amp; a == <span class="tok-num">3</span>);</code></pre></div>
+<p><code>true</code>. Each loose comparison calls <code>valueOf</code>, which increments.</p>
+<p><strong>71. Numbers at the limits</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code>console.log(<span class="tok-num">0.1</span> * <span class="tok-num">3</span>, <span class="tok-num">9007199254740992</span> === <span class="tok-num">9007199254740993</span>, Math.max(), Math.min(), [<span class="tok-num">10</span>, <span class="tok-num">9</span>, <span class="tok-num">1</span>].sort(), <span class="tok-num">1</span> / <span class="tok-num">0</span>, -<span class="tok-num">1</span> / <span class="tok-num">0</span>, <span class="tok-num">0</span> / <span class="tok-num">0</span>);</code></pre></div>
+<p><code>0.30000000000000004 true -Infinity Infinity [1, 10, 9] Infinity -Infinity NaN</code>.</p>
+<p><strong>72. Closures with IIFE and shadowing</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">var</span> x = <span class="tok-str">&#x27;outer&#x27;</span>;
+(<span class="tok-kw">function</span> () {
+  console.log(x);
+  <span class="tok-kw">var</span> x = <span class="tok-str">&#x27;inner&#x27;</span>;
+  console.log(x);
+})();</code></pre></div>
+<p><code>undefined &#x27;inner&#x27;</code>. The inner <code>var x</code> is hoisted inside the IIFE.</p>
+<p><strong>73. Mutating an array while iterating</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">const</span> arr = [<span class="tok-num">1</span>, <span class="tok-num">2</span>, <span class="tok-num">3</span>, <span class="tok-num">4</span>];
+arr.forEach((v, i) =&gt; { <span class="tok-kw">if</span> (v === <span class="tok-num">2</span>) arr.splice(i, <span class="tok-num">1</span>); console.log(v); });
+console.log(arr);</code></pre></div>
+<p><code>1 2 4</code>, then <code>[1, 3, 4]</code>. Removing an element shifts later ones left, so <code>3</code> is skipped.</p>
+<p><strong>74. <code>async</code> error without await</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">async</span> <span class="tok-kw">function</span> fail() { <span class="tok-kw">throw</span> <span class="tok-kw">new</span> Error(<span class="tok-str">&#x27;boom&#x27;</span>); }
+<span class="tok-kw">try</span> { fail(); } <span class="tok-kw">catch</span> (e) { console.log(<span class="tok-str">&#x27;caught sync&#x27;</span>); }
+fail().<span class="tok-kw">catch</span>(e =&gt; console.log(<span class="tok-str">&#x27;caught async&#x27;</span>, e.message));</code></pre></div>
+<p><code>caught async boom</code> (and an unhandled rejection warning for the first call). <code>try/catch</code> without <code>await</code> cannot catch an async function&#x27;s rejection.</p>
+<p><strong>75. Microtask starvation</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">let</span> count = <span class="tok-num">0</span>;
+<span class="tok-kw">function</span> loop() { <span class="tok-kw">if</span> (++count &lt; 1e6) Promise.resolve().then(loop); }
+setTimeout(() =&gt; console.log(<span class="tok-str">&#x27;timeout after&#x27;</span>, count), <span class="tok-num">0</span>);
+loop();</code></pre></div>
+<p><code>timeout after 1000000</code>. The microtask queue keeps refilling and must be fully drained before the timer task runs (and before rendering in a browser), which can freeze the page.</p>
+<p><strong>76. Getter on prototype chain with assignment</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">const</span> proto = { get value() { <span class="tok-kw">return</span> <span class="tok-str">&#x27;from getter&#x27;</span>; } };
+<span class="tok-kw">const</span> obj = Object.create(proto);
+obj.value = <span class="tok-str">&#x27;assigned&#x27;</span>;        <span class="tok-cm">// no setter on the prototype</span>
+console.log(obj.value, Object.hasOwn(obj, <span class="tok-str">&#x27;value&#x27;</span>));</code></pre></div>
+<p>In strict mode this throws <code>TypeError</code> (cannot set property that has only a getter). In sloppy mode: <code>&#x27;from getter&#x27; false</code> (the assignment silently fails). Define a setter or use <code>Object.defineProperty</code> to create an own property.</p>
+<p><strong>77. Closures over loop index in event handlers (DOM)</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">const</span> buttons = document.querySelectorAll(<span class="tok-str">&#x27;button&#x27;</span>);   <span class="tok-cm">// assume 3 buttons</span>
+<span class="tok-kw">for</span> (<span class="tok-kw">var</span> i = <span class="tok-num">0</span>; i &lt; buttons.length; i++) {
+  buttons[i].addEventListener(<span class="tok-str">&#x27;click&#x27;</span>, () =&gt; console.log(i));
+}</code></pre></div>
+<p>Clicking any button logs <code>3</code>. Fix with <code>let</code>, <code>forEach((btn, i) =&gt; ...)</code>, or <code>data-index</code> attributes with event delegation.</p>
+<hr>
+          <footer class="chapter-footer">
+            <div class="complete-row"><span>Finished revising this chapter? Track your progress across the guide.</span><button class="complete-btn" id="complete-chapter-btn" type="button">○ Mark chapter complete</button></div>
+            <div class="prev-next"><a class="pn-card prev" href="13-polyfills-coding-round.html"><span class="pn-label">← Previous</span><span class="pn-title">13. Polyfills &amp; coding round</span></a><a class="pn-card next" href="15-react-rendering-model.html"><span class="pn-label">Next →</span><span class="pn-title">15. React rendering model</span></a></div>
+          </footer>
+        </article><aside class="toc" aria-label="On this page"><div class="toc-title">On this page</div><a href="#140-warm-up-output-questions" class="">14.0 Warm-up output questions</a>
+<a href="#141-medium-level-output-questions" class="">14.1 Medium-level output questions</a>
+<a href="#142-hard-level-output-questions" class="">14.2 Hard-level output questions</a></aside></main>
+  </div>
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/nav.js"></script>
+  <script src="../assets/diagrams.js"></script>
+</body>
+</html>

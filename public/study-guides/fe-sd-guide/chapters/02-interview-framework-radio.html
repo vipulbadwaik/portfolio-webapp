@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>2. Interview framework (RADIO) — Frontend System Design Guide</title>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <script>
+    (function(){
+      var t = localStorage.getItem('fe-sd-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+</head>
+<body data-chapter="02-interview-framework-radio">
+  <div class="reading-progress" id="reading-progress"></div>
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Toggle menu">☰</button>
+    <a class="topbar-brand" href="../index.html">
+      <span class="brand-badge">FE</span>
+      <span>Frontend System Design · SDE-2</span>
+    </a>
+    <div class="topbar-spacer"></div>
+    <button class="search-trigger js-open-search" type="button" aria-label="Search chapters and diagrams">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Search chapters &amp; diagrams...</span>
+      <kbd>/</kbd>
+    </button>
+    <button class="icon-btn" id="theme-toggle" type="button">🌙 Dark</button>
+  </header>
+
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+  <div class="shell">
+    <nav class="sidebar" id="sidebar" aria-label="Chapters"></nav>
+    <main class="main">
+      
+        <article class="article">
+          <div class="chapter-meta">
+            <span class="pill">Chapter 2 of 29</span>
+            <span class="pill pill-muted">Foundations &amp; Browser</span>
+            <span class="pill pill-muted">⏱ 7 min read</span>
+            <span class="pill pill-success">⚡ 1 animated diagram</span>
+          </div>
+          <h1>2. Interview framework (RADIO)</h1>
+          <p><strong>RADIO</strong> = <strong>R</strong>equirements, <strong>A</strong>rchitecture, <strong>D</strong>ata model, <strong>I</strong>nterface (API), <strong>O</strong>ptimizations.</p>
+<div class="table-wrap"><table><thead><tr><th>Step</th><th>Time</th><th>What to do</th></tr></thead><tbody><tr><td>R: Requirements</td><td>5-8 min</td><td>Functional features, non-functional (performance, devices, offline, a11y, i18n, SEO), scope</td></tr><tr><td>A: Architecture</td><td>10 min</td><td>Component tree, data flow, where state lives, rendering strategy, high-level diagram (client + server boundary)</td></tr><tr><td>D: Data model</td><td>5 min</td><td>Client entities, normalized store shape, what is cached, what is derived</td></tr><tr><td>I: Interface</td><td>5-10 min</td><td>Server APIs (endpoints, pagination, real-time), component props/events</td></tr><tr><td>O: Optimizations</td><td>15 min</td><td>Performance, network, rendering, offline, a11y, security, error handling, monitoring</td></tr></tbody></table></div>
+<h3 id="21-requirement-questions-to-ask">2.1 Requirement questions to ask<a class="heading-anchor" href="#21-requirement-questions-to-ask" aria-label="Link to section">#</a></h3>
+<ul>
+<li>Who are the users? Devices (desktop, mobile web, low-end Android)? Network conditions?
+</li>
+<li>Core features and what is out of scope?
+</li>
+<li>How much data on screen (10 items or 100,000 rows)? How often does it change?
+</li>
+<li>Real-time updates needed? Offline support?
+</li>
+<li>SEO needed (public pages) or logged-in app only?
+</li>
+<li>Accessibility requirements (WCAG AA)? Internationalization, RTL languages?
+</li>
+<li>Browser support (latest evergreen only, or older Safari)?
+</li>
+<li>Is there an existing design system or framework?
+</li>
+<li>Performance targets (LCP &lt; 2.5 s on 4G mid-range phone)?
+</li></ul>
+<h3 id="22-a-generic-client-architecture-diagram-draw-this-and-adapt">2.2 A generic client architecture diagram (draw this and adapt)<a class="heading-anchor" href="#22-a-generic-client-architecture-diagram-draw-this-and-adapt" aria-label="Link to section">#</a></h3>
+<div class="diagram-mount" data-spec="{&quot;type&quot;: &quot;arch&quot;, &quot;title&quot;: &quot;Generic Browser Client Architecture&quot;, &quot;nodeW&quot;: 210, &quot;colGap&quot;: 72, &quot;rowGap&quot;: 56, &quot;groups&quot;: [{&quot;label&quot;: &quot;Browser Runtime&quot;, &quot;nodes&quot;: [&quot;view&quot;, &quot;state&quot;, &quot;data&quot;, &quot;sw&quot;]}], &quot;nodes&quot;: [{&quot;id&quot;: &quot;view&quot;, &quot;label&quot;: &quot;View Layer (Components)&quot;, &quot;sub&quot;: &quot;Pages → Features → Design System&quot;, &quot;role&quot;: &quot;client&quot;, &quot;col&quot;: 1, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;state&quot;, &quot;label&quot;: &quot;State Layer&quot;, &quot;sub&quot;: &quot;Local UI · Client Store · Server Cache&quot;, &quot;role&quot;: &quot;service&quot;, &quot;col&quot;: 1, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;data&quot;, &quot;label&quot;: &quot;Data Layer&quot;, &quot;sub&quot;: &quot;API client (retry, auth, dedupe, abort)&quot;, &quot;role&quot;: &quot;worker&quot;, &quot;col&quot;: 1, &quot;row&quot;: 2}, {&quot;id&quot;: &quot;sw&quot;, &quot;label&quot;: &quot;Storage &amp; Service Worker&quot;, &quot;sub&quot;: &quot;IndexedDB · Cache API · Offline/Push&quot;, &quot;role&quot;: &quot;cache&quot;, &quot;col&quot;: 0, &quot;row&quot;: 2}, {&quot;id&quot;: &quot;edge&quot;, &quot;label&quot;: &quot;CDN / BFF / WS Gateway&quot;, &quot;sub&quot;: &quot;Static assets · REST/GQL · Real-time&quot;, &quot;role&quot;: &quot;edge&quot;, &quot;col&quot;: 2, &quot;row&quot;: 2}], &quot;edges&quot;: [{&quot;from&quot;: &quot;view&quot;, &quot;to&quot;: &quot;state&quot;, &quot;bi&quot;: true, &quot;label&quot;: &quot;events / subscribe&quot;}, {&quot;from&quot;: &quot;state&quot;, &quot;to&quot;: &quot;data&quot;, &quot;bi&quot;: true, &quot;label&quot;: &quot;fetch / sync&quot;}, {&quot;from&quot;: &quot;data&quot;, &quot;to&quot;: &quot;sw&quot;, &quot;bi&quot;: true, &quot;label&quot;: &quot;offline&quot;}, {&quot;from&quot;: &quot;data&quot;, &quot;to&quot;: &quot;edge&quot;, &quot;bi&quot;: true, &quot;label&quot;: &quot;HTTPS / WSS&quot;}], &quot;steps&quot;: [{&quot;nodes&quot;: [&quot;view&quot;, &quot;state&quot;], &quot;edges&quot;: [0], &quot;text&quot;: &quot;UI components emit user events and subscribe to local UI, client, or server-cache state.&quot;}, {&quot;nodes&quot;: [&quot;state&quot;, &quot;data&quot;, &quot;sw&quot;], &quot;edges&quot;: [1, 2], &quot;text&quot;: &quot;The Data layer coordinates retries, cancellation, dedupe, and offline IndexedDB/Service Worker storage.&quot;}, {&quot;nodes&quot;: [&quot;data&quot;, &quot;edge&quot;], &quot;edges&quot;: [3], &quot;text&quot;: &quot;Network calls travel over HTTPS/WSS to CDNs, API gateways/BFFs, and real-time servers.&quot;}]}" data-ascii="┌────────────────────────────── Browser ──────────────────────────────┐
+│  View layer (components)                                            │
+│     Pages / Routes → Feature components → Shared UI (design system) │
+│            ▲ subscribe               │ user events                  │
+│            │                         ▼                              │
+│  State layer:  UI state (local) │ Client store │ Server-state cache │
+│            ▲                         │                              │
+│            │                         ▼                              │
+│  Data layer:  API client (fetch, retries, auth, dedupe, cancel)     │
+│               Real-time client (WebSocket/SSE)  │ Storage (IndexedDB, cache) │
+│               Service worker (offline, caching, push)               │
+└───────────────────────────────┬─────────────────────────────────────┘
+                                │ HTTPS / WSS
+                 CDN (static assets, images) │ API gateway / BFF │ Real-time gateway"></div>
+<h3 id="23-sentences-to-say-out-loud">2.3 Sentences to say out loud<a class="heading-anchor" href="#23-sentences-to-say-out-loud" aria-label="Link to section">#</a></h3>
+<ul>
+<li>&quot;Let me confirm scope: I&#x27;ll focus on X and Y; Z is out of scope.&quot;
+</li>
+<li>&quot;This is a logged-in app with no SEO needs, so client-side rendering with a fast shell is fine.&quot;
+</li>
+<li>&quot;The list can have thousands of items, so I&#x27;ll virtualize it.&quot;
+</li>
+<li>&quot;Server data lives in a query cache; only UI state lives in components.&quot;
+</li>
+<li>&quot;I&#x27;ll normalize entities by ID so an update shows up everywhere.&quot;
+</li>
+<li>&quot;On slow networks, the user sees skeletons, and we keep the previous data while refetching.&quot;
+</li>
+<li>&quot;For accessibility, the dropdown follows the WAI-ARIA combobox pattern with keyboard support.&quot;
+</li></ul>
+<h3 id="24-how-you-are-evaluated-signals">2.4 How you are evaluated (signals)<a class="heading-anchor" href="#24-how-you-are-evaluated-signals" aria-label="Link to section">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>Dimension</th><th>Strong</th><th>Weak</th></tr></thead><tbody><tr><td>Requirements</td><td>Asks about devices, data size, real-time, offline, SEO, a11y</td><td>Jumps into components</td></tr><tr><td>Architecture</td><td>Clear component tree, state ownership, rendering choice with reasons</td><td>&quot;Use React and Redux&quot; with no reasoning</td></tr><tr><td>Data model</td><td>Normalized, minimal state, derived data computed</td><td>Duplicated, inconsistent state</td></tr><tr><td>APIs</td><td>Pagination, real-time, error shapes, component contracts</td><td>Ignores network</td></tr><tr><td>Optimizations</td><td>Web Vitals, virtualization, code splitting, caching, a11y, security</td><td>Mentions &quot;make it fast&quot;</td></tr><tr><td>Edge cases</td><td>Race conditions, errors, empty states, slow networks, retries</td><td>Happy path only</td></tr><tr><td>Communication</td><td>Structured, checks in, explains trade-offs</td><td>Monologue</td></tr></tbody></table></div>
+<h3 id="25-full-mock-interview-walkthrough-design-a-news-feed-frontend">2.5 Full mock interview walkthrough: &quot;Design a news feed (frontend)&quot;<a class="heading-anchor" href="#25-full-mock-interview-walkthrough-design-a-news-feed-frontend" aria-label="Link to section">#</a></h3>
+<p><strong>I</strong> = interviewer, <strong>C</strong> = candidate. 45 minutes.</p>
+<p><strong>Minute 0-7: Requirements</strong></p>
+<blockquote><p><strong>C:</strong> I&#x27;ll confirm scope. Users scroll an infinite feed of posts with text, images, and videos, and can like, comment, and share. They can also create a post. Should I cover the composer in depth, or focus on the feed?<br><strong>I:</strong> Focus on the feed. Mention the composer briefly.<br><strong>C:</strong> Devices: desktop and mobile web, including mid-range Android on 4G? Real-time new posts? SEO?<br><strong>I:</strong> Yes to mobile. New posts should appear without a refresh. No SEO; it&#x27;s behind login.<br><strong>C:</strong> Non-functional targets: LCP under 2.5 s on mobile, smooth scrolling after hundreds of posts, accessible with keyboard and screen readers, and internationalized. Comments and sharing are lazy-loaded. Out of scope: ads ranking and the backend feed algorithm.</p></blockquote>
+<p><strong>Minute 7-17: Architecture</strong></p>
+<blockquote><p><strong>C:</strong> (draws) App shell with header and nav. The FeedPage contains a NewPostsPill, a VirtualizedFeedList of FeedItems, and an IntersectionObserver sentinel. Each FeedItem is split into header, body (media), action bar, and comments preview.<br>Since there&#x27;s no SEO requirement, I could use CSR, but I&#x27;ll server-render the shell and the first page of posts. That gives a faster LCP on mobile; the rest is client-fetched. Data lives in a server-state cache (TanStack Query or Relay) normalized by ID. UI state like &quot;comments expanded&quot; stays local. A real-time SSE connection sends new-post counts and like updates.</p></blockquote>
+<p><strong>Minute 17-22: Data model</strong></p>
+<blockquote><p><strong>C:</strong> Entities are Post (id, authorId, text, media with width/height, likeCount, viewerHasLiked, createdAt) and User (id, name, avatar), stored by ID. The feed is a list of pages, each with postIds and nextCursor. Derived values like &quot;time ago&quot; are computed at render, not stored.</p></blockquote>
+<p><strong>Minute 22-27: Interface</strong></p>
+<blockquote><p><strong>C:</strong> <code>GET /feed?cursor=&amp;limit=10</code> returns posts plus their authors in one response (so the client doesn&#x27;t need one request per author), with a nextCursor. Likes use <code>POST/DELETE /posts/:id/like</code>. <code>SSE /feed/stream</code> sends <code>new_posts {count}</code> and <code>post_updated {id, likeCount}</code>. FeedItem props: <code>postId</code> only. It reads the post from the cache, so updates re-render just that item.</p></blockquote>
+<p><strong>Minute 27-42: Optimizations (interviewer probes)</strong></p>
+<blockquote><p><strong>I:</strong> A user scrolls through 500 posts. What happens to performance?<br><strong>C:</strong> The list is virtualized with variable-height measurement and cached heights, so only ~15 posts are in the DOM. Media has reserved aspect ratios to prevent CLS. Images are lazy-loaded with responsive <code>srcset</code>, and videos autoplay only when visible, muted. Pages far behind the viewport can be dropped from memory and refetched on demand.<br><strong>I:</strong> New posts arrive while I&#x27;m reading.<br><strong>C:</strong> I won&#x27;t insert them at the top, because that makes the scroll position jump. I&#x27;ll show a &quot;5 new posts&quot; pill; clicking it scrolls to the top and merges the posts.<br><strong>I:</strong> Like button on a slow network?<br><strong>C:</strong> Optimistic update with rollback on error. Rapid toggles are debounced, so we only send the final state.<br><strong>I:</strong> Accessibility?<br><strong>C:</strong> <code>role=&quot;feed&quot;</code> with <code>article</code> items, <code>aria-busy</code> while loading, a &quot;Load more&quot; button as a fallback, alt text from the API, visible focus, and focus that stays put when new items load.<br><strong>I:</strong> How do you know it&#x27;s fast in production?<br><strong>C:</strong> I&#x27;d collect Web Vitals from real users by route, device, and release, plus &quot;time to next page&quot; and long-task data. I&#x27;d alert on regressions during canary rollout.</p></blockquote>
+<p><strong>Minute 42-45: Wrap-up</strong></p>
+<blockquote><p><strong>C:</strong> In summary: SSR shell plus first page, a normalized query cache, a virtualized list with cursor pagination, SSE for freshness, optimistic interactions, and measurement with RUM. Trade-off: SSR adds server cost and hydration work, so I&#x27;d keep the first-page payload small and hydrate selectively.</p></blockquote>
+<h3 id="26-frontend-estimation-numbers-that-drive-decisions">2.6 Frontend estimation (numbers that drive decisions)<a class="heading-anchor" href="#26-frontend-estimation-numbers-that-drive-decisions" aria-label="Link to section">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>Question</th><th>Rough math</th><th>Decision it drives</th></tr></thead><tbody><tr><td>How big is the initial JS?</td><td>Framework ~45 KB gz + app ~100-300 KB gz; parse/compile ≈ 1 ms per ~10 KB on a mid phone (varies widely)</td><td>Code splitting, budgets</td></tr><tr><td>How many DOM nodes?</td><td>1,000 rows × 20 nodes = 20,000 nodes; Lighthouse warns above ~1,400 nodes</td><td>Virtualization</td></tr><tr><td>Feed memory</td><td>500 posts × 2 decoded images × (1080×1080×4 bytes ≈ 4.7 MB) ≈ GBs if all kept</td><td>Unload off-screen images, virtualize</td></tr><tr><td>Payload per page</td><td>10 posts × 2 KB JSON = 20 KB; images dominate</td><td>Pagination size, image CDN sizes</td></tr><tr><td>Real-time message rate</td><td>50 events/s to a client → 50 renders/s</td><td>Batch updates (every 100-250 ms), throttle</td></tr><tr><td>Frame budget</td><td>16.7 ms per frame, ~10 ms for JS</td><td>Chunk work, Web Workers</td></tr><tr><td>Polling cost</td><td>1M users × every 5 s = 200k req/s</td><td>Use SSE/WebSocket or longer intervals</td></tr></tbody></table></div>
+<hr>
+          <footer class="chapter-footer">
+            <div class="complete-row">
+              <span>Finished revising this chapter? Track your progress across the guide.</span>
+              <button class="complete-btn" id="complete-chapter-btn" type="button">○ Mark chapter complete</button>
+            </div>
+            <div class="prev-next"><a class="pn-card prev" href="01-what-interviewers-expect.html"><span class="pn-label">← Previous</span><span class="pn-title">1. What interviewers expect</span></a><a class="pn-card next" href="03-how-the-browser-works.html"><span class="pn-label">Next →</span><span class="pn-title">3. How the browser works</span></a></div>
+          </footer>
+        </article>
+        <aside class="toc" aria-label="On this page"><div class="toc-title">On this page</div><a href="#21-requirement-questions-to-ask" class="">2.1 Requirement questions to ask</a>
+<a href="#22-a-generic-client-architecture-diagram-draw-this-and-adapt" class="">2.2 A generic client architecture diagram (draw this and adapt)</a>
+<a href="#23-sentences-to-say-out-loud" class="">2.3 Sentences to say out loud</a>
+<a href="#24-how-you-are-evaluated-signals" class="">2.4 How you are evaluated (signals)</a>
+<a href="#25-full-mock-interview-walkthrough-design-a-news-feed-frontend" class="">2.5 Full mock interview walkthrough: &quot;Design a news feed (frontend)&quot;</a>
+<a href="#26-frontend-estimation-numbers-that-drive-decisions" class="">2.6 Frontend estimation (numbers that drive decisions)</a></aside>
+        
+    </main>
+  </div>
+
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/nav.js"></script>
+  <script src="../assets/diagrams.js"></script>
+</body>
+</html>

@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>1. What interviewers expect — LLD SDE-2 Study Guide</title>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <script>
+    (function(){
+      var t = localStorage.getItem('lld-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+</head>
+<body data-chapter="01-what-interviewers-expect">
+  <div class="reading-progress" id="reading-progress"></div>
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Toggle menu">☰</button>
+    <a class="topbar-brand" href="../index.html">
+      <span class="brand-badge">LLD</span>
+      <span>Low-Level Design Guide · SDE-2</span>
+    </a>
+    <div class="topbar-spacer"></div>
+    <button class="search-trigger js-open-search" type="button" aria-label="Search chapters and diagrams">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Search chapters &amp; diagrams...</span>
+      <kbd>/</kbd>
+    </button>
+    <button class="icon-btn" id="theme-toggle" type="button">🌙 Dark</button>
+  </header>
+
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+  <div class="shell">
+    <nav class="sidebar" id="sidebar" aria-label="Chapters"></nav>
+    <main class="main">
+      
+        <article class="article">
+          <div class="chapter-meta">
+            <span class="pill">Chapter 1 of 16</span>
+            <span class="pill pill-muted">Foundations &amp; OOP</span>
+            <span class="pill pill-muted">⏱ 1 min read</span>
+            
+          </div>
+          <h1>1. What interviewers expect</h1>
+          <ul>
+<li>Turn vague requirements into clear scope by asking questions.
+</li>
+<li>Model the domain with clean classes, interfaces, enums, and relationships.
+</li>
+<li>Apply SOLID and fitting design patterns, and justify each one.
+</li>
+<li>Write working, readable code for the core flow, not only diagrams.
+</li>
+<li>Handle concurrency, edge cases, and failures.
+</li>
+<li>Show how the design extends when a new requirement arrives.
+</li>
+<li>Discuss trade-offs out loud.
+</li></ul>
+<p>SDE-1 mostly models entities. SDE-2 must also drive the discussion, handle thread safety, and defend choices.</p>
+<p><strong>Typical round format:</strong> 45-60 minutes, one problem (e.g., &quot;Design a parking lot&quot;). You talk, draw a class diagram, then write code. Many companies expect compilable code and a demo <code>main</code> that runs the flow.</p>
+<hr>
+          <footer class="chapter-footer">
+            <div class="complete-row">
+              <span>Finished revising this chapter? Track your progress across the guide.</span>
+              <button class="complete-btn" id="complete-chapter-btn" type="button">○ Mark chapter complete</button>
+            </div>
+            <div class="prev-next"><a class="pn-card prev" href="../index.html"><span class="pn-label">← Home</span><span class="pn-title">Overview & Dashboard</span></a><a class="pn-card next" href="02-oop-java-essentials.html"><span class="pn-label">Next →</span><span class="pn-title">2. OOP &amp; Java essentials</span></a></div>
+          </footer>
+        </article>
+        
+        
+    </main>
+  </div>
+
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/nav.js"></script>
+  <script src="../assets/diagrams.js"></script>
+</body>
+</html>

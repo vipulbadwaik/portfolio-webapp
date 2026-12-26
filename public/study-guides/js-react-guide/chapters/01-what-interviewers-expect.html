@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>1. What interviewers expect — JavaScript &amp; React Guide</title>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <script>
+    (function(){
+      var t = localStorage.getItem('js-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+</head>
+<body data-chapter="01-what-interviewers-expect">
+  <div class="reading-progress" id="reading-progress"></div>
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Toggle menu">☰</button>
+    <a class="topbar-brand" href="../index.html">
+      <span class="brand-badge">JS</span>
+      <span>JavaScript &amp; React · SDE-2</span>
+    </a>
+    <div class="topbar-spacer"></div>
+    <button class="search-trigger js-open-search" type="button" aria-label="Search chapters and diagrams">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Search chapters &amp; diagrams...</span>
+      <kbd>/</kbd>
+    </button>
+    <button class="icon-btn" id="theme-toggle" type="button">🌙 Dark</button>
+  </header>
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+  <div class="shell">
+    <nav class="sidebar" id="sidebar" aria-label="Chapters"></nav>
+    <main class="main">
+        <article class="article">
+          <div class="chapter-meta"><span class="pill">Chapter 1 of 31</span><span class="pill pill-muted">JavaScript Core</span><span class="pill pill-muted">⏱ 1 min read</span></div>
+          <h1>1. What interviewers expect</h1>
+          <p>SDE-2 frontend interviews usually include:</p>
+<div class="table-wrap"><table><thead><tr><th>Round</th><th>What it tests</th><th>Example</th></tr></thead><tbody><tr><td>JavaScript fundamentals</td><td>Closures, <code>this</code>, event loop, prototypes, async</td><td>&quot;What does this code print?&quot;, &quot;Explain closures with a real use&quot;</td></tr><tr><td>Coding / polyfills</td><td>Implement built-ins and utilities</td><td><code>Promise.all</code>, <code>debounce</code>, <code>bind</code>, deep clone, <code>curry</code>, event emitter</td></tr><tr><td>React concepts</td><td>Rendering, hooks, reconciliation, performance</td><td>&quot;Why does this component re-render?&quot;, &quot;useEffect vs useLayoutEffect&quot;</td></tr><tr><td>Machine coding</td><td>Build a working component/app in 60-90 min</td><td>Autocomplete, infinite scroll, Kanban, OTP input</td></tr><tr><td>Frontend system design</td><td>Architecture of a client app</td><td>See the Frontend System Design guide</td></tr><tr><td>Debugging / production</td><td>Real bugs and how you solved them</td><td>Stale closures, memory leaks, hydration errors</td></tr></tbody></table></div>
+<p><strong>SDE-2 bar:</strong> you explain <em>why</em> (not just <em>what</em>), write correct code with edge cases, know React&#x27;s rendering model well enough to predict re-renders, and have real debugging stories.</p>
+<hr>
+          <footer class="chapter-footer">
+            <div class="complete-row"><span>Finished revising this chapter? Track your progress across the guide.</span><button class="complete-btn" id="complete-chapter-btn" type="button">○ Mark chapter complete</button></div>
+            <div class="prev-next"><a class="pn-card prev" href="../index.html"><span class="pn-label">← Home</span><span class="pn-title">Overview & Dashboard</span></a><a class="pn-card next" href="02-javascript-fundamentals.html"><span class="pn-label">Next →</span><span class="pn-title">2. JavaScript fundamentals</span></a></div>
+          </footer>
+        </article></main>
+  </div>
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/nav.js"></script>
+  <script src="../assets/diagrams.js"></script>
+</body>
+</html>

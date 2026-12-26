@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>28. 4-week study schedule — JavaScript &amp; React Guide</title>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <script>
+    (function(){
+      var t = localStorage.getItem('js-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+</head>
+<body data-chapter="28-4-week-study-schedule">
+  <div class="reading-progress" id="reading-progress"></div>
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Toggle menu">☰</button>
+    <a class="topbar-brand" href="../index.html">
+      <span class="brand-badge">JS</span>
+      <span>JavaScript &amp; React · SDE-2</span>
+    </a>
+    <div class="topbar-spacer"></div>
+    <button class="search-trigger js-open-search" type="button" aria-label="Search chapters and diagrams">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Search chapters &amp; diagrams...</span>
+      <kbd>/</kbd>
+    </button>
+    <button class="icon-btn" id="theme-toggle" type="button">🌙 Dark</button>
+  </header>
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+  <div class="shell">
+    <nav class="sidebar" id="sidebar" aria-label="Chapters"></nav>
+    <main class="main">
+        <article class="article">
+          <div class="chapter-meta"><span class="pill">Chapter 28 of 31</span><span class="pill pill-muted">Interview Prep</span><span class="pill pill-muted">⏱ 2 min read</span></div>
+          <h1>28. 4-week schedule</h1>
+          <h3 id="week-1-javascript-core">Week 1: JavaScript core<a class="heading-anchor" href="#week-1-javascript-core" aria-label="Link to section">#</a></h3>
+<ul>
+<li class="checklist-item"><input type="checkbox" data-check-id="28-4-week-study-schedule-c1"><span>Day 1: Types, coercion, <code>var/let/const</code> (section 2)</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="28-4-week-study-schedule-c2"><span>Day 2: Scope, hoisting, closures (3)</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="28-4-week-study-schedule-c3"><span>Day 3: <code>this</code>, call/apply/bind, prototypes, classes (4)</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="28-4-week-study-schedule-c4"><span>Day 4: Functions: currying, compose, memoize, once (5)</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="28-4-week-study-schedule-c5"><span>Day 5-6: Async: event loop, promises, async/await, combinators, concurrency limit (6)</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="28-4-week-study-schedule-c6"><span>Day 7: Objects/arrays/immutability, memory (7, 8)</span>
+</li></ul>
+<h3 id="week-2-browser-typescript-coding-round">Week 2: Browser, TypeScript, coding round<a class="heading-anchor" href="#week-2-browser-typescript-coding-round" aria-label="Link to section">#</a></h3>
+<ul>
+<li class="checklist-item"><input type="checkbox" data-check-id="28-4-week-study-schedule-c7"><span>Day 1: DOM and events, modules, errors (9-11)</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="28-4-week-study-schedule-c8"><span>Day 2: TypeScript (12)</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="28-4-week-study-schedule-c9"><span>Day 3-5: Polyfills (13.1-13.30): write each from memory; use the checklist in 13.30</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="28-4-week-study-schedule-c10"><span>Day 6: Output questions 1-52 (14.0-14.1) without looking at answers</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="28-4-week-study-schedule-c11"><span>Day 7 (extra): Hard output questions 53-77 (14.2); explain each event-loop answer step by step</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="28-4-week-study-schedule-c12"><span>Day 7: Review weak areas</span>
+</li></ul>
+<h3 id="week-3-react-core">Week 3: React core<a class="heading-anchor" href="#week-3-react-core" aria-label="Link to section">#</a></h3>
+<ul>
+<li class="checklist-item"><input type="checkbox" data-check-id="28-4-week-study-schedule-c13"><span>Day 1: Rendering model, reconciliation, keys, batching (15)</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="28-4-week-study-schedule-c14"><span>Day 2-3: Hooks in depth (16) and custom hooks (17)</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="28-4-week-study-schedule-c15"><span>Day 4: React 18/19 features (18)</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="28-4-week-study-schedule-c16"><span>Day 5: Patterns (19)</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="28-4-week-study-schedule-c17"><span>Day 6: State management (20) and data fetching (21)</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="28-4-week-study-schedule-c18"><span>Day 7: Performance (22)</span>
+</li></ul>
+<h3 id="week-4-applied-react">Week 4: Applied React<a class="heading-anchor" href="#week-4-applied-react" aria-label="Link to section">#</a></h3>
+<ul>
+<li class="checklist-item"><input type="checkbox" data-check-id="28-4-week-study-schedule-c19"><span>Day 1: Forms, routing, Next.js (23)</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="28-4-week-study-schedule-c20"><span>Day 2: Testing (24), accessibility and security (25)</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="28-4-week-study-schedule-c21"><span>Day 3: Production bugs (26): explain each out loud</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="28-4-week-study-schedule-c22"><span>Day 4-5: Machine coding practice (see the Frontend System Design guide 20.11-20.19)</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="28-4-week-study-schedule-c23"><span>Day 6: Question bank (27)</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="28-4-week-study-schedule-c24"><span>Day 7: Cheat sheet and mock interview</span>
+</li></ul>
+<hr>
+          <footer class="chapter-footer">
+            <div class="complete-row"><span>Finished revising this chapter? Track your progress across the guide.</span><button class="complete-btn" id="complete-chapter-btn" type="button">○ Mark chapter complete</button></div>
+            <div class="prev-next"><a class="pn-card prev" href="27-interview-question-bank.html"><span class="pn-label">← Previous</span><span class="pn-title">27. Interview question bank</span></a><a class="pn-card next" href="29-resources.html"><span class="pn-label">Next →</span><span class="pn-title">29. Resources</span></a></div>
+          </footer>
+        </article><aside class="toc" aria-label="On this page"><div class="toc-title">On this page</div><a href="#week-1-javascript-core" class="">Week 1: JavaScript core</a>
+<a href="#week-2-browser-typescript-coding-round" class="">Week 2: Browser, TypeScript, coding round</a>
+<a href="#week-3-react-core" class="">Week 3: React core</a>
+<a href="#week-4-applied-react" class="">Week 4: Applied React</a></aside></main>
+  </div>
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/nav.js"></script>
+  <script src="../assets/diagrams.js"></script>
+</body>
+</html>

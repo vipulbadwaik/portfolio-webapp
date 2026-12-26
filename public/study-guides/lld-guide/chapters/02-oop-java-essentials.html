@@ -1,0 +1,936 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>2. OOP &amp; Java essentials — LLD SDE-2 Study Guide</title>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <script>
+    (function(){
+      var t = localStorage.getItem('lld-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+</head>
+<body data-chapter="02-oop-java-essentials">
+  <div class="reading-progress" id="reading-progress"></div>
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Toggle menu">☰</button>
+    <a class="topbar-brand" href="../index.html">
+      <span class="brand-badge">LLD</span>
+      <span>Low-Level Design Guide · SDE-2</span>
+    </a>
+    <div class="topbar-spacer"></div>
+    <button class="search-trigger js-open-search" type="button" aria-label="Search chapters and diagrams">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Search chapters &amp; diagrams...</span>
+      <kbd>/</kbd>
+    </button>
+    <button class="icon-btn" id="theme-toggle" type="button">🌙 Dark</button>
+  </header>
+
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+  <div class="shell">
+    <nav class="sidebar" id="sidebar" aria-label="Chapters"></nav>
+    <main class="main">
+      
+        <article class="article">
+          <div class="chapter-meta">
+            <span class="pill">Chapter 2 of 16</span>
+            <span class="pill pill-muted">Foundations &amp; OOP</span>
+            <span class="pill pill-muted">⏱ 38 min read</span>
+            
+          </div>
+          <h1>2. OOP deep dive and Java essentials</h1>
+          <p>This section explains Object-Oriented Programming (OOP) from the ground up in simple language, then goes deep into each pillar with examples, rules, common mistakes, real-life bugs, and interview questions.</p>
+<h3 id="21-oop-basics-what-why-classes-and-objects">2.1 OOP basics: what, why, classes, and objects<a class="heading-anchor" href="#21-oop-basics-what-why-classes-and-objects" aria-label="Link to section">#</a></h3>
+<h4 id="211-what-is-oop-in-plain-words">2.1.1 What is OOP, in plain words?<a class="heading-anchor" href="#211-what-is-oop-in-plain-words" aria-label="Link to section">#</a></h4>
+<p>OOP is a way of writing programs by modeling them as <strong>objects</strong> that each hold some <strong>data</strong> and the <strong>actions</strong> that work on that data.</p>
+<p>Think of a real <strong>bank account</strong>:</p>
+<ul>
+<li>It has <strong>data</strong>: account number, owner, balance.
+</li>
+<li>It has <strong>actions</strong>: deposit, withdraw, check balance.
+</li>
+<li>It has <strong>rules</strong>: you cannot withdraw more than the balance.
+</li></ul>
+<p>In OOP, you write a <code>BankAccount</code> class that keeps the data and the actions together, and enforces the rules in one place.</p>
+<p><strong>Procedural style vs OOP style</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-cm">// Procedural: data and functions are separate; any code can change the balance</span>
+<span class="tok-kw">double</span> balance = <span class="tok-num">1000</span>;
+<span class="tok-kw">void</span> withdraw(<span class="tok-kw">double</span> amount) { balance -= amount; }   <span class="tok-cm">// nothing stops a negative balance</span>
+
+<span class="tok-cm">// OOP: data and behavior live together; rules are enforced inside the object</span>
+<span class="tok-kw">class</span> BankAccount {
+    <span class="tok-kw">private</span> <span class="tok-kw">double</span> balance;
+    <span class="tok-kw">void</span> withdraw(<span class="tok-kw">double</span> amount) {
+        <span class="tok-kw">if</span> (amount &gt; balance) <span class="tok-kw">throw</span> <span class="tok-kw">new</span> IllegalStateException(<span class="tok-str">&quot;Insufficient balance&quot;</span>);
+        balance -= amount;
+    }
+}</code></pre></div>
+<p><strong>Why OOP helps in big codebases</strong></p>
+<ul>
+<li><strong>Organization:</strong> code is grouped around real concepts (Order, Payment, User), so it is easier to find and understand.
+</li>
+<li><strong>Safety:</strong> objects protect their own data and rules (encapsulation).
+</li>
+<li><strong>Reuse:</strong> common behavior is shared (inheritance, composition).
+</li>
+<li><strong>Flexibility:</strong> new behavior can be added with new classes instead of editing old code (polymorphism, interfaces).
+</li>
+<li><strong>Testability:</strong> objects can be replaced with fakes in tests.
+</li></ul>
+<p><strong>The four pillars</strong></p>
+<div class="table-wrap"><table><thead><tr><th>Pillar</th><th>One-line meaning</th><th>Everyday analogy</th></tr></thead><tbody><tr><td><strong>Encapsulation</strong></td><td>Keep data private and change it only through methods that enforce rules</td><td>A medicine capsule hides what is inside; an ATM lets you withdraw only through its screen</td></tr><tr><td><strong>Abstraction</strong></td><td>Show what something does, hide how it does it</td><td>You drive a car with a steering wheel and pedals without knowing how the engine works</td></tr><tr><td><strong>Inheritance</strong></td><td>A new class reuses and extends an existing class (&quot;is-a&quot;)</td><td>A sports car is a car: it has everything a car has, plus extra features</td></tr><tr><td><strong>Polymorphism</strong></td><td>One interface, many forms: the same call behaves differently depending on the object</td><td>A TV remote&#x27;s &quot;power&quot; button works on different TV brands, each in its own way</td></tr></tbody></table></div>
+<h4 id="212-class-vs-object">2.1.2 Class vs object<a class="heading-anchor" href="#212-class-vs-object" aria-label="Link to section">#</a></h4>
+<ul>
+<li>A <strong>class</strong> is a <strong>blueprint</strong> (like the architect&#x27;s plan for a house).
+</li>
+<li>An <strong>object</strong> is a <strong>real thing built from the blueprint</strong> (an actual house). You can build many objects from one class, each with its own data.
+</li></ul>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">class</span> Car {
+    <span class="tok-cm">// fields (state)</span>
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> String model;
+    <span class="tok-kw">private</span> <span class="tok-kw">int</span> speed;
+
+    <span class="tok-cm">// constructor (how to create an object)</span>
+    Car(String model) { <span class="tok-kw">this</span>.model = model; <span class="tok-kw">this</span>.speed = <span class="tok-num">0</span>; }
+
+    <span class="tok-cm">// methods (behavior)</span>
+    <span class="tok-kw">void</span> accelerate(<span class="tok-kw">int</span> delta) { speed = Math.min(speed + delta, <span class="tok-num">200</span>); }
+    <span class="tok-kw">int</span> getSpeed() { <span class="tok-kw">return</span> speed; }
+}
+
+Car a = <span class="tok-kw">new</span> Car(<span class="tok-str">&quot;Swift&quot;</span>);     <span class="tok-cm">// object 1</span>
+Car b = <span class="tok-kw">new</span> Car(<span class="tok-str">&quot;City&quot;</span>);      <span class="tok-cm">// object 2</span>
+a.accelerate(<span class="tok-num">50</span>);             <span class="tok-cm">// only a&#x27;s speed changes</span>
+System.out.println(a.getSpeed() + <span class="tok-str">&quot; &quot;</span> + b.getSpeed());   <span class="tok-cm">// 50 0</span></code></pre></div>
+<p>Every object has three things:</p>
+<ul>
+<li><strong>State:</strong> the values of its fields (<code>speed = 50</code>).
+</li>
+<li><strong>Behavior:</strong> its methods (<code>accelerate</code>).
+</li>
+<li><strong>Identity:</strong> it is a distinct object even if another object has the same values (<code>a != b</code>).
+</li></ul>
+<h4 id="213-what-happens-in-memory">2.1.3 What happens in memory<a class="heading-anchor" href="#213-what-happens-in-memory" aria-label="Link to section">#</a></h4>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code>Car a = <span class="tok-kw">new</span> Car(<span class="tok-str">&quot;Swift&quot;</span>);
+Car c = a;          <span class="tok-cm">// c points to the SAME object, not a copy</span>
+c.accelerate(<span class="tok-num">30</span>);
+System.out.println(a.getSpeed());   <span class="tok-cm">// 30, because a and c refer to one object</span></code></pre></div>
+<ul>
+<li><code>new Car(...)</code> creates the object on the <strong>heap</strong>.
+</li>
+<li>The variable <code>a</code> holds a <strong>reference</strong> (like an address) to it; local variables live on the <strong>stack</strong>.
+</li>
+<li>Assigning <code>c = a</code> copies the reference, not the object. This is the source of many &quot;why did my object change?&quot; bugs.
+</li>
+<li>Java is <strong>always pass-by-value</strong>: for objects, the value passed to a method is the reference. A method can modify the object it receives, but reassigning the parameter does not affect the caller&#x27;s variable.
+</li></ul>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">void</span> rename(Car car) {
+    car.accelerate(<span class="tok-num">10</span>);        <span class="tok-cm">// affects the caller&#x27;s object</span>
+    car = <span class="tok-kw">new</span> Car(<span class="tok-str">&quot;Other&quot;</span>);    <span class="tok-cm">// only changes the local copy of the reference</span>
+}</code></pre></div>
+<ul>
+<li>When no references point to an object anymore, the <strong>garbage collector</strong> frees it.
+</li></ul>
+<h4 id="214-constructors">2.1.4 Constructors<a class="heading-anchor" href="#214-constructors" aria-label="Link to section">#</a></h4>
+<p>A constructor runs when an object is created and should leave it in a <strong>valid state</strong>.</p>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">class</span> User {
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> String id;
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> String email;
+    <span class="tok-kw">private</span> String name;
+
+    User(String id, String email, String name) {            <span class="tok-cm">// parameterized constructor</span>
+        <span class="tok-kw">if</span> (email == <span class="tok-kw">null</span> || !email.contains(<span class="tok-str">&quot;@&quot;</span>)) <span class="tok-kw">throw</span> <span class="tok-kw">new</span> IllegalArgumentException(<span class="tok-str">&quot;Invalid email&quot;</span>);
+        <span class="tok-kw">this</span>.id = Objects.requireNonNull(id);
+        <span class="tok-kw">this</span>.email = email;
+        <span class="tok-kw">this</span>.name = name;
+    }
+    User(String id, String email) { <span class="tok-kw">this</span>(id, email, <span class="tok-str">&quot;Guest&quot;</span>); }   <span class="tok-cm">// constructor chaining with this(...)</span>
+}</code></pre></div>
+<ul>
+<li>If you write no constructor, Java gives a <strong>default no-argument constructor</strong>. Once you write any constructor, the default one disappears.
+</li>
+<li><strong>Constructor overloading:</strong> several constructors with different parameters.
+</li>
+<li><code>this(...)</code> calls another constructor of the same class; <code>super(...)</code> calls the parent&#x27;s constructor (must be the first statement).
+</li>
+<li>Validate inputs in constructors so invalid objects can never exist.
+</li>
+<li>For many optional parameters, use the <strong>Builder pattern</strong> (section 6.1) instead of many constructors.
+</li>
+<li><strong>Static factory methods</strong> (<code>User.guest(id)</code>, <code>List.of(...)</code>) are an alternative: they have names, can return cached instances or subtypes.
+</li></ul>
+<h4 id="215-this-and-static">2.1.5 <code>this</code> and <code>static</code><a class="heading-anchor" href="#215-this-and-static" aria-label="Link to section">#</a></h4>
+<ul>
+<li><code>this</code> refers to the <strong>current object</strong> (used to distinguish fields from parameters: <code>this.name = name</code>).
+</li>
+<li><code>static</code> members belong to the <strong>class</strong>, not to any object. All objects share them.
+</li></ul>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">class</span> Order {
+    <span class="tok-kw">private</span> <span class="tok-kw">static</span> <span class="tok-kw">int</span> totalOrders = <span class="tok-num">0</span>;         <span class="tok-cm">// shared by all orders</span>
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> <span class="tok-kw">int</span> orderNo;                  <span class="tok-cm">// each order has its own</span>
+    Order() { orderNo = ++totalOrders; }
+    <span class="tok-kw">static</span> <span class="tok-kw">int</span> getTotalOrders() { <span class="tok-kw">return</span> totalOrders; }   <span class="tok-cm">// call as Order.getTotalOrders()</span>
+}</code></pre></div>
+<ul>
+<li>Static methods cannot use instance fields or <code>this</code> (there is no object).
+</li>
+<li>Use <code>static</code> for constants (<code>static final double GST_RATE = 0.18;</code>), utility methods (<code>Math.max</code>), and factory methods.
+</li>
+<li>Overusing static state makes code hard to test and unsafe with threads (shared mutable globals). In the example above, <code>++totalOrders</code> is not thread-safe; use <code>AtomicInteger</code> if orders are created concurrently.
+</li></ul>
+<h4 id="216-access-modifiers">2.1.6 Access modifiers<a class="heading-anchor" href="#216-access-modifiers" aria-label="Link to section">#</a></h4>
+<div class="table-wrap"><table><thead><tr><th>Modifier</th><th>Same class</th><th>Same package</th><th>Subclass (other package)</th><th>Everywhere</th></tr></thead><tbody><tr><td><code>private</code></td><td>✅</td><td>❌</td><td>❌</td><td>❌</td></tr><tr><td>(default / package-private)</td><td>✅</td><td>✅</td><td>❌</td><td>❌</td></tr><tr><td><code>protected</code></td><td>✅</td><td>✅</td><td>✅</td><td>❌</td></tr><tr><td><code>public</code></td><td>✅</td><td>✅</td><td>✅</td><td>✅</td></tr></tbody></table></div>
+<p><strong>Rule of thumb:</strong> make everything as private as possible. Fields <code>private</code>, methods <code>public</code> only if they are part of the class&#x27;s intended API. Every <code>public</code> member is a promise you must keep.</p>
+<hr>
+<h3 id="22-encapsulation-in-depth">2.2 Encapsulation (in depth)<a class="heading-anchor" href="#22-encapsulation-in-depth" aria-label="Link to section">#</a></h3>
+<h4 id="221-meaning">2.2.1 Meaning<a class="heading-anchor" href="#221-meaning" aria-label="Link to section">#</a></h4>
+<p><strong>Encapsulation = bundling data with the methods that use it, and hiding the data so it can only be changed in controlled ways.</strong></p>
+<p>The object is responsible for keeping itself valid. Outside code cannot put it into a broken state.</p>
+<p><strong>Analogy:</strong> an ATM. You cannot open it and take cash directly. You go through its interface (card, PIN, amount), and it checks the rules (balance, daily limit) before giving money.</p>
+<h4 id="222-without-and-with-encapsulation">2.2.2 Without and with encapsulation<a class="heading-anchor" href="#222-without-and-with-encapsulation" aria-label="Link to section">#</a></h4>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-cm">// Without encapsulation: anyone can break the rules</span>
+<span class="tok-kw">class</span> Account {
+    <span class="tok-kw">public</span> <span class="tok-kw">double</span> balance;
+    <span class="tok-kw">public</span> List&lt;String&gt; transactions = <span class="tok-kw">new</span> ArrayList&lt;&gt;();
+}
+account.balance = -<span class="tok-num">5000</span>;              <span class="tok-cm">// invalid state, nobody stopped it</span>
+account.transactions.clear();         <span class="tok-cm">// history erased from outside</span>
+
+<span class="tok-cm">// With encapsulation: the object protects its invariants</span>
+<span class="tok-kw">class</span> Account {
+    <span class="tok-kw">private</span> <span class="tok-kw">long</span> balancePaise;                                    <span class="tok-cm">// private state</span>
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> List&lt;String&gt; transactions = <span class="tok-kw">new</span> ArrayList&lt;&gt;();
+
+    <span class="tok-kw">public</span> <span class="tok-kw">void</span> deposit(<span class="tok-kw">long</span> amountPaise) {
+        <span class="tok-kw">if</span> (amountPaise &lt;= <span class="tok-num">0</span>) <span class="tok-kw">throw</span> <span class="tok-kw">new</span> IllegalArgumentException(<span class="tok-str">&quot;Deposit must be positive&quot;</span>);
+        balancePaise += amountPaise;
+        transactions.add(<span class="tok-str">&quot;DEPOSIT &quot;</span> + amountPaise);
+    }
+    <span class="tok-kw">public</span> <span class="tok-kw">void</span> withdraw(<span class="tok-kw">long</span> amountPaise) {
+        <span class="tok-kw">if</span> (amountPaise &lt;= <span class="tok-num">0</span>) <span class="tok-kw">throw</span> <span class="tok-kw">new</span> IllegalArgumentException(<span class="tok-str">&quot;Withdrawal must be positive&quot;</span>);
+        <span class="tok-kw">if</span> (amountPaise &gt; balancePaise) <span class="tok-kw">throw</span> <span class="tok-kw">new</span> IllegalStateException(<span class="tok-str">&quot;Insufficient balance&quot;</span>);
+        balancePaise -= amountPaise;
+        transactions.add(<span class="tok-str">&quot;WITHDRAW &quot;</span> + amountPaise);
+    }
+    <span class="tok-kw">public</span> <span class="tok-kw">long</span> getBalancePaise() { <span class="tok-kw">return</span> balancePaise; }
+    <span class="tok-kw">public</span> List&lt;String&gt; getTransactions() { <span class="tok-kw">return</span> List.copyOf(transactions); }   <span class="tok-cm">// read-only copy</span>
+}</code></pre></div>
+<p>An <strong>invariant</strong> is a rule that must always be true for the object (here: balance never negative, every change recorded). Encapsulation is how you guarantee invariants.</p>
+<h4 id="223-getters-and-setters-not-automatically-encapsulation">2.2.3 Getters and setters: not automatically encapsulation<a class="heading-anchor" href="#223-getters-and-setters-not-automatically-encapsulation" aria-label="Link to section">#</a></h4>
+<p>Making a field private and adding a public setter for it is barely better than a public field:</p>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">public</span> <span class="tok-kw">void</span> setBalance(<span class="tok-kw">double</span> b) { <span class="tok-kw">this</span>.balance = b; }   <span class="tok-cm">// anyone can still set anything</span></code></pre></div>
+<p><strong>Better:</strong> expose <strong>meaningful operations</strong> (<code>deposit</code>, <code>withdraw</code>, <code>markAsShipped</code>) instead of raw setters. This is the <strong>&quot;Tell, don&#x27;t ask&quot;</strong> principle: tell the object what to do rather than asking for its data and changing it yourself.</p>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-cm">// Ask (logic outside the object, repeated everywhere)</span>
+<span class="tok-kw">if</span> (order.getStatus() == PAID) order.setStatus(SHIPPED);
+
+<span class="tok-cm">// Tell (logic inside the object, one place)</span>
+order.ship();   <span class="tok-cm">// checks it is PAID, sets SHIPPED, records the time</span></code></pre></div>
+<p>Add getters only when other code truly needs the value. Avoid setters for fields that should not change after creation (make them <code>final</code>).</p>
+<h4 id="224-protecting-internal-collections-and-mutable-objects">2.2.4 Protecting internal collections and mutable objects<a class="heading-anchor" href="#224-protecting-internal-collections-and-mutable-objects" aria-label="Link to section">#</a></h4>
+<p>Returning an internal list lets callers change your object without going through its rules.</p>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">public</span> List&lt;Item&gt; getItems() { <span class="tok-kw">return</span> items; }               <span class="tok-cm">// caller can items.clear()!</span>
+<span class="tok-kw">public</span> List&lt;Item&gt; getItems() { <span class="tok-kw">return</span> List.copyOf(items); }   <span class="tok-cm">// safe copy</span>
+<span class="tok-kw">public</span> List&lt;Item&gt; getItems() { <span class="tok-kw">return</span> Collections.unmodifiableList(items); }   <span class="tok-cm">// read-only view</span></code></pre></div>
+<p>The same applies when <strong>accepting</strong> mutable objects: copy them in the constructor (defensive copy) so later changes by the caller do not affect you.</p>
+<h4 id="225-encapsulation-levels">2.2.5 Encapsulation levels<a class="heading-anchor" href="#225-encapsulation-levels" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Field-level:</strong> private fields with controlled methods.
+</li>
+<li><strong>Class-level:</strong> hide helper classes (package-private) and keep a small public API.
+</li>
+<li><strong>Module/package-level:</strong> expose only interfaces and factories from a package; keep implementations internal.
+</li>
+<li><strong>Strongest form:</strong> immutable objects (no state changes at all after construction), see 2.10.5.
+</li></ul>
+<h4 id="226-real-life-bugs-caused-by-weak-encapsulation">2.2.6 Real-life bugs caused by weak encapsulation<a class="heading-anchor" href="#226-real-life-bugs-caused-by-weak-encapsulation" aria-label="Link to section">#</a></h4>
+<ul>
+<li>An <code>Order</code> had public <code>setStatus</code>; a support tool set orders to <code>DELIVERED</code> before payment, so they were never charged. Fix: replace the setter with transition methods that validate the current state (see 11.6, scenario 11).
+</li>
+<li>A <code>Cart</code> returned its internal <code>List</code> from <code>getItems()</code>; a discount module removed items while iterating to compute a preview, and real carts lost items. Fix: return copies.
+</li>
+<li>A <code>Config</code> object with public mutable fields was changed by one request thread, affecting all requests. Fix: immutable config objects.
+</li></ul>
+<hr>
+<h3 id="23-abstraction-in-depth">2.3 Abstraction (in depth)<a class="heading-anchor" href="#23-abstraction-in-depth" aria-label="Link to section">#</a></h3>
+<h4 id="231-meaning">2.3.1 Meaning<a class="heading-anchor" href="#231-meaning" aria-label="Link to section">#</a></h4>
+<p><strong>Abstraction = showing only what an object does (its essential behavior) and hiding how it does it.</strong></p>
+<p>The caller works with a simple idea (&quot;send a notification&quot;, &quot;process a payment&quot;) and does not need to know the details (SMTP servers, API keys, retries, bank protocols).</p>
+<p><strong>Analogies</strong></p>
+<ul>
+<li>Car: steering wheel, brake, accelerator. You do not need to know about fuel injection.
+</li>
+<li>Phone camera button: you press it; the app handles focus, exposure, and image processing.
+</li>
+<li><code>List&lt;String&gt; list = new ArrayList&lt;&gt;();</code> you call <code>add</code> and <code>get</code> without knowing how the array grows.
+</li></ul>
+<h4 id="232-how-java-gives-you-abstraction">2.3.2 How Java gives you abstraction<a class="heading-anchor" href="#232-how-java-gives-you-abstraction" aria-label="Link to section">#</a></h4>
+<ol>
+<li><strong>Interfaces:</strong> pure contracts (&quot;what can be done&quot;).
+</li>
+<li><strong>Abstract classes:</strong> partial implementations with some abstract steps.
+</li>
+<li><strong>Well-named methods:</strong> even inside one class, a method like <code>calculateShippingCost(order)</code> hides the messy details from the caller.
+</li></ol>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-cm">// The abstraction: what the rest of the app knows</span>
+<span class="tok-kw">interface</span> PaymentGateway {
+    PaymentResult charge(Money amount, String customerId, String idempotencyKey);
+    <span class="tok-kw">void</span> refund(String transactionId, Money amount);
+}
+
+<span class="tok-cm">// The details: hidden inside implementations</span>
+<span class="tok-kw">class</span> RazorpayGateway <span class="tok-kw">implements</span> PaymentGateway {
+    <span class="tok-kw">public</span> PaymentResult charge(Money amount, String customerId, String key) {
+        <span class="tok-cm">// build HTTP request, sign it, call Razorpay API, map response codes, retry on timeout...</span>
+        <span class="tok-kw">return</span> PaymentResult.success(<span class="tok-str">&quot;rzp_txn_123&quot;</span>);
+    }
+    <span class="tok-kw">public</span> <span class="tok-kw">void</span> refund(String txnId, Money amount) { <span class="tok-cm">/* Razorpay-specific refund call */</span> }
+}
+<span class="tok-kw">class</span> StripeGateway <span class="tok-kw">implements</span> PaymentGateway { <span class="tok-cm">/* Stripe-specific details */</span> 
+    <span class="tok-kw">public</span> PaymentResult charge(Money a, String c, String k) { <span class="tok-kw">return</span> PaymentResult.success(<span class="tok-str">&quot;stripe_txn_1&quot;</span>); }
+    <span class="tok-kw">public</span> <span class="tok-kw">void</span> refund(String t, Money a) { }
+}
+
+<span class="tok-cm">// Business code depends only on the abstraction</span>
+<span class="tok-kw">class</span> CheckoutService {
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> PaymentGateway gateway;           <span class="tok-cm">// could be Razorpay, Stripe, or a fake in tests</span>
+    CheckoutService(PaymentGateway gateway) { <span class="tok-kw">this</span>.gateway = gateway; }
+    <span class="tok-kw">void</span> checkout(Order order) {
+        PaymentResult r = gateway.charge(order.total(), order.customerId(), order.id());
+        <span class="tok-kw">if</span> (!r.success()) <span class="tok-kw">throw</span> <span class="tok-kw">new</span> PaymentFailedException(r.reason());
+        order.markPaid(r.transactionId());
+    }
+}</code></pre></div>
+<p><strong>Benefits:</strong> switching payment providers or adding a new one does not touch <code>CheckoutService</code>; tests use a fake gateway; the business code reads like the business process.</p>
+<h4 id="233-abstraction-vs-encapsulation-common-confusion">2.3.3 Abstraction vs encapsulation (common confusion)<a class="heading-anchor" href="#233-abstraction-vs-encapsulation-common-confusion" aria-label="Link to section">#</a></h4>
+<div class="table-wrap"><table><thead><tr><th></th><th>Abstraction</th><th>Encapsulation</th></tr></thead><tbody><tr><td>Focus</td><td><strong>What</strong> an object does (design level)</td><td><strong>How</strong> its data is protected (implementation level)</td></tr><tr><td>Question it answers</td><td>&quot;What does the caller need to know?&quot;</td><td>&quot;How do I stop invalid changes?&quot;</td></tr><tr><td>Tools</td><td>Interfaces, abstract classes, good method names</td><td><code>private</code> fields, validated methods, immutability</td></tr><tr><td>Example</td><td><code>PaymentGateway.charge()</code> hides provider details</td><td><code>Account.withdraw()</code> keeps balance private and checks rules</td></tr></tbody></table></div>
+<p>They work together: abstraction decides the public face; encapsulation guards the inside.</p>
+<h4 id="234-good-and-bad-abstractions">2.3.4 Good and bad abstractions<a class="heading-anchor" href="#234-good-and-bad-abstractions" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Good:</strong> named after the domain (<code>PaymentGateway</code>, <code>NotificationSender</code>), small, stable, hides details that change.
+</li>
+<li><strong>Leaky abstraction:</strong> callers must know implementation details to use it correctly (e.g., an interface method <code>charge()</code> that throws Razorpay-specific exceptions; a <code>Storage</code> interface that exposes SQL strings). Fix: translate errors and data into your own domain types.
+</li>
+<li><strong>Too early or too many abstractions:</strong> an interface for a class that will only ever have one implementation and no test need adds noise (YAGNI). Abstract when there are, or will clearly be, multiple implementations or a boundary to an external system.
+</li></ul>
+<h4 id="235-real-life-example-abstraction-saving-a-migration">2.3.5 Real-life example: abstraction saving a migration<a class="heading-anchor" href="#235-real-life-example-abstraction-saving-a-migration" aria-label="Link to section">#</a></h4>
+<p>A team called an SMS provider&#x27;s SDK directly from 40 places. When the provider changed, they had to edit and retest all 40. After the change, they introduced <code>interface SmsSender { void send(PhoneNumber to, String text); }</code> with one adapter per provider. The next provider switch took one new class and a config change.</p>
+<hr>
+<h3 id="24-inheritance-in-depth">2.4 Inheritance (in depth)<a class="heading-anchor" href="#24-inheritance-in-depth" aria-label="Link to section">#</a></h3>
+<h4 id="241-meaning">2.4.1 Meaning<a class="heading-anchor" href="#241-meaning" aria-label="Link to section">#</a></h4>
+<p><strong>Inheritance = a class (child/subclass) gets the fields and methods of another class (parent/superclass), and can add or change behavior.</strong> It models an <strong>&quot;is-a&quot;</strong> relationship.</p>
+<p><strong>Analogy:</strong> every <code>SavingsAccount</code> <strong>is an</strong> <code>Account</code>. It has everything an account has (balance, deposit, withdraw) plus interest.</p>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">class</span> Account {
+    <span class="tok-kw">protected</span> <span class="tok-kw">long</span> balance;                       <span class="tok-cm">// protected: visible to subclasses</span>
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> String id;
+    Account(String id) { <span class="tok-kw">this</span>.id = id; }
+    <span class="tok-kw">void</span> deposit(<span class="tok-kw">long</span> amt) { <span class="tok-kw">if</span> (amt &lt;= <span class="tok-num">0</span>) <span class="tok-kw">throw</span> <span class="tok-kw">new</span> IllegalArgumentException(); balance += amt; }
+    <span class="tok-kw">void</span> withdraw(<span class="tok-kw">long</span> amt) { <span class="tok-kw">if</span> (amt &gt; balance) <span class="tok-kw">throw</span> <span class="tok-kw">new</span> IllegalStateException(<span class="tok-str">&quot;Insufficient&quot;</span>); balance -= amt; }
+    <span class="tok-kw">long</span> getBalance() { <span class="tok-kw">return</span> balance; }
+}
+
+<span class="tok-kw">class</span> SavingsAccount <span class="tok-kw">extends</span> Account {
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> <span class="tok-kw">double</span> annualRate;
+    SavingsAccount(String id, <span class="tok-kw">double</span> annualRate) {
+        <span class="tok-kw">super</span>(id);                                 <span class="tok-cm">// must call the parent constructor first</span>
+        <span class="tok-kw">this</span>.annualRate = annualRate;
+    }
+    <span class="tok-kw">void</span> addMonthlyInterest() { balance += Math.round(balance * annualRate / <span class="tok-num">12</span>); }   <span class="tok-cm">// new behavior</span>
+}
+
+<span class="tok-kw">class</span> OverdraftAccount <span class="tok-kw">extends</span> Account {
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> <span class="tok-kw">long</span> limit;
+    OverdraftAccount(String id, <span class="tok-kw">long</span> limit) { <span class="tok-kw">super</span>(id); <span class="tok-kw">this</span>.limit = limit; }
+    @Override
+    <span class="tok-kw">void</span> withdraw(<span class="tok-kw">long</span> amt) {                      <span class="tok-cm">// changed behavior (overriding)</span>
+        <span class="tok-kw">if</span> (amt &gt; balance + limit) <span class="tok-kw">throw</span> <span class="tok-kw">new</span> IllegalStateException(<span class="tok-str">&quot;Over overdraft limit&quot;</span>);
+        balance -= amt;
+    }
+}</code></pre></div>
+<h4 id="242-key-mechanics">2.4.2 Key mechanics<a class="heading-anchor" href="#242-key-mechanics" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong><code>extends</code>:</strong> a class can extend only <strong>one</strong> class in Java (single inheritance of implementation).
+</li>
+<li><strong><code>super(...)</code>:</strong> calls the parent constructor; Java inserts <code>super()</code> automatically if you do not, which fails if the parent has no no-arg constructor.
+</li>
+<li><strong>Constructor order:</strong> parent constructor runs first, then the child&#x27;s. So the parent&#x27;s fields are ready when the child&#x27;s constructor runs.
+</li>
+<li><strong><code>super.method()</code>:</strong> call the parent&#x27;s version from an overriding method (e.g., add logging around it).
+</li>
+<li><strong>Private members</strong> are not inherited in a usable way (the child cannot access them directly); <code>protected</code> members are.
+</li>
+<li><strong><code>final</code> class</strong> cannot be extended (<code>String</code> is final); <strong><code>final</code> method</strong> cannot be overridden.
+</li>
+<li><strong><code>Object</code></strong> is the root of every class: every object has <code>equals</code>, <code>hashCode</code>, <code>toString</code>, <code>getClass</code>.
+</li></ul>
+<p><strong>Do not call overridable methods from a constructor:</strong> the child&#x27;s override runs before the child&#x27;s fields are initialized.</p>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">class</span> Parent { Parent() { init(); } <span class="tok-kw">void</span> init() {} }
+<span class="tok-kw">class</span> Child <span class="tok-kw">extends</span> Parent {
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> List&lt;String&gt; items = <span class="tok-kw">new</span> ArrayList&lt;&gt;();
+    @Override <span class="tok-kw">void</span> init() { items.add(<span class="tok-str">&quot;x&quot;</span>); }    <span class="tok-cm">// NullPointerException: items is not yet created</span>
+}</code></pre></div>
+<h4 id="243-method-overriding-rules">2.4.3 Method overriding rules<a class="heading-anchor" href="#243-method-overriding-rules" aria-label="Link to section">#</a></h4>
+<div class="table-wrap"><table><thead><tr><th>Rule</th><th>Example</th></tr></thead><tbody><tr><td>Same name and parameter list</td><td><code>void withdraw(long amt)</code></td></tr><tr><td>Return type same or a subtype (covariant return)</td><td>Parent returns <code>Animal</code>, child can return <code>Dog</code></td></tr><tr><td>Cannot reduce visibility</td><td><code>public</code> in parent cannot become <code>protected</code> in child</td></tr><tr><td>Cannot throw new or broader <strong>checked</strong> exceptions</td><td>Parent throws <code>IOException</code>, child cannot throw <code>Exception</code></td></tr><tr><td><code>static</code>, <code>private</code>, and <code>final</code> methods cannot be overridden</td><td>Static methods are <strong>hidden</strong>, not overridden</td></tr><tr><td>Use <code>@Override</code></td><td>Compiler catches typos (e.g., <code>equals(Account o)</code> instead of <code>equals(Object o)</code> is an overload, not an override)</td></tr></tbody></table></div>
+<h4 id="244-types-of-inheritance">2.4.4 Types of inheritance<a class="heading-anchor" href="#244-types-of-inheritance" aria-label="Link to section">#</a></h4>
+<div class="table-wrap"><table><thead><tr><th>Type</th><th>Shape</th><th>Java support</th></tr></thead><tbody><tr><td>Single</td><td>A → B</td><td>✅</td></tr><tr><td>Multilevel</td><td>A → B → C</td><td>✅ (keep it shallow)</td></tr><tr><td>Hierarchical</td><td>A → B, A → C</td><td>✅</td></tr><tr><td>Multiple (of classes)</td><td>A, B → C</td><td>❌ for classes; ✅ for interfaces</td></tr><tr><td>Hybrid</td><td>Combinations</td><td>Through interfaces</td></tr></tbody></table></div>
+<p><strong>Diamond problem:</strong> if C inherits the same method from A and B, which one runs? Java avoids it for classes by allowing only one parent class. With interfaces that have conflicting <code>default</code> methods, the class <strong>must override</strong> the method and choose explicitly:</p>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">interface</span> Flyer { <span class="tok-kw">default</span> String move() { <span class="tok-kw">return</span> <span class="tok-str">&quot;fly&quot;</span>; } }
+<span class="tok-kw">interface</span> Swimmer { <span class="tok-kw">default</span> String move() { <span class="tok-kw">return</span> <span class="tok-str">&quot;swim&quot;</span>; } }
+<span class="tok-kw">class</span> Duck <span class="tok-kw">implements</span> Flyer, Swimmer {
+    @Override <span class="tok-kw">public</span> String move() { <span class="tok-kw">return</span> Flyer.<span class="tok-kw">super</span>.move() + <span class="tok-str">&quot; and &quot;</span> + Swimmer.<span class="tok-kw">super</span>.move(); }
+}</code></pre></div>
+<h4 id="245-when-inheritance-is-the-right-choice">2.4.5 When inheritance is the right choice<a class="heading-anchor" href="#245-when-inheritance-is-the-right-choice" aria-label="Link to section">#</a></h4>
+<p>Use it only when <strong>all</strong> of these are true:</p>
+<ol>
+<li>The child truly <strong>is a</strong> kind of parent in every context (not just &quot;shares some code&quot;).
+</li>
+<li>The child can be used anywhere the parent is expected without surprises (<strong>Liskov Substitution Principle</strong>, section 4.3).
+</li>
+<li>The relationship does not change at runtime (a user does not &quot;become&quot; a different subclass).
+</li>
+<li>The parent is designed for extension (documented, stable).
+</li></ol>
+<p>Good examples: <code>IOException extends Exception</code>, framework base classes designed for extension (<code>HttpServlet</code>), a sealed hierarchy of shapes (<code>Circle</code>, <code>Rectangle</code>) where each is a real <code>Shape</code>.</p>
+<h4 id="246-problems-with-inheritance-why-prefer-composition">2.4.6 Problems with inheritance (why &quot;prefer composition&quot;)<a class="heading-anchor" href="#246-problems-with-inheritance-why-prefer-composition" aria-label="Link to section">#</a></h4>
+<ol>
+<li><strong>Tight coupling to the parent&#x27;s implementation (fragile base class).</strong> A change in the parent can silently break children.
+<br>**Classic example (from <em>Effective Java</em>):** counting added elements by extending <code>HashSet</code>:
+</li></ol>
+<p>``<code>java class CountingSet&lt;E&gt; extends HashSet&lt;E&gt; { int addCount = 0; @Override public boolean add(E e) { addCount++; return super.add(e); } @Override public boolean addAll(Collection&lt;? extends E&gt; c) { addCount += c.size(); return super.addAll(c); } } CountingSet&lt;String&gt; s = new CountingSet&lt;&gt;(); s.addAll(List.of(&quot;a&quot;, &quot;b&quot;, &quot;c&quot;)); System.out.println(s.addCount);    // 6, not 3, because HashSet.addAll internally calls add() </code>`<code> The child depended on a hidden implementation detail of the parent. The composition version (wrap a </code>Set` and forward calls) does not have this problem.</p>
+<ol>
+<li><strong>Rigid:</strong> an object&#x27;s class cannot change at runtime. <code>class PremiumUser extends User</code> breaks when a user upgrades or downgrades.
+</li>
+<li><strong>Class explosion:</strong> combining features through subclasses (<code>WaterproofBlueSmallBag</code>, <code>WaterproofRedLargeBag</code>...) multiplies classes. Composition or Decorator solves it.
+</li>
+<li><strong>Inherits unwanted behavior:</strong> <code>class Stack extends Vector</code> in old Java exposes <code>insertElementAt</code>, which breaks stack rules.
+</li>
+<li><strong>Deep hierarchies</strong> are hard to understand: to know what a method does, you read five classes.
+</li></ol>
+<h4 id="247-real-life-bug">2.4.7 Real-life bug<a class="heading-anchor" href="#247-real-life-bug" aria-label="Link to section">#</a></h4>
+<p><code>class ExpressShipment extends Shipment</code> overrode <code>calculateCost()</code> but forgot that <code>Shipment.finalizeOrder()</code> called <code>calculateCost()</code> before setting a weight field used by the child. Express orders were charged ₹0 for weeks. Fix: compose a <code>ShippingCostStrategy</code> into <code>Shipment</code> instead of overriding parent internals, and test each strategy independently.</p>
+<hr>
+<h3 id="25-polymorphism-in-depth">2.5 Polymorphism (in depth)<a class="heading-anchor" href="#25-polymorphism-in-depth" aria-label="Link to section">#</a></h3>
+<h4 id="251-meaning">2.5.1 Meaning<a class="heading-anchor" href="#251-meaning" aria-label="Link to section">#</a></h4>
+<p><strong>Polymorphism (&quot;many forms&quot;) = the same method call behaves differently depending on the actual object it is called on.</strong> Code is written against a general type, and each specific type supplies its own behavior.</p>
+<p><strong>Analogy:</strong> you say &quot;make a sound&quot; to different animals: a dog barks, a cat meows. You did not need separate instructions for each.</p>
+<h4 id="252-runtime-polymorphism-method-overriding-dynamic-dispatch">2.5.2 Runtime polymorphism (method overriding, dynamic dispatch)<a class="heading-anchor" href="#252-runtime-polymorphism-method-overriding-dynamic-dispatch" aria-label="Link to section">#</a></h4>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">interface</span> Shape { <span class="tok-kw">double</span> area(); }
+<span class="tok-kw">record</span> Circle(<span class="tok-kw">double</span> r) <span class="tok-kw">implements</span> Shape { <span class="tok-kw">public</span> <span class="tok-kw">double</span> area() { <span class="tok-kw">return</span> Math.PI * r * r; } }
+<span class="tok-kw">record</span> Rectangle(<span class="tok-kw">double</span> w, <span class="tok-kw">double</span> h) <span class="tok-kw">implements</span> Shape { <span class="tok-kw">public</span> <span class="tok-kw">double</span> area() { <span class="tok-kw">return</span> w * h; } }
+<span class="tok-kw">record</span> Triangle(<span class="tok-kw">double</span> b, <span class="tok-kw">double</span> h) <span class="tok-kw">implements</span> Shape { <span class="tok-kw">public</span> <span class="tok-kw">double</span> area() { <span class="tok-kw">return</span> <span class="tok-num">0.5</span> * b * h; } }
+
+List&lt;Shape&gt; shapes = List.of(<span class="tok-kw">new</span> Circle(<span class="tok-num">1</span>), <span class="tok-kw">new</span> Rectangle(<span class="tok-num">2</span>, <span class="tok-num">3</span>), <span class="tok-kw">new</span> Triangle(<span class="tok-num">4</span>, <span class="tok-num">5</span>));
+<span class="tok-kw">double</span> total = <span class="tok-num">0</span>;
+<span class="tok-kw">for</span> (Shape s : shapes) total += s.area();     <span class="tok-cm">// which area() runs is decided at RUNTIME by the object type</span></code></pre></div>
+<ul>
+<li>The variable type is <code>Shape</code> (what you can call); the <strong>object type</strong> decides which implementation runs. This is <strong>dynamic dispatch</strong>.
+</li>
+<li><strong>Upcasting:</strong> <code>Shape s = new Circle(1);</code> (always safe, automatic).
+</li>
+<li><strong>Downcasting:</strong> <code>Circle c = (Circle) s;</code> (risky; throws <code>ClassCastException</code> if wrong). Check first or use pattern matching:
+</li></ul>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">if</span> (s <span class="tok-kw">instanceof</span> Circle c) System.out.println(c.r());   <span class="tok-cm">// Java 16+ pattern matching</span></code></pre></div>
+<ul>
+<li>Frequent downcasting is a design smell: the behavior probably belongs in the interface.
+</li></ul>
+<p><strong>Why it matters: replacing <code>if/else</code> chains</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-cm">// Without polymorphism: every new type edits this method (and others like it)</span>
+<span class="tok-kw">double</span> fee(String type, <span class="tok-kw">double</span> amount) {
+    <span class="tok-kw">if</span> (type.equals(<span class="tok-str">&quot;CARD&quot;</span>)) <span class="tok-kw">return</span> amount * <span class="tok-num">0.02</span>;
+    <span class="tok-kw">else</span> <span class="tok-kw">if</span> (type.equals(<span class="tok-str">&quot;UPI&quot;</span>)) <span class="tok-kw">return</span> <span class="tok-num">0</span>;
+    <span class="tok-kw">else</span> <span class="tok-kw">if</span> (type.equals(<span class="tok-str">&quot;WALLET&quot;</span>)) <span class="tok-kw">return</span> amount * <span class="tok-num">0.01</span>;
+    <span class="tok-kw">throw</span> <span class="tok-kw">new</span> IllegalArgumentException();
+}
+
+<span class="tok-cm">// With polymorphism: each type carries its own rule; new types = new classes</span>
+<span class="tok-kw">interface</span> PaymentMethod { <span class="tok-kw">double</span> fee(<span class="tok-kw">double</span> amount); }
+<span class="tok-kw">class</span> Card <span class="tok-kw">implements</span> PaymentMethod   { <span class="tok-kw">public</span> <span class="tok-kw">double</span> fee(<span class="tok-kw">double</span> a) { <span class="tok-kw">return</span> a * <span class="tok-num">0.02</span>; } }
+<span class="tok-kw">class</span> Upi <span class="tok-kw">implements</span> PaymentMethod    { <span class="tok-kw">public</span> <span class="tok-kw">double</span> fee(<span class="tok-kw">double</span> a) { <span class="tok-kw">return</span> <span class="tok-num">0</span>; } }
+<span class="tok-kw">class</span> Wallet <span class="tok-kw">implements</span> PaymentMethod { <span class="tok-kw">public</span> <span class="tok-kw">double</span> fee(<span class="tok-kw">double</span> a) { <span class="tok-kw">return</span> a * <span class="tok-num">0.01</span>; } }</code></pre></div>
+<p>This is the foundation of the Open/Closed Principle and the Strategy pattern.</p>
+<h4 id="253-compile-time-polymorphism-method-overloading">2.5.3 Compile-time polymorphism (method overloading)<a class="heading-anchor" href="#253-compile-time-polymorphism-method-overloading" aria-label="Link to section">#</a></h4>
+<p>Same method name, <strong>different parameter lists</strong> in the same class. The compiler picks the method based on argument types.</p>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">class</span> Printer {
+    <span class="tok-kw">void</span> print(<span class="tok-kw">int</span> x)       { System.out.println(<span class="tok-str">&quot;int &quot;</span> + x); }
+    <span class="tok-kw">void</span> print(<span class="tok-kw">double</span> x)    { System.out.println(<span class="tok-str">&quot;double &quot;</span> + x); }
+    <span class="tok-kw">void</span> print(String s)    { System.out.println(<span class="tok-str">&quot;String &quot;</span> + s); }
+    <span class="tok-kw">void</span> print(Object o)    { System.out.println(<span class="tok-str">&quot;Object &quot;</span> + o); }
+}
+<span class="tok-kw">new</span> Printer().print(<span class="tok-num">5</span>);       <span class="tok-cm">// int</span>
+<span class="tok-kw">new</span> Printer().print(5L);      <span class="tok-cm">// double (long widens to double, no long overload)</span>
+<span class="tok-kw">new</span> Printer().print(<span class="tok-str">&quot;hi&quot;</span>);    <span class="tok-cm">// String</span>
+Object o = <span class="tok-str">&quot;hi&quot;</span>;
+<span class="tok-kw">new</span> Printer().print(o);       <span class="tok-cm">// Object: overloads are chosen by the DECLARED type at compile time</span></code></pre></div>
+<ul>
+<li>Return type alone cannot distinguish overloads.
+</li>
+<li>Resolution order: exact match → widening (int → long → double) → boxing (int → Integer) → varargs.
+</li>
+<li><strong>Overloading vs overriding:</strong> overloading = same name, different parameters, chosen at compile time; overriding = same signature in a subclass, chosen at runtime.
+</li></ul>
+<h4 id="254-what-is-not-polymorphic-in-java">2.5.4 What is NOT polymorphic in Java<a class="heading-anchor" href="#254-what-is-not-polymorphic-in-java" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Fields:</strong> accessed by the declared type (field hiding).
+</li>
+<li><strong>Static methods:</strong> resolved by the declared type (method hiding).
+</li>
+<li><strong>Private methods:</strong> not visible to subclasses.
+</li></ul>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">class</span> Parent { String name = <span class="tok-str">&quot;parent&quot;</span>; <span class="tok-kw">static</span> String who() { <span class="tok-kw">return</span> <span class="tok-str">&quot;Parent&quot;</span>; } String hello() { <span class="tok-kw">return</span> <span class="tok-str">&quot;Parent hello&quot;</span>; } }
+<span class="tok-kw">class</span> Child <span class="tok-kw">extends</span> Parent { String name = <span class="tok-str">&quot;child&quot;</span>; <span class="tok-kw">static</span> String who() { <span class="tok-kw">return</span> <span class="tok-str">&quot;Child&quot;</span>; } @Override String hello() { <span class="tok-kw">return</span> <span class="tok-str">&quot;Child hello&quot;</span>; } }
+Parent p = <span class="tok-kw">new</span> Child();
+System.out.println(p.name);     <span class="tok-cm">// &quot;parent&quot;   (field: declared type)</span>
+System.out.println(p.who());    <span class="tok-cm">// &quot;Parent&quot;   (static: declared type)</span>
+System.out.println(p.hello());  <span class="tok-cm">// &quot;Child hello&quot; (instance method: runtime type)</span></code></pre></div>
+<h4 id="255-polymorphism-through-interfaces-vs-inheritance-vs-generics">2.5.5 Polymorphism through interfaces vs inheritance vs generics<a class="heading-anchor" href="#255-polymorphism-through-interfaces-vs-inheritance-vs-generics" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Subtype polymorphism:</strong> interfaces/abstract classes (<code>Shape</code>), the main one in LLD.
+</li>
+<li><strong>Parametric polymorphism:</strong> generics (<code>List&lt;T&gt;</code>, <code>Repository&lt;T, ID&gt;</code>) work for any type.
+</li>
+<li><strong>Ad-hoc polymorphism:</strong> overloading.
+</li></ul>
+<hr>
+<h3 id="26-interfaces-vs-abstract-classes-in-depth">2.6 Interfaces vs abstract classes (in depth)<a class="heading-anchor" href="#26-interfaces-vs-abstract-classes-in-depth" aria-label="Link to section">#</a></h3>
+<h4 id="261-interfaces">2.6.1 Interfaces<a class="heading-anchor" href="#261-interfaces" aria-label="Link to section">#</a></h4>
+<p>An interface is a <strong>contract</strong>: a list of capabilities a class promises to provide.</p>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">interface</span> Notifier {
+    <span class="tok-kw">void</span> send(String to, String message);                    <span class="tok-cm">// abstract (must implement)</span>
+    <span class="tok-kw">default</span> <span class="tok-kw">void</span> sendAll(List&lt;String&gt; to, String m) {          <span class="tok-cm">// default method (Java 8+): shared behavior</span>
+        to.forEach(t -&gt; send(t, m));
+    }
+    <span class="tok-kw">static</span> Notifier noOp() { <span class="tok-kw">return</span> (to, m) -&gt; {}; }           <span class="tok-cm">// static helper / factory</span>
+    <span class="tok-kw">int</span> MAX_LENGTH = <span class="tok-num">1000</span>;                                     <span class="tok-cm">// constant (public static final implicitly)</span>
+}</code></pre></div>
+<ul>
+<li>A class can implement <strong>many</strong> interfaces (<code>class Robot implements Walker, Talker</code>).
+</li>
+<li>Methods are <code>public abstract</code> by default; Java 9+ also allows <code>private</code> helper methods inside interfaces.
+</li>
+<li>No instance fields (no state), no constructors.
+</li>
+<li><strong>Functional interface:</strong> exactly one abstract method → usable with lambdas (<code>Runnable</code>, <code>Comparator</code>, <code>Function</code>).
+</li>
+<li><strong>Marker interface:</strong> no methods, tags a type (<code>Serializable</code>); annotations often replace these today.
+</li></ul>
+<h4 id="262-abstract-classes">2.6.2 Abstract classes<a class="heading-anchor" href="#262-abstract-classes" aria-label="Link to section">#</a></h4>
+<p>An abstract class is a <strong>partially built class</strong>: it can have state, constructors, concrete methods, and abstract methods for subclasses to fill in. It cannot be instantiated directly.</p>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">abstract</span> <span class="tok-kw">class</span> ReportGenerator {
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> Clock clock;                                  <span class="tok-cm">// state</span>
+    <span class="tok-kw">protected</span> ReportGenerator(Clock clock) { <span class="tok-kw">this</span>.clock = clock; }
+
+    <span class="tok-kw">public</span> <span class="tok-kw">final</span> String generate() {                            <span class="tok-cm">// template method: fixed steps</span>
+        String data = fetchData();
+        String body = format(data);
+        <span class="tok-kw">return</span> header() + body;
+    }
+    <span class="tok-kw">protected</span> <span class="tok-kw">abstract</span> String fetchData();                      <span class="tok-cm">// subclasses decide</span>
+    <span class="tok-kw">protected</span> <span class="tok-kw">abstract</span> String format(String data);
+    <span class="tok-kw">private</span> String header() { <span class="tok-kw">return</span> <span class="tok-str">&quot;Generated at &quot;</span> + Instant.now(clock) + <span class="tok-str">&quot;\n&quot;</span>; }
+}
+<span class="tok-kw">class</span> SalesReport <span class="tok-kw">extends</span> ReportGenerator {
+    SalesReport(Clock c) { <span class="tok-kw">super</span>(c); }
+    <span class="tok-kw">protected</span> String fetchData() { <span class="tok-kw">return</span> <span class="tok-str">&quot;sales rows&quot;</span>; }
+    <span class="tok-kw">protected</span> String format(String d) { <span class="tok-kw">return</span> <span class="tok-str">&quot;CSV:&quot;</span> + d; }
+}</code></pre></div>
+<h4 id="263-comparison">2.6.3 Comparison<a class="heading-anchor" href="#263-comparison" aria-label="Link to section">#</a></h4>
+<div class="table-wrap"><table><thead><tr><th></th><th>Interface</th><th>Abstract class</th></tr></thead><tbody><tr><td>Purpose</td><td>Capability / contract (&quot;can do&quot;)</td><td>Shared base for closely related classes (&quot;is a, with shared code&quot;)</td></tr><tr><td>Multiple</td><td>A class can implement many</td><td>A class can extend only one</td></tr><tr><td>State (instance fields)</td><td>No (only constants)</td><td>Yes</td></tr><tr><td>Constructors</td><td>No</td><td>Yes</td></tr><tr><td>Method types</td><td>Abstract, <code>default</code>, <code>static</code>, <code>private</code></td><td>Abstract and concrete, any visibility</td></tr><tr><td>Access modifiers on methods</td><td><code>public</code> (or <code>private</code> helpers)</td><td>Any</td></tr><tr><td>Adding a method later</td><td>Add as <code>default</code> to avoid breaking implementers</td><td>Add a concrete method safely</td></tr><tr><td>Typical use</td><td><code>PaymentGateway</code>, <code>Comparable</code>, <code>Repository</code></td><td>Template Method bases, frameworks&#x27; base classes</td></tr></tbody></table></div>
+<h4 id="264-how-to-choose">2.6.4 How to choose<a class="heading-anchor" href="#264-how-to-choose" aria-label="Link to section">#</a></h4>
+<ul>
+<li>Start with an <strong>interface</strong> for any boundary or variation point (payments, notifications, storage, pricing rules).
+</li>
+<li>Add an <strong>abstract class</strong> when several implementations share real code and state (often as <code>AbstractXxx implements Xxx</code> to keep the interface as the public type, like <code>AbstractList implements List</code>).
+</li>
+<li>Prefer <strong>composition</strong> over an abstract base when the shared code is a separate concern (e.g., retries, logging) that could be a helper or decorator.
+</li></ul>
+<hr>
+<h3 id="27-relationships-between-classes-and-composition-over-inheritance">2.7 Relationships between classes and composition over inheritance<a class="heading-anchor" href="#27-relationships-between-classes-and-composition-over-inheritance" aria-label="Link to section">#</a></h3>
+<h4 id="271-the-relationships-from-weakest-to-strongest">2.7.1 The relationships, from weakest to strongest<a class="heading-anchor" href="#271-the-relationships-from-weakest-to-strongest" aria-label="Link to section">#</a></h4>
+<div class="table-wrap"><table><thead><tr><th>Relationship</th><th>Plain meaning</th><th>Test sentence</th><th>Lifetime</th><th>UML</th></tr></thead><tbody><tr><td><strong>Dependency</strong></td><td>Uses another class briefly (parameter, local variable, return value)</td><td>&quot;A uses B&quot;</td><td>B is not stored in A</td><td><code>A ..&gt; B</code> (dashed arrow)</td></tr><tr><td><strong>Association</strong></td><td>Holds a reference to another class; both live independently</td><td>&quot;A knows B&quot;</td><td>Independent</td><td><code>A --&gt; B</code></td></tr><tr><td><strong>Aggregation</strong></td><td>Whole-part where the part can exist without the whole</td><td>&quot;A has B, but B can live alone&quot;</td><td>Independent</td><td><code>A o-- B</code> (hollow diamond)</td></tr><tr><td><strong>Composition</strong></td><td>Whole-part where the part belongs to the whole and dies with it</td><td>&quot;A owns B&quot;</td><td>B created/destroyed with A</td><td><code>A *-- B</code> (filled diamond)</td></tr><tr><td><strong>Inheritance</strong></td><td>Is-a</td><td>&quot;A is a B&quot;</td><td>n/a</td><td>`A --</td></tr><tr><td><strong>Realization</strong></td><td>Implements an interface</td><td>&quot;A can do what B promises&quot;</td><td>n/a</td><td>`A ..</td></tr></tbody></table></div>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-cm">// Dependency: OrderService uses EmailClient only inside a method</span>
+<span class="tok-kw">class</span> OrderService {
+    <span class="tok-kw">void</span> confirm(Order o, EmailClient email) { email.send(o.customerEmail(), <span class="tok-str">&quot;Order confirmed&quot;</span>); }
+}
+
+<span class="tok-cm">// Association: a Doctor knows their Patients; both exist independently</span>
+<span class="tok-kw">class</span> Doctor { <span class="tok-kw">private</span> <span class="tok-kw">final</span> List&lt;Patient&gt; patients = <span class="tok-kw">new</span> ArrayList&lt;&gt;(); <span class="tok-kw">void</span> addPatient(Patient p) { patients.add(p); } }
+
+<span class="tok-cm">// Aggregation: a Team has Players, but players exist without the team (can move teams)</span>
+<span class="tok-kw">class</span> Team { <span class="tok-kw">private</span> <span class="tok-kw">final</span> List&lt;Player&gt; players; Team(List&lt;Player&gt; players) { <span class="tok-kw">this</span>.players = <span class="tok-kw">new</span> ArrayList&lt;&gt;(players); } }
+
+<span class="tok-cm">// Composition: an Order owns its OrderLines; lines are created by the order and make no sense alone</span>
+<span class="tok-kw">class</span> Order {
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> List&lt;OrderLine&gt; lines = <span class="tok-kw">new</span> ArrayList&lt;&gt;();
+    <span class="tok-kw">void</span> addLine(String productId, <span class="tok-kw">int</span> qty, <span class="tok-kw">long</span> pricePaise) { lines.add(<span class="tok-kw">new</span> OrderLine(productId, qty, pricePaise)); }
+    <span class="tok-cm">// OrderLine is never shared with another Order</span>
+}</code></pre></div>
+<p><strong>Multiplicity:</strong> one-to-one (User–Profile), one-to-many (Customer–Orders), many-to-many (Students–Courses; often modeled with a join class like <code>Enrollment</code> that carries extra data such as grade).</p>
+<p><strong>Direction:</strong> keep associations <strong>one-directional</strong> when possible (Order knows Customer, Customer does not hold all Orders in memory). Bidirectional links must be kept in sync and can cause memory leaks and infinite loops in <code>toString</code>/JSON serialization.</p>
+<h4 id="272-composition-over-inheritance-with-examples">2.7.2 Composition over inheritance (with examples)<a class="heading-anchor" href="#272-composition-over-inheritance-with-examples" aria-label="Link to section">#</a></h4>
+<p><strong>The &quot;is-a&quot; vs &quot;has-a&quot; test</strong></p>
+<ul>
+<li>&quot;A Car <strong>is a</strong> Vehicle&quot; → inheritance may fit.
+</li>
+<li>&quot;A Car <strong>has an</strong> Engine&quot; → composition (Car contains an Engine object).
+</li>
+<li>&quot;A Manager <strong>is an</strong> Employee&quot; sounds right, but roles change over time (promotion), so model it as composition: <code>Employee has a Role</code>.
+</li></ul>
+<p><strong>Example 1: ducks</strong> With inheritance, <code>class RubberDuck extends Duck</code> inherits <code>fly()</code>, which is wrong for a rubber duck. With composition, behavior is a pluggable part:</p>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">interface</span> FlyBehavior { <span class="tok-kw">void</span> fly(); }
+<span class="tok-kw">class</span> CanFly <span class="tok-kw">implements</span> FlyBehavior { <span class="tok-kw">public</span> <span class="tok-kw">void</span> fly() { System.out.println(<span class="tok-str">&quot;Flying&quot;</span>); } }
+<span class="tok-kw">class</span> CannotFly <span class="tok-kw">implements</span> FlyBehavior { <span class="tok-kw">public</span> <span class="tok-kw">void</span> fly() { System.out.println(<span class="tok-str">&quot;I can&#x27;t fly&quot;</span>); } }
+
+<span class="tok-kw">class</span> Duck {
+    <span class="tok-kw">private</span> FlyBehavior flyBehavior;                          <span class="tok-cm">// has-a</span>
+    Duck(FlyBehavior fb) { <span class="tok-kw">this</span>.flyBehavior = fb; }
+    <span class="tok-kw">void</span> performFly() { flyBehavior.fly(); }                  <span class="tok-cm">// delegation</span>
+    <span class="tok-kw">void</span> setFlyBehavior(FlyBehavior fb) { <span class="tok-kw">this</span>.flyBehavior = fb; }   <span class="tok-cm">// change at runtime</span>
+}
+Duck mallard = <span class="tok-kw">new</span> Duck(<span class="tok-kw">new</span> CanFly());
+Duck rubber  = <span class="tok-kw">new</span> Duck(<span class="tok-kw">new</span> CannotFly());</code></pre></div>
+<p><strong>Example 2: subscription plans (realistic)</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-cm">// Inheritance version (rigid): PremiumUser extends User → upgrading requires creating a new object type</span>
+<span class="tok-cm">// Composition version (flexible):</span>
+<span class="tok-kw">interface</span> Plan { <span class="tok-kw">int</span> maxProjects(); <span class="tok-kw">long</span> monthlyPricePaise(); <span class="tok-kw">boolean</span> canExport(); }
+<span class="tok-kw">class</span> FreePlan <span class="tok-kw">implements</span> Plan { <span class="tok-kw">public</span> <span class="tok-kw">int</span> maxProjects() { <span class="tok-kw">return</span> <span class="tok-num">3</span>; } <span class="tok-kw">public</span> <span class="tok-kw">long</span> monthlyPricePaise() { <span class="tok-kw">return</span> <span class="tok-num">0</span>; } <span class="tok-kw">public</span> <span class="tok-kw">boolean</span> canExport() { <span class="tok-kw">return</span> <span class="tok-kw">false</span>; } }
+<span class="tok-kw">class</span> ProPlan  <span class="tok-kw">implements</span> Plan { <span class="tok-kw">public</span> <span class="tok-kw">int</span> maxProjects() { <span class="tok-kw">return</span> <span class="tok-num">50</span>; } <span class="tok-kw">public</span> <span class="tok-kw">long</span> monthlyPricePaise() { <span class="tok-kw">return</span> 99_900; } <span class="tok-kw">public</span> <span class="tok-kw">boolean</span> canExport() { <span class="tok-kw">return</span> <span class="tok-kw">true</span>; } }
+
+<span class="tok-kw">class</span> User {
+    <span class="tok-kw">private</span> Plan plan;
+    User(Plan plan) { <span class="tok-kw">this</span>.plan = plan; }
+    <span class="tok-kw">void</span> changePlan(Plan newPlan) { <span class="tok-kw">this</span>.plan = newPlan; }    <span class="tok-cm">// upgrade/downgrade at runtime</span>
+    <span class="tok-kw">boolean</span> canCreateProject(<span class="tok-kw">int</span> current) { <span class="tok-kw">return</span> current &lt; plan.maxProjects(); }
+}</code></pre></div>
+<p><strong>Example 3: wrapping instead of extending (the CountingSet fix from 2.4.6)</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">class</span> CountingSet&lt;E&gt; {
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> Set&lt;E&gt; inner;                               <span class="tok-cm">// composition</span>
+    <span class="tok-kw">private</span> <span class="tok-kw">int</span> addCount = <span class="tok-num">0</span>;
+    CountingSet(Set&lt;E&gt; inner) { <span class="tok-kw">this</span>.inner = inner; }
+    <span class="tok-kw">boolean</span> add(E e) { addCount++; <span class="tok-kw">return</span> inner.add(e); }
+    <span class="tok-kw">boolean</span> addAll(Collection&lt;? <span class="tok-kw">extends</span> E&gt; c) { addCount += c.size(); <span class="tok-kw">return</span> inner.addAll(c); }   <span class="tok-cm">// no double counting</span>
+    <span class="tok-kw">int</span> getAddCount() { <span class="tok-kw">return</span> addCount; }
+}</code></pre></div>
+<p><strong>Benefits of composition:</strong> change behavior at runtime, avoid fragile base classes, combine behaviors freely, easier testing (inject fakes), smaller classes with single responsibilities. Patterns built on it: Strategy, Decorator, State, Observer.</p>
+<p><strong>Cost:</strong> a little more code (delegation methods). Inheritance is still fine for true, stable &quot;is-a&quot; hierarchies.</p>
+<hr>
+<h3 id="28-object-identity-equality-entities-value-objects-cohesion-and-coupling">2.8 Object identity, equality, entities, value objects, cohesion, and coupling<a class="heading-anchor" href="#28-object-identity-equality-entities-value-objects-cohesion-and-coupling" aria-label="Link to section">#</a></h3>
+<h4 id="281-identity-vs-equality">2.8.1 Identity vs equality<a class="heading-anchor" href="#281-identity-vs-equality" aria-label="Link to section">#</a></h4>
+<ul>
+<li><code>a == b</code> → <strong>same object</strong> (identity).
+</li>
+<li><code>a.equals(b)</code> → <strong>logically equal</strong> (as the class defines; by default, <code>Object.equals</code> is identity).
+</li></ul>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code>String x = <span class="tok-kw">new</span> String(<span class="tok-str">&quot;hi&quot;</span>), y = <span class="tok-kw">new</span> String(<span class="tok-str">&quot;hi&quot;</span>);
+System.out.println(x == y);        <span class="tok-cm">// false: two different objects</span>
+System.out.println(x.equals(y));   <span class="tok-cm">// true: same characters</span></code></pre></div>
+<p>Always override <code>equals</code> <strong>and</strong> <code>hashCode</code> together for classes used in sets or as map keys (details and a real bug in 2.10.1).</p>
+<h4 id="282-entities-vs-value-objects">2.8.2 Entities vs value objects<a class="heading-anchor" href="#282-entities-vs-value-objects" aria-label="Link to section">#</a></h4>
+<div class="table-wrap"><table><thead><tr><th></th><th>Entity</th><th>Value object</th></tr></thead><tbody><tr><td>Defined by</td><td>Identity (an ID) that persists over time</td><td>Its values only</td></tr><tr><td>Example</td><td><code>User(id=42)</code>, <code>Order(id=9001)</code></td><td><code>Money(500, INR)</code>, <code>Address</code>, <code>DateRange</code>, <code>Email</code></td></tr><tr><td>Equality</td><td>Same ID → same entity, even if other fields changed</td><td>Same values → equal</td></tr><tr><td>Mutability</td><td>Usually mutable through controlled methods</td><td><strong>Immutable</strong> (create a new one to &quot;change&quot; it)</td></tr></tbody></table></div>
+<p><strong>Value object example</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">public</span> <span class="tok-kw">record</span> Money(<span class="tok-kw">long</span> amountMinor, String currency) {
+    <span class="tok-kw">public</span> Money {
+        <span class="tok-kw">if</span> (amountMinor &lt; <span class="tok-num">0</span>) <span class="tok-kw">throw</span> <span class="tok-kw">new</span> IllegalArgumentException(<span class="tok-str">&quot;Negative money&quot;</span>);
+        Objects.requireNonNull(currency);
+    }
+    <span class="tok-kw">public</span> Money plus(Money o) { requireSameCurrency(o); <span class="tok-kw">return</span> <span class="tok-kw">new</span> Money(amountMinor + o.amountMinor, currency); }
+    <span class="tok-kw">public</span> Money times(<span class="tok-kw">int</span> qty) { <span class="tok-kw">return</span> <span class="tok-kw">new</span> Money(Math.multiplyExact(amountMinor, qty), currency); }
+    <span class="tok-kw">private</span> <span class="tok-kw">void</span> requireSameCurrency(Money o) {
+        <span class="tok-kw">if</span> (!currency.equals(o.currency)) <span class="tok-kw">throw</span> <span class="tok-kw">new</span> IllegalArgumentException(<span class="tok-str">&quot;Currency mismatch&quot;</span>);
+    }
+}</code></pre></div>
+<p>Using <code>Money</code> instead of <code>double</code> prevents rounding errors, mixed currencies, and negative amounts throughout the codebase (this is fixing &quot;primitive obsession&quot;).</p>
+<h4 id="283-cohesion-and-coupling">2.8.3 Cohesion and coupling<a class="heading-anchor" href="#283-cohesion-and-coupling" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Cohesion:</strong> how closely related the things inside one class are. <strong>High cohesion is good</strong>: <code>InvoicePrinter</code> only prints invoices.
+</li>
+<li><strong>Coupling:</strong> how much one class depends on the internals of others. <strong>Low coupling is good</strong>: <code>CheckoutService</code> depends on a <code>PaymentGateway</code> interface, not on Razorpay&#x27;s HTTP client.
+</li>
+<li>Signs of trouble: a class whose name contains &quot;And&quot;/&quot;Manager&quot;/&quot;Util&quot; with dozens of unrelated methods (low cohesion); changing one class forces changes in many others (high coupling).
+</li></ul>
+<h4 id="284-putting-it-all-together-a-small-worked-example">2.8.4 Putting it all together: a small worked example<a class="heading-anchor" href="#284-putting-it-all-together-a-small-worked-example" aria-label="Link to section">#</a></h4>
+<p><strong>Problem:</strong> &quot;Customers place orders with items; orders can be paid by card or UPI; orders move through CREATED → PAID → SHIPPED.&quot;</p>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-cm">// Value objects (immutable)</span>
+<span class="tok-kw">record</span> Money(<span class="tok-kw">long</span> amountMinor, String currency) { <span class="tok-cm">/* as above */</span> 
+    Money plus(Money o) { <span class="tok-kw">return</span> <span class="tok-kw">new</span> Money(amountMinor + o.amountMinor, currency); }
+    Money times(<span class="tok-kw">int</span> q) { <span class="tok-kw">return</span> <span class="tok-kw">new</span> Money(amountMinor * q, currency); } }
+<span class="tok-kw">record</span> OrderLine(String productId, <span class="tok-kw">int</span> qty, Money unitPrice) {
+    OrderLine { <span class="tok-kw">if</span> (qty &lt;= <span class="tok-num">0</span>) <span class="tok-kw">throw</span> <span class="tok-kw">new</span> IllegalArgumentException(<span class="tok-str">&quot;qty&quot;</span>); }
+    Money total() { <span class="tok-kw">return</span> unitPrice.times(qty); }
+}
+
+<span class="tok-cm">// Abstraction + polymorphism</span>
+<span class="tok-kw">interface</span> PaymentMethod { String pay(Money amount); }                 <span class="tok-cm">// returns transaction ID</span>
+<span class="tok-kw">class</span> CardPayment <span class="tok-kw">implements</span> PaymentMethod { <span class="tok-kw">public</span> String pay(Money m) { <span class="tok-kw">return</span> <span class="tok-str">&quot;card-txn&quot;</span>; } }
+<span class="tok-kw">class</span> UpiPayment <span class="tok-kw">implements</span> PaymentMethod  { <span class="tok-kw">public</span> String pay(Money m) { <span class="tok-kw">return</span> <span class="tok-str">&quot;upi-txn&quot;</span>; } }
+
+<span class="tok-kw">enum</span> OrderStatus { CREATED, PAID, SHIPPED }
+
+<span class="tok-cm">// Entity with encapsulation (composition of OrderLines, rules inside)</span>
+<span class="tok-kw">class</span> Order {
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> String id;
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> String customerId;
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> List&lt;OrderLine&gt; lines = <span class="tok-kw">new</span> ArrayList&lt;&gt;();          <span class="tok-cm">// composition: owned by the order</span>
+    <span class="tok-kw">private</span> OrderStatus status = OrderStatus.CREATED;
+    <span class="tok-kw">private</span> String transactionId;
+
+    Order(String id, String customerId) { <span class="tok-kw">this</span>.id = id; <span class="tok-kw">this</span>.customerId = customerId; }
+
+    <span class="tok-kw">void</span> addLine(OrderLine line) {
+        <span class="tok-kw">if</span> (status != OrderStatus.CREATED) <span class="tok-kw">throw</span> <span class="tok-kw">new</span> IllegalStateException(<span class="tok-str">&quot;Cannot modify a &quot;</span> + status + <span class="tok-str">&quot; order&quot;</span>);
+        lines.add(line);
+    }
+    Money total() {
+        <span class="tok-kw">return</span> lines.stream().map(OrderLine::total).reduce(<span class="tok-kw">new</span> Money(<span class="tok-num">0</span>, <span class="tok-str">&quot;INR&quot;</span>), Money::plus);
+    }
+    <span class="tok-kw">void</span> pay(PaymentMethod method) {                                     <span class="tok-cm">// dependency on the abstraction</span>
+        <span class="tok-kw">if</span> (status != OrderStatus.CREATED) <span class="tok-kw">throw</span> <span class="tok-kw">new</span> IllegalStateException(<span class="tok-str">&quot;Already &quot;</span> + status);
+        <span class="tok-kw">if</span> (lines.isEmpty()) <span class="tok-kw">throw</span> <span class="tok-kw">new</span> IllegalStateException(<span class="tok-str">&quot;Empty order&quot;</span>);
+        transactionId = method.pay(total());                             <span class="tok-cm">// polymorphism: card or UPI</span>
+        status = OrderStatus.PAID;
+    }
+    <span class="tok-kw">void</span> ship() {
+        <span class="tok-kw">if</span> (status != OrderStatus.PAID) <span class="tok-kw">throw</span> <span class="tok-kw">new</span> IllegalStateException(<span class="tok-str">&quot;Pay before shipping&quot;</span>);
+        status = OrderStatus.SHIPPED;
+    }
+    List&lt;OrderLine&gt; lines() { <span class="tok-kw">return</span> List.copyOf(lines); }               <span class="tok-cm">// no internal leaks</span>
+    OrderStatus status() { <span class="tok-kw">return</span> status; }
+}
+
+<span class="tok-cm">// Usage</span>
+Order order = <span class="tok-kw">new</span> Order(<span class="tok-str">&quot;o1&quot;</span>, <span class="tok-str">&quot;c1&quot;</span>);
+order.addLine(<span class="tok-kw">new</span> OrderLine(<span class="tok-str">&quot;p1&quot;</span>, <span class="tok-num">2</span>, <span class="tok-kw">new</span> Money(49_900, <span class="tok-str">&quot;INR&quot;</span>)));
+order.pay(<span class="tok-kw">new</span> UpiPayment());
+order.ship();</code></pre></div>
+<p>Where each concept appears:</p>
+<ul>
+<li><strong>Encapsulation:</strong> private fields; <code>pay</code>/<code>ship</code> enforce valid transitions; <code>lines()</code> returns a copy.
+</li>
+<li><strong>Abstraction:</strong> <code>PaymentMethod</code> hides how payment happens.
+</li>
+<li><strong>Polymorphism:</strong> <code>method.pay(...)</code> runs card or UPI logic.
+</li>
+<li><strong>Composition:</strong> <code>Order</code> owns <code>OrderLine</code>s; <code>OrderLine</code> uses <code>Money</code>.
+</li>
+<li><strong>Value objects:</strong> <code>Money</code>, <code>OrderLine</code> are immutable records.
+</li>
+<li><strong>No inheritance needed:</strong> behavior variation comes from interfaces and composition.
+</li></ul>
+<hr>
+<h3 id="29-oop-interview-questions-and-real-life-scenarios">2.9 OOP interview questions and real-life scenarios<a class="heading-anchor" href="#29-oop-interview-questions-and-real-life-scenarios" aria-label="Link to section">#</a></h3>
+<h4 id="291-interview-questions-with-answers">2.9.1 Interview questions (with answers)<a class="heading-anchor" href="#291-interview-questions-with-answers" aria-label="Link to section">#</a></h4>
+<p><strong>Q1. What are the four pillars of OOP? Explain each with an example.</strong> Encapsulation (private <code>balance</code> changed only via <code>withdraw</code> with checks), abstraction (<code>PaymentGateway</code> interface hides provider details), inheritance (<code>SavingsAccount extends Account</code>), polymorphism (<code>shape.area()</code> runs the right formula for each shape).</p>
+<p><strong>Q2. Difference between abstraction and encapsulation?</strong> Abstraction decides what to expose (the simple &quot;what&quot;); encapsulation protects the data and rules inside (the &quot;how it stays valid&quot;). Interfaces are an abstraction tool; private fields and validated methods are encapsulation tools.</p>
+<p><strong>Q3. Is having private fields with public getters and setters encapsulation?</strong> Only weakly. If any value can be set through a setter, rules are not enforced. Real encapsulation exposes meaningful operations that keep invariants (<code>deposit</code>, <code>ship</code>) and avoids unnecessary setters.</p>
+<p><strong>Q4. Why prefer composition over inheritance?</strong> Inheritance couples the child to the parent&#x27;s implementation, is fixed at compile time, and can cause fragile base class bugs and class explosion. Composition lets you swap behavior at runtime, combine behaviors, and test parts independently.</p>
+<p><strong>Q5. When is inheritance the right choice?</strong> For a true, stable &quot;is-a&quot; relationship where the child can replace the parent everywhere without surprises (Liskov), and the parent is designed for extension.</p>
+<p><strong>Q6. Overloading vs overriding?</strong> Overloading: same method name, different parameters, chosen at compile time by declared argument types. Overriding: a subclass redefines a parent method with the same signature, chosen at runtime by the object&#x27;s actual type.</p>
+<p><strong>Q7. Can we override static methods? Private methods? Final methods?</strong> No. Static methods are hidden (resolved by declared type), private methods are not visible to subclasses, and final methods are explicitly forbidden from overriding.</p>
+<p><strong>Q8. Can a constructor be overridden? Inherited?</strong> Neither. Constructors are not inherited; a child must call a parent constructor with <code>super(...)</code> (explicitly or implicitly).</p>
+<p><strong>Q9. Why doesn&#x27;t Java support multiple inheritance of classes?</strong> To avoid the diamond problem (ambiguous inherited implementations and state). Java allows multiple interfaces; conflicting default methods must be resolved by overriding.</p>
+<p><strong>Q10. Interface vs abstract class: when to use which?</strong> Interface for capabilities and boundaries (multiple allowed, no state); abstract class for sharing code and state among closely related classes (single parent). Often both: an interface as the public type and an abstract base implementing common parts.</p>
+<p><strong>Q11. What is dynamic dispatch?</strong> At runtime, the JVM chooses which overridden method to run based on the actual object type, not the variable&#x27;s declared type.</p>
+<p><strong>Q12. What is the difference between <code>==</code> and <code>equals()</code>?</strong> <code>==</code> checks whether two references point to the same object (or compares primitive values); <code>equals()</code> checks logical equality as defined by the class.</p>
+<p><strong>Q13. What happens if you override <code>equals</code> but not <code>hashCode</code>?</strong> Equal objects may land in different hash buckets, so <code>HashSet</code>/<code>HashMap</code> fail to find them or store duplicates.</p>
+<p><strong>Q14. Aggregation vs composition, with an example?</strong> Aggregation: Team has Players; players exist without the team. Composition: Order has OrderLines; lines are created by and die with the order.</p>
+<p><strong>Q15. What is a &quot;God class&quot; and how do you fix it?</strong> A class that knows and does too much (validation, pricing, persistence, notifications). Split it by responsibility into cohesive classes and connect them through interfaces.</p>
+<p><strong>Q16. What is the Liskov Substitution Principle in simple words?</strong> If code works with a parent type, it must keep working when given any child type. A child that throws &quot;not supported&quot; for a parent method (Penguin.fly) breaks it.</p>
+<p><strong>Q17. Why shouldn&#x27;t constructors call overridable methods?</strong> The child&#x27;s override can run before the child&#x27;s own fields are initialized, causing null pointer errors or wrong behavior.</p>
+<p><strong>Q18. What is the difference between a class and an object?</strong> A class is the blueprint (fields and methods); an object is an instance created from it with its own state and identity.</p>
+<p><strong>Q19. What is <code>static</code> and when should you avoid it?</strong> <code>static</code> members belong to the class and are shared. Avoid static mutable state (hard to test, unsafe across threads, hidden dependencies); use static for constants, pure utilities, and factories.</p>
+<p><strong>Q20. What is an immutable object and why is it useful?</strong> An object whose state cannot change after construction (<code>final</code> fields, no setters, defensive copies). It is thread-safe, safe as a map key, and easier to reason about.</p>
+<p><strong>Q21. What is tight coupling? Give an example and a fix.</strong> <code>OrderService</code> creates <code>new MySqlOrderRepository()</code> internally, so it cannot work with another database or a test fake. Fix: depend on an <code>OrderRepository</code> interface injected through the constructor.</p>
+<p><strong>Q22. Can an abstract class have a constructor? Why?</strong> Yes. It initializes the common state; subclasses call it through <code>super(...)</code>.</p>
+<p><strong>Q23. What is the output?</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">class</span> A { <span class="tok-kw">void</span> show() { System.out.println(<span class="tok-str">&quot;A&quot;</span>); } }
+<span class="tok-kw">class</span> B <span class="tok-kw">extends</span> A { <span class="tok-kw">void</span> show() { System.out.println(<span class="tok-str">&quot;B&quot;</span>); } }
+A obj = <span class="tok-kw">new</span> B(); obj.show();</code></pre></div>
+<p><code>B</code>, because instance method calls use the runtime type (dynamic dispatch).</p>
+<h4 id="292-real-life-oop-scenarios-how-you-would-answer">2.9.2 Real-life OOP scenarios (how you would answer)<a class="heading-anchor" href="#292-real-life-oop-scenarios-how-you-would-answer" aria-label="Link to section">#</a></h4>
+<p><strong>Scenario 1: &quot;Our <code>Employee</code> class has <code>isManager</code>, <code>isContractor</code>, <code>isIntern</code> flags and <code>if</code> checks everywhere.&quot;</strong> Replace flags with polymorphism or composition: <code>EmploymentType</code> interface (<code>Permanent</code>, <code>Contractor</code>, <code>Intern</code>) providing behavior like <code>leavePolicy()</code> and <code>payrollRules()</code>, and a separate <code>Role</code> for manager responsibilities. Flags disappear, and new types are new classes.</p>
+<p><strong>Scenario 2: &quot;A teammate wants <code>class AdminUser extends User</code> and <code>class GuestUser extends User</code>.&quot;</strong> Ask whether the type can change at runtime (a user becomes admin). If yes, use composition: <code>User</code> has a <code>Set&lt;Role&gt;</code> or a permission policy. Inheritance is fine only if the type never changes and each subtype is a full substitute.</p>
+<p><strong>Scenario 3: &quot;Changing the base <code>Notification</code> class broke SMS, email, and push notifications.&quot;</strong> Fragile base class. Move shared steps into composable helpers (<code>TemplateRenderer</code>, <code>RetryPolicy</code>) and have each channel implement a small <code>NotificationChannel</code> interface; keep any base class minimal and stable.</p>
+<p><strong>Scenario 4: &quot;Prices are <code>double</code> everywhere and totals are off by a paisa.&quot;</strong> Introduce a <code>Money</code> value object with integer minor units and currency, with methods for addition, multiplication, and rounding rules; replace raw doubles gradually.</p>
+<p><strong>Scenario 5: &quot;We need to support a new shipping partner without touching existing code.&quot;</strong> Define a <code>ShippingPartner</code> interface (<code>quote</code>, <code>createShipment</code>, <code>track</code>) with one adapter per partner, selected by a factory or configuration. Adding a partner means adding one class.</p>
+<p><strong>Scenario 6: &quot;Unit testing <code>ReportService</code> is impossible because it calls <code>new Date()</code>, a static <code>Db.query()</code>, and sends real emails.&quot;</strong> Inject dependencies (<code>Clock</code>, <code>ReportRepository</code>, <code>EmailSender</code> interfaces) through the constructor; tests pass fakes. This applies abstraction and dependency inversion.</p>
+<hr>
+<h3 id="210-java-essentials-often-asked-in-lld-rounds">2.10 Java essentials often asked in LLD rounds<a class="heading-anchor" href="#210-java-essentials-often-asked-in-lld-rounds" aria-label="Link to section">#</a></h3>
+<h4 id="2101-equals-and-hashcode-with-a-real-bug">2.10.1 <code>equals</code> and <code>hashCode</code> (with a real bug)<a class="heading-anchor" href="#2101-equals-and-hashcode-with-a-real-bug" aria-label="Link to section">#</a></h4>
+<p><strong>Contract:</strong> if <code>a.equals(b)</code> then <code>a.hashCode() == b.hashCode()</code>. Equal hash codes do not imply equal objects.</p>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">class</span> Point {
+    <span class="tok-kw">final</span> <span class="tok-kw">int</span> x, y;
+    Point(<span class="tok-kw">int</span> x, <span class="tok-kw">int</span> y) { <span class="tok-kw">this</span>.x = x; <span class="tok-kw">this</span>.y = y; }
+    @Override <span class="tok-kw">public</span> <span class="tok-kw">boolean</span> equals(Object o) {
+        <span class="tok-kw">if</span> (<span class="tok-kw">this</span> == o) <span class="tok-kw">return</span> <span class="tok-kw">true</span>;
+        <span class="tok-kw">if</span> (!(o <span class="tok-kw">instanceof</span> Point p)) <span class="tok-kw">return</span> <span class="tok-kw">false</span>;
+        <span class="tok-kw">return</span> x == p.x &amp;&amp; y == p.y;
+    }
+    <span class="tok-cm">// BUG if hashCode is missing: new HashSet&lt;&gt;(List.of(new Point(1,2))).contains(new Point(1,2)) → false</span>
+    @Override <span class="tok-kw">public</span> <span class="tok-kw">int</span> hashCode() { <span class="tok-kw">return</span> Objects.hash(x, y); }
+}</code></pre></div>
+<p><strong>Real-life bug:</strong> a mutable object used as a <code>HashMap</code> key. You change a field used in <code>hashCode</code>, and the entry becomes unreachable (<code>get</code> looks in the wrong bucket). Fix: make keys immutable (or Java <code>record</code>s).</p>
+<h4 id="2102-how-hashmap-works-internally-very-common-sde-2-question">2.10.2 How <code>HashMap</code> works internally (very common SDE-2 question)<a class="heading-anchor" href="#2102-how-hashmap-works-internally-very-common-sde-2-question" aria-label="Link to section">#</a></h4>
+<ul>
+<li>An array of <strong>buckets</strong> (default capacity 16). Index = <code>(hash ^ (hash &gt;&gt;&gt; 16)) &amp; (capacity - 1)</code>; capacity is a power of two so <code>&amp;</code> replaces <code>%</code>.
+</li>
+<li>Each bucket holds a linked list of entries; since Java 8, a list longer than 8 (when capacity ≥ 64) becomes a <strong>red-black tree</strong>, so worst-case lookup is O(log n) instead of O(n).
+</li>
+<li><strong>Load factor 0.75:</strong> when size &gt; capacity × 0.75, the table <strong>doubles</strong> and entries are redistributed (resize is O(n)).
+</li>
+<li><code>get</code>: compute hash → bucket → compare hash then <code>equals</code>.
+</li>
+<li>Allows one <code>null</code> key (bucket 0) and null values. <strong>Not thread-safe</strong>: concurrent puts can lose entries or corrupt the structure (in Java 7, concurrent resize could create a loop that caused an infinite loop on <code>get</code>).
+</li>
+<li>Iteration order is not guaranteed; <code>LinkedHashMap</code> keeps insertion (or access) order; <code>TreeMap</code> keeps keys sorted (red-black tree, O(log n)).
+</li></ul>
+<p><strong><code>ConcurrentHashMap</code> (Java 8+):</strong> no global lock. Reads are lock-free (volatile reads); writes use CAS for empty buckets and <code>synchronized</code> on the bucket&#x27;s first node otherwise; resize is done cooperatively by multiple threads. No null keys or values (null would be ambiguous with &quot;absent&quot;). Use <code>computeIfAbsent</code>, <code>merge</code>, <code>putIfAbsent</code> for atomic compound operations.</p>
+<h4 id="2103-collections-which-one-to-use">2.10.3 Collections: which one to use<a class="heading-anchor" href="#2103-collections-which-one-to-use" aria-label="Link to section">#</a></h4>
+<div class="table-wrap"><table><thead><tr><th>Need</th><th>Use</th><th>Complexity</th></tr></thead><tbody><tr><td>Index access, append</td><td><code>ArrayList</code></td><td>get O(1), add amortized O(1), insert middle O(n)</td></tr><tr><td>Queue / stack / deque</td><td><code>ArrayDeque</code> (faster than <code>Stack</code> and <code>LinkedList</code>)</td><td>O(1) at both ends</td></tr><tr><td>Key → value</td><td><code>HashMap</code></td><td>O(1) average</td></tr><tr><td>Sorted keys, range queries, floor/ceiling</td><td><code>TreeMap</code></td><td>O(log n)</td></tr><tr><td>Insertion/access order, LRU</td><td><code>LinkedHashMap</code></td><td>O(1)</td></tr><tr><td>Unique items</td><td><code>HashSet</code> / <code>TreeSet</code></td><td>O(1) / O(log n)</td></tr><tr><td>Priority / top-K / scheduling</td><td><code>PriorityQueue</code> (min-heap)</td><td>offer/poll O(log n), peek O(1)</td></tr><tr><td>Concurrent map</td><td><code>ConcurrentHashMap</code></td><td>O(1) average</td></tr><tr><td>Read-mostly list (listeners)</td><td><code>CopyOnWriteArrayList</code></td><td>Reads cheap, writes copy</td></tr><tr><td>Producer-consumer</td><td><code>ArrayBlockingQueue</code> / <code>LinkedBlockingQueue</code></td><td>Blocking</td></tr><tr><td>Delayed tasks</td><td><code>DelayQueue</code>, <code>ScheduledExecutorService</code></td><td>O(log n)</td></tr><tr><td>Enum keys</td><td><code>EnumMap</code> / <code>EnumSet</code></td><td>Very fast (array/bit vector)</td></tr></tbody></table></div>
+<p><strong>Fail-fast iterators:</strong> modifying a <code>HashMap</code>/<code>ArrayList</code> while iterating (not through the iterator) throws <code>ConcurrentModificationException</code>. Use <code>iterator.remove()</code>, <code>removeIf</code>, or concurrent collections.</p>
+<h4 id="2104-comparable-vs-comparator">2.10.4 <code>Comparable</code> vs <code>Comparator</code><a class="heading-anchor" href="#2104-comparable-vs-comparator" aria-label="Link to section">#</a></h4>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">record</span> Employee(String name, <span class="tok-kw">int</span> age, <span class="tok-kw">double</span> salary) <span class="tok-kw">implements</span> Comparable&lt;Employee&gt; {
+    <span class="tok-kw">public</span> <span class="tok-kw">int</span> compareTo(Employee o) { <span class="tok-kw">return</span> Integer.compare(age, o.age); }   <span class="tok-cm">// natural order</span>
+}
+List&lt;Employee&gt; list = <span class="tok-kw">new</span> ArrayList&lt;&gt;(employees);
+Collections.sort(list);                                                     <span class="tok-cm">// by age (Comparable)</span>
+list.sort(Comparator.comparingDouble(Employee::salary).reversed()
+                    .thenComparing(Employee::name));                         <span class="tok-cm">// custom order (Comparator)</span></code></pre></div>
+<p>Do not compare with subtraction (<code>a - b</code>) because it can overflow; use <code>Integer.compare</code>.</p>
+<h4 id="2105-immutability-and-defensive-copies">2.10.5 Immutability and defensive copies<a class="heading-anchor" href="#2105-immutability-and-defensive-copies" aria-label="Link to section">#</a></h4>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">public</span> <span class="tok-kw">final</span> <span class="tok-kw">class</span> Order {                                  <span class="tok-cm">// final: no subclass can break immutability</span>
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> String id;
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> List&lt;String&gt; items;
+    <span class="tok-kw">public</span> Order(String id, List&lt;String&gt; items) {
+        <span class="tok-kw">this</span>.id = Objects.requireNonNull(id);
+        <span class="tok-kw">this</span>.items = List.copyOf(items);                    <span class="tok-cm">// defensive copy, unmodifiable</span>
+    }
+    <span class="tok-kw">public</span> List&lt;String&gt; getItems() { <span class="tok-kw">return</span> items; }        <span class="tok-cm">// safe: already unmodifiable</span>
+    <span class="tok-kw">public</span> Order withItem(String item) {                    <span class="tok-cm">// &quot;wither&quot; returns a new object</span>
+        List&lt;String&gt; copy = <span class="tok-kw">new</span> ArrayList&lt;&gt;(items); copy.add(item);
+        <span class="tok-kw">return</span> <span class="tok-kw">new</span> Order(id, copy);
+    }
+}</code></pre></div>
+<p><strong>Real-life bug:</strong> returning an internal mutable list lets callers modify object state behind your back (<code>order.getItems().clear()</code>). Return copies or unmodifiable views.</p>
+<p>Java 16+ <code>record</code> gives immutable data carriers with <code>equals</code>/<code>hashCode</code>/<code>toString</code> (but fields holding mutable collections still need copies).</p>
+<h4 id="2106-exceptions-design-rules">2.10.6 Exceptions: design rules<a class="heading-anchor" href="#2106-exceptions-design-rules" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Checked</strong> (<code>IOException</code>): the caller must handle or declare; use for recoverable conditions the caller can act on. <strong>Unchecked</strong> (<code>RuntimeException</code>): programming errors or domain failures that usually propagate (<code>IllegalArgumentException</code>, custom <code>InsufficientFundsException</code>).
+</li>
+<li>Create <strong>domain exceptions</strong> (<code>SeatAlreadyBookedException</code>, <code>PaymentDeclinedException</code>) instead of generic <code>Exception</code>.
+</li>
+<li>Never swallow exceptions (<code>catch (Exception e) {}</code>); log with context or rethrow wrapped (<code>throw new OrderException(&quot;...&quot;, e)</code>, keeping the cause).
+</li>
+<li>Use <strong>try-with-resources</strong> for anything <code>AutoCloseable</code> (files, connections, locks wrappers).
+</li>
+<li>Do not use exceptions for normal control flow (e.g., &quot;not found&quot; can return <code>Optional</code>).
+</li>
+<li><code>finally</code> always runs (except <code>System.exit</code> or a JVM crash); do not <code>return</code> from <code>finally</code> (it hides exceptions).
+</li>
+<li>Translate exceptions at layer boundaries (DB exception → domain exception → HTTP 4xx/5xx).
+</li></ul>
+<h4 id="2107-generics-essentials">2.10.7 Generics essentials<a class="heading-anchor" href="#2107-generics-essentials" aria-label="Link to section">#</a></h4>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-cm">// Bounded type: only Numbers</span>
+<span class="tok-kw">static</span> &lt;T <span class="tok-kw">extends</span> Number&gt; <span class="tok-kw">double</span> sum(List&lt;T&gt; xs) { <span class="tok-kw">return</span> xs.stream().mapToDouble(Number::doubleValue).sum(); }
+
+<span class="tok-cm">// PECS: Producer Extends, Consumer Super</span>
+<span class="tok-kw">static</span> &lt;T&gt; <span class="tok-kw">void</span> copy(List&lt;? <span class="tok-kw">super</span> T&gt; dest, List&lt;? <span class="tok-kw">extends</span> T&gt; src) { dest.addAll(src); }</code></pre></div>
+<ul>
+<li><code>List&lt;? extends Animal&gt;</code>: you can <strong>read</strong> Animals (producer), cannot add.
+</li>
+<li><code>List&lt;? super Dog&gt;</code>: you can <strong>add</strong> Dogs (consumer), reads give <code>Object</code>.
+</li>
+<li><strong>Type erasure:</strong> generic types are removed at runtime, so you cannot do <code>new T()</code> or <code>instanceof List&lt;String&gt;</code>.
+</li></ul>
+<h4 id="2108-other-frequently-asked-one-liners">2.10.8 Other frequently asked one-liners<a class="heading-anchor" href="#2108-other-frequently-asked-one-liners" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong><code>final</code> / <code>finally</code> / <code>finalize</code>:</strong> final = cannot reassign/override/extend; finally = block that always runs; finalize = deprecated GC hook (use <code>Cleaner</code> or try-with-resources).
+</li>
+<li><strong><code>static</code>:</strong> belongs to the class, not instances; static methods cannot be overridden (only hidden).
+</li>
+<li><strong>Overloading vs overriding:</strong> compile-time (same name, different params) vs runtime (subclass replaces parent method, same signature).
+</li>
+<li><strong><code>String</code> vs <code>StringBuilder</code> vs <code>StringBuffer</code>:</strong> immutable vs mutable non-synchronized vs mutable synchronized (legacy). Use <code>StringBuilder</code> in loops.
+</li>
+<li><strong>Pass-by-value:</strong> Java always passes by value; for objects, the value is the reference.
+</li>
+<li><strong><code>Optional</code>:</strong> for return values that may be absent; not for fields or parameters.
+</li>
+<li><strong>Streams:</strong> lazy; avoid side effects in <code>map</code>/<code>filter</code>; parallel streams use the common ForkJoinPool (be careful in servers).
+</li>
+<li><strong>Interfaces with <code>default</code> methods:</strong> allow adding methods without breaking implementers; a class implementing two interfaces with the same default method must override it.
+</li>
+<li><strong>Sealed classes (Java 17):</strong> restrict which classes can extend a type (good for modeling closed hierarchies like <code>Shape permits Circle, Square</code>).
+</li>
+<li><strong>Garbage collection basics:</strong> objects unreachable from GC roots are collected; memory leaks in Java happen when references are kept unintentionally (static maps, listeners, caches without eviction, ThreadLocals in thread pools).
+</li></ul>
+<h4 id="2109-java-interview-questions">2.10.9 Java interview questions<a class="heading-anchor" href="#2109-java-interview-questions" aria-label="Link to section">#</a></h4>
+<p><strong>Q1. What happens if two keys have the same hashCode in a HashMap?</strong> They go to the same bucket; the map compares with <code>equals</code> to find the right entry. Many collisions turn the bucket into a tree (Java 8+), keeping lookups O(log n).</p>
+<p><strong>Q2. Why should HashMap keys be immutable?</strong> If a key&#x27;s hash changes after insertion, the map looks in a different bucket and cannot find it, leaking the entry.</p>
+<p><strong>Q3. Why is ConcurrentHashMap faster than <code>Collections.synchronizedMap</code>?</strong> <code>synchronizedMap</code> locks the whole map for every operation. <code>ConcurrentHashMap</code> uses lock-free reads and per-bucket locking/CAS for writes, so threads rarely block each other.</p>
+<p><strong>Q4. ArrayList vs LinkedList?</strong> ArrayList: fast random access and better cache locality; inserts in the middle shift elements. LinkedList: O(1) insert/remove with an iterator position, but slow access and more memory. ArrayList (or ArrayDeque) is almost always the better default.</p>
+<p><strong>Q5. How do you make a class immutable?</strong> <code>final</code> class, <code>private final</code> fields, no setters, defensive copies of mutable inputs and outputs, and no methods that change state.</p>
+<p><strong>Q6. Checked or unchecked exception for &quot;insufficient balance&quot;?</strong> Usually an unchecked domain exception (or a result type) handled at the service boundary and mapped to a 4xx response; checked exceptions clutter signatures across layers.</p>
+<hr>
+          <footer class="chapter-footer">
+            <div class="complete-row">
+              <span>Finished revising this chapter? Track your progress across the guide.</span>
+              <button class="complete-btn" id="complete-chapter-btn" type="button">○ Mark chapter complete</button>
+            </div>
+            <div class="prev-next"><a class="pn-card prev" href="01-what-interviewers-expect.html"><span class="pn-label">← Previous</span><span class="pn-title">1. What interviewers expect</span></a><a class="pn-card next" href="03-uml-essentials.html"><span class="pn-label">Next →</span><span class="pn-title">3. UML essentials</span></a></div>
+          </footer>
+        </article>
+        <aside class="toc" aria-label="On this page"><div class="toc-title">On this page</div><a href="#21-oop-basics-what-why-classes-and-objects" class="">2.1 OOP basics: what, why, classes, and objects</a>
+<a href="#211-what-is-oop-in-plain-words" class="toc-h4">2.1.1 What is OOP, in plain words?</a>
+<a href="#212-class-vs-object" class="toc-h4">2.1.2 Class vs object</a>
+<a href="#213-what-happens-in-memory" class="toc-h4">2.1.3 What happens in memory</a>
+<a href="#214-constructors" class="toc-h4">2.1.4 Constructors</a>
+<a href="#215-this-and-static" class="toc-h4">2.1.5 this and static</a>
+<a href="#216-access-modifiers" class="toc-h4">2.1.6 Access modifiers</a>
+<a href="#22-encapsulation-in-depth" class="">2.2 Encapsulation (in depth)</a>
+<a href="#221-meaning" class="toc-h4">2.2.1 Meaning</a>
+<a href="#222-without-and-with-encapsulation" class="toc-h4">2.2.2 Without and with encapsulation</a>
+<a href="#223-getters-and-setters-not-automatically-encapsulation" class="toc-h4">2.2.3 Getters and setters: not automatically encapsulation</a>
+<a href="#224-protecting-internal-collections-and-mutable-objects" class="toc-h4">2.2.4 Protecting internal collections and mutable objects</a>
+<a href="#225-encapsulation-levels" class="toc-h4">2.2.5 Encapsulation levels</a>
+<a href="#226-real-life-bugs-caused-by-weak-encapsulation" class="toc-h4">2.2.6 Real-life bugs caused by weak encapsulation</a>
+<a href="#23-abstraction-in-depth" class="">2.3 Abstraction (in depth)</a>
+<a href="#231-meaning" class="toc-h4">2.3.1 Meaning</a>
+<a href="#232-how-java-gives-you-abstraction" class="toc-h4">2.3.2 How Java gives you abstraction</a>
+<a href="#233-abstraction-vs-encapsulation-common-confusion" class="toc-h4">2.3.3 Abstraction vs encapsulation (common confusion)</a>
+<a href="#234-good-and-bad-abstractions" class="toc-h4">2.3.4 Good and bad abstractions</a>
+<a href="#235-real-life-example-abstraction-saving-a-migration" class="toc-h4">2.3.5 Real-life example: abstraction saving a migration</a>
+<a href="#24-inheritance-in-depth" class="">2.4 Inheritance (in depth)</a>
+<a href="#241-meaning" class="toc-h4">2.4.1 Meaning</a>
+<a href="#242-key-mechanics" class="toc-h4">2.4.2 Key mechanics</a>
+<a href="#243-method-overriding-rules" class="toc-h4">2.4.3 Method overriding rules</a>
+<a href="#244-types-of-inheritance" class="toc-h4">2.4.4 Types of inheritance</a>
+<a href="#245-when-inheritance-is-the-right-choice" class="toc-h4">2.4.5 When inheritance is the right choice</a>
+<a href="#246-problems-with-inheritance-why-prefer-composition" class="toc-h4">2.4.6 Problems with inheritance (why &quot;prefer composition&quot;)</a>
+<a href="#247-real-life-bug" class="toc-h4">2.4.7 Real-life bug</a>
+<a href="#25-polymorphism-in-depth" class="">2.5 Polymorphism (in depth)</a>
+<a href="#251-meaning" class="toc-h4">2.5.1 Meaning</a>
+<a href="#252-runtime-polymorphism-method-overriding-dynamic-dispatch" class="toc-h4">2.5.2 Runtime polymorphism (method overriding, dynamic dispatch)</a>
+<a href="#253-compile-time-polymorphism-method-overloading" class="toc-h4">2.5.3 Compile-time polymorphism (method overloading)</a>
+<a href="#254-what-is-not-polymorphic-in-java" class="toc-h4">2.5.4 What is NOT polymorphic in Java</a>
+<a href="#255-polymorphism-through-interfaces-vs-inheritance-vs-generics" class="toc-h4">2.5.5 Polymorphism through interfaces vs inheritance vs generics</a>
+<a href="#26-interfaces-vs-abstract-classes-in-depth" class="">2.6 Interfaces vs abstract classes (in depth)</a>
+<a href="#261-interfaces" class="toc-h4">2.6.1 Interfaces</a>
+<a href="#262-abstract-classes" class="toc-h4">2.6.2 Abstract classes</a>
+<a href="#263-comparison" class="toc-h4">2.6.3 Comparison</a>
+<a href="#264-how-to-choose" class="toc-h4">2.6.4 How to choose</a>
+<a href="#27-relationships-between-classes-and-composition-over-inheritance" class="">2.7 Relationships between classes and composition over inheritance</a>
+<a href="#271-the-relationships-from-weakest-to-strongest" class="toc-h4">2.7.1 The relationships, from weakest to strongest</a>
+<a href="#272-composition-over-inheritance-with-examples" class="toc-h4">2.7.2 Composition over inheritance (with examples)</a>
+<a href="#28-object-identity-equality-entities-value-objects-cohesion-and-coupling" class="">2.8 Object identity, equality, entities, value objects, cohesion, and coupling</a>
+<a href="#281-identity-vs-equality" class="toc-h4">2.8.1 Identity vs equality</a>
+<a href="#282-entities-vs-value-objects" class="toc-h4">2.8.2 Entities vs value objects</a></aside>
+        
+    </main>
+  </div>
+
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/nav.js"></script>
+  <script src="../assets/diagrams.js"></script>
+</body>
+</html>

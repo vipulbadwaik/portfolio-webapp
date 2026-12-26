@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>22. Production scenarios — Frontend System Design Guide</title>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <script>
+    (function(){
+      var t = localStorage.getItem('fe-sd-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+</head>
+<body data-chapter="22-production-scenarios">
+  <div class="reading-progress" id="reading-progress"></div>
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Toggle menu">☰</button>
+    <a class="topbar-brand" href="../index.html">
+      <span class="brand-badge">FE</span>
+      <span>Frontend System Design · SDE-2</span>
+    </a>
+    <div class="topbar-spacer"></div>
+    <button class="search-trigger js-open-search" type="button" aria-label="Search chapters and diagrams">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Search chapters &amp; diagrams...</span>
+      <kbd>/</kbd>
+    </button>
+    <button class="icon-btn" id="theme-toggle" type="button">🌙 Dark</button>
+  </header>
+
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+  <div class="shell">
+    <nav class="sidebar" id="sidebar" aria-label="Chapters"></nav>
+    <main class="main">
+      
+        <article class="article">
+          <div class="chapter-meta">
+            <span class="pill">Chapter 22 of 29</span>
+            <span class="pill pill-muted">Component &amp; App Deep Dives</span>
+            <span class="pill pill-muted">⏱ 16 min read</span>
+            
+          </div>
+          <h1>22. Production scenarios</h1>
+          <p>Format: <strong>symptoms → likely causes → how to investigate → immediate fix → long-term fix.</strong> Start every answer with &quot;what changed?&quot; (deploy, third-party script, backend API, browser version, traffic).</p>
+<h4 id="scenario-1-lcp-regressed-from-21-s-to-45-s-after-a-release">Scenario 1: LCP regressed from 2.1 s to 4.5 s after a release<a class="heading-anchor" href="#scenario-1-lcp-regressed-from-21-s-to-45-s-after-a-release" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Causes:</strong> hero image changed (larger/unoptimized or now lazy-loaded), new render-blocking CSS/JS, bundle size grew (new dependency), LCP content now waits on a client-side API call, TTFB increased.
+</li>
+<li><strong>Investigate:</strong> RUM by release and page; Lighthouse/WebPageTest comparison; check the LCP element and its request chain; bundle analyzer diff.
+</li>
+<li><strong>Immediate:</strong> roll back or hotfix (remove <code>loading=&quot;lazy&quot;</code> from the hero, preload it, revert the heavy import).
+</li>
+<li><strong>Long-term:</strong> performance budgets in CI (bundle size, Lighthouse CI), RUM alerts per release, review of new dependencies.
+</li></ul>
+<h4 id="scenario-2-poor-inp-users-say-buttons-feel-laggy">Scenario 2: Poor INP; users say buttons feel laggy<a class="heading-anchor" href="#scenario-2-poor-inp-users-say-buttons-feel-laggy" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Causes:</strong> long tasks during interactions (heavy handlers, big synchronous re-renders), hydration still running, third-party scripts (tag managers, chat widgets), expensive layout from large DOM.
+</li>
+<li><strong>Investigate:</strong> DevTools Performance panel with CPU throttling; Long Animation Frames (LoAF) API data from RUM; React Profiler.
+</li>
+<li><strong>Fix:</strong> do minimal work in handlers and defer the rest (<code>startTransition</code>, <code>setTimeout</code>, <code>scheduler.yield</code>), memoize/virtualize, split large components, move heavy work to Web Workers, delay third-party scripts, reduce DOM size.
+</li></ul>
+<h4 id="scenario-3-white-screen-loading-chunk-failed-errors-after-deploy">Scenario 3: White screen / &quot;Loading chunk failed&quot; errors after deploy<a class="heading-anchor" href="#scenario-3-white-screen-loading-chunk-failed-errors-after-deploy" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Cause:</strong> users with the old <code>index.html</code> (open tabs, cached HTML) request old hashed chunks that were deleted from the CDN; or the new HTML was deployed before its assets finished uploading.
+</li>
+<li><strong>Immediate:</strong> restore old assets; purge HTML cache.
+</li>
+<li><strong>Long-term:</strong> upload assets first and HTML last; keep old assets for several releases; catch chunk load errors and reload once (16.3); show a &quot;new version available&quot; prompt; error boundaries with a friendly fallback.
+</li></ul>
+<h4 id="scenario-4-layout-shifts-cls-03-on-article-pages">Scenario 4: Layout shifts (CLS 0.3) on article pages<a class="heading-anchor" href="#scenario-4-layout-shifts-cls-03-on-article-pages" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Causes:</strong> images and ads without reserved space, web fonts swapping with different metrics, cookie banners or promos injected at the top, embeds (tweets, videos) resizing after load.
+</li>
+<li><strong>Fix:</strong> width/height or <code>aspect-ratio</code> on media, fixed-size ad slots (with fallback when unfilled), font fallback metrics (<code>size-adjust</code>) and preload, banners as overlays or reserved space, <code>min-height</code> for embeds.
+</li></ul>
+<h4 id="scenario-5-memory-grows-in-a-long-running-spa-until-the-tab-crashes">Scenario 5: Memory grows in a long-running SPA until the tab crashes<a class="heading-anchor" href="#scenario-5-memory-grows-in-a-long-running-spa-until-the-tab-crashes" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Causes:</strong> event listeners/intervals not cleaned up on unmount, WebSocket subscriptions not removed, unbounded in-memory caches (message history, query cache with infinite <code>gcTime</code>), detached DOM nodes held by closures, object URLs not revoked, third-party widgets.
+</li>
+<li><strong>Investigate:</strong> DevTools Memory panel: heap snapshots over time, compare, look for detached nodes and growing arrays; Performance monitor for JS heap size and DOM node count.
+</li>
+<li><strong>Fix:</strong> cleanup in effects (<code>return () =&gt; …</code>), <code>AbortController</code> for listeners/fetches, bounded caches and eviction, virtualization, <code>URL.revokeObjectURL</code>, test long sessions.
+</li></ul>
+<h4 id="scenario-6-search-shows-results-for-an-old-query-race-condition">Scenario 6: Search shows results for an old query (race condition)<a class="heading-anchor" href="#scenario-6-search-shows-results-for-an-old-query-race-condition" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Cause:</strong> responses arrive out of order; the older response overwrites newer results.
+</li>
+<li><strong>Fix:</strong> cancel previous requests (AbortController), ignore stale responses, debounce input, use query-keyed caches (React Query).
+</li></ul>
+<h4 id="scenario-7-infinite-re-render-loop-freezes-the-page">Scenario 7: Infinite re-render loop freezes the page<a class="heading-anchor" href="#scenario-7-infinite-re-render-loop-freezes-the-page" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Causes:</strong> <code>setState</code> during render; <code>useEffect</code> without dependencies setting state; an effect depending on an object/array recreated each render (<code>useEffect(fn, [{...}])</code>); context provider value recreated every render causing cascading updates.
+</li>
+<li><strong>Fix:</strong> move state updates into event handlers/effects with correct dependencies, memoize dependency objects, derive values instead of syncing state, lint with <code>react-hooks/exhaustive-deps</code>.
+</li></ul>
+<h4 id="scenario-8-third-party-script-chat-widget-ab-tool-ads-slows-the-site">Scenario 8: Third-party script (chat widget, A/B tool, ads) slows the site<a class="heading-anchor" href="#scenario-8-third-party-script-chat-widget-ab-tool-ads-slows-the-site" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Investigate:</strong> Performance panel and RUM by script domain; block the script in DevTools and compare.
+</li>
+<li><strong>Fix:</strong> load after the page is interactive or on user intent (facade pattern: show a static button, load the widget on click), <code>async</code>/<code>defer</code>, move to a Web Worker (Partytown) where possible, set performance SLAs with vendors, remove unused tags.
+</li></ul>
+<h4 id="scenario-9-users-report-stale-ui-after-a-fix-was-deployed-service-worker-caching">Scenario 9: Users report stale UI after a fix was deployed (service worker caching)<a class="heading-anchor" href="#scenario-9-users-report-stale-ui-after-a-fix-was-deployed-service-worker-caching" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Cause:</strong> service worker serving cached old assets/HTML (cache-first for HTML), or a new service worker waiting forever.
+</li>
+<li><strong>Fix:</strong> network-first for HTML, versioned caches with cleanup on activate, update prompt with <code>skipWaiting</code>, a kill-switch service worker that unregisters itself if things go wrong.
+</li></ul>
+<h4 id="scenario-10-hydration-mismatch-errors-and-flicker-on-ssr-pages">Scenario 10: Hydration mismatch errors and flicker on SSR pages<a class="heading-anchor" href="#scenario-10-hydration-mismatch-errors-and-flicker-on-ssr-pages" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Causes:</strong> rendering time-dependent values (dates, &quot;x minutes ago&quot;), random IDs, locale/time zone differences between server and client, <code>typeof window</code> branches in render, browser extensions modifying DOM.
+</li>
+<li><strong>Fix:</strong> deterministic render (pass server time, <code>useId</code>), render client-only parts after mount (<code>useEffect</code> + placeholder), consistent locale/time zone, <code>suppressHydrationWarning</code> only for unavoidable small cases.
+</li></ul>
+<h4 id="scenario-11-seo-traffic-dropped-after-migrating-to-a-client-rendered-spa">Scenario 11: SEO traffic dropped after migrating to a client-rendered SPA<a class="heading-anchor" href="#scenario-11-seo-traffic-dropped-after-migrating-to-a-client-rendered-spa" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Cause:</strong> crawlers see empty HTML or content late; metadata (title, description, canonical) set only by JS; broken internal links (JS-only navigation); slow LCP.
+</li>
+<li><strong>Fix:</strong> SSR/SSG for public pages, server-rendered meta tags and structured data, real <code>&lt;a href&gt;</code> links, sitemaps, proper status codes (404 pages returning 404), monitor Search Console.
+</li></ul>
+<h4 id="scenario-12-feature-works-in-chrome-but-breaks-in-safari">Scenario 12: Feature works in Chrome but breaks in Safari<a class="heading-anchor" href="#scenario-12-feature-works-in-chrome-but-breaks-in-safari" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Causes:</strong> unsupported APIs (newer CSS/JS features), date parsing differences (<code>new Date(&#x27;2024-01-01 10:00&#x27;)</code> is not reliable across browsers), stricter storage/cookie rules (ITP), autoplay policies, 100vh on iOS.
+</li>
+<li><strong>Fix:</strong> check compatibility (MDN, caniuse), feature detection and polyfills, ISO date formats or a date library, test in real Safari/iOS (BrowserStack), error tracking segmented by browser.
+</li></ul>
+<h4 id="scenario-13-localstorage-quotaexceedederror-crashes-the-app">Scenario 13: localStorage <code>QuotaExceededError</code> crashes the app<a class="heading-anchor" href="#scenario-13-localstorage-quotaexceedederror-crashes-the-app" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Cause:</strong> storing large data (cached API responses, images as base64) in localStorage; Safari private mode quirks.
+</li>
+<li><strong>Fix:</strong> wrap storage access in try/catch, move large data to IndexedDB, limit cache size with eviction, do not block the app on storage failures.
+</li></ul>
+<h4 id="scenario-14-api-is-slow-3-5-s-users-see-spinners-and-leave">Scenario 14: API is slow (3-5 s), users see spinners and leave<a class="heading-anchor" href="#scenario-14-api-is-slow-3-5-s-users-see-spinners-and-leave" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Frontend fixes:</strong> show skeletons and cached/stale data immediately (stale-while-revalidate), optimistic updates for actions, prefetch on hover or route intent, parallelize requests (avoid waterfalls), paginate and request fewer fields, timeouts with retry and clear messages; work with the backend on caching and aggregation (BFF).
+</li></ul>
+<h4 id="scenario-15-users-get-logged-out-randomly-or-see-401-loops">Scenario 15: Users get logged out randomly or see 401 loops<a class="heading-anchor" href="#scenario-15-users-get-logged-out-randomly-or-see-401-loops" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Causes:</strong> multiple tabs refreshing tokens simultaneously (refresh token rotation invalidates the other tab&#x27;s token), clock skew, cookies blocked (third-party cookie restrictions when API is on another site), race between refresh and requests.
+</li>
+<li><strong>Fix:</strong> single-flight token refresh (one refresh at a time, others wait), coordinate tabs (BroadcastChannel/Web Locks), same-site API domain or BFF with first-party session cookies, handle 401 by refreshing once then redirecting to login.
+</li></ul>
+<h4 id="scenario-16-xss-vulnerability-reported-in-comments">Scenario 16: XSS vulnerability reported in comments<a class="heading-anchor" href="#scenario-16-xss-vulnerability-reported-in-comments" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Immediate:</strong> sanitize/escape the affected rendering path (remove <code>dangerouslySetInnerHTML</code> or add DOMPurify), deploy; check logs for exploitation; rotate sessions if needed.
+</li>
+<li><strong>Long-term:</strong> strict CSP with nonces, Trusted Types, lint rules banning dangerous sinks, security review for rich-text features, bug bounty.
+</li></ul>
+<h4 id="scenario-17-large-list-10000-rows-makes-the-page-freeze">Scenario 17: Large list (10,000 rows) makes the page freeze<a class="heading-anchor" href="#scenario-17-large-list-10000-rows-makes-the-page-freeze" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Fix:</strong> virtualization, server-side pagination/filtering, memoized rows, avoid expensive cell renderers, move sorting/filtering to a Web Worker, <code>startTransition</code> for filter input.
+</li></ul>
+<h4 id="scenario-18-wrong-prices-shown-after-a-feature-flag-change">Scenario 18: Wrong prices shown after a feature flag change<a class="heading-anchor" href="#scenario-18-wrong-prices-shown-after-a-feature-flag-change" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Cause:</strong> flag evaluated differently on server and client, cached HTML with old flag values, flag default wrong when the flag service failed.
+</li>
+<li><strong>Fix:</strong> evaluate flags on the server and pass to the client (consistent), short cache TTLs for flag-dependent pages, safe defaults, flag change audit and gradual rollout, kill switch.
+</li></ul>
+<h4 id="scenario-19-cors-errors-after-moving-the-api-to-a-new-domain">Scenario 19: CORS errors after moving the API to a new domain<a class="heading-anchor" href="#scenario-19-cors-errors-after-moving-the-api-to-a-new-domain" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Cause:</strong> server does not return the right <code>Access-Control-Allow-Origin</code> (or <code>*</code> with credentials), missing preflight handling, cookies now third-party and blocked.
+</li>
+<li><strong>Fix:</strong> configure CORS correctly (specific origin, credentials, allowed headers), or route the API through the same origin (<code>/api</code> proxy) to avoid CORS and third-party cookie problems.
+</li></ul>
+<h4 id="scenario-20-dates-show-a-day-off-for-some-users">Scenario 20: Dates show a day off for some users<a class="heading-anchor" href="#scenario-20-dates-show-a-day-off-for-some-users" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Cause:</strong> a date-only value (birthday, delivery date) stored as midnight UTC and displayed in a negative-offset time zone; parsing ambiguity.
+</li>
+<li><strong>Fix:</strong> store date-only values as <code>YYYY-MM-DD</code> strings (no time zone), format with <code>Intl</code> using an explicit time zone where needed, test in multiple time zones.
+</li></ul>
+<h4 id="scenario-21-old-app-version-open-tab-for-days-breaks-after-a-backend-api-change">Scenario 21: Old app version (open tab for days) breaks after a backend API change<a class="heading-anchor" href="#scenario-21-old-app-version-open-tab-for-days-breaks-after-a-backend-api-change" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Fix:</strong> backward-compatible API changes, version header from the client, server-side minimum version with a &quot;please refresh&quot; response, periodic check for new versions in the client and a non-intrusive reload prompt.
+</li></ul>
+<h4 id="scenario-22-cdn-outage-takes-down-the-frontend">Scenario 22: CDN outage takes down the frontend<a class="heading-anchor" href="#scenario-22-cdn-outage-takes-down-the-frontend" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Fix:</strong> multi-CDN or failover DNS for static assets, serve critical assets from a secondary origin, keep the app shell cached by the service worker, status page.
+</li></ul>
+<h3 id="221-production-readiness-checklist-frontend">22.1 Production readiness checklist (frontend)<a class="heading-anchor" href="#221-production-readiness-checklist-frontend" aria-label="Link to section">#</a></h3>
+<ul>
+<li class="checklist-item"><input type="checkbox" data-check-id="22-production-scenarios-c1"><span>Error tracking with source maps and release tagging</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="22-production-scenarios-c2"><span>RUM for Web Vitals by page/release/device; alerts on regressions</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="22-production-scenarios-c3"><span>Performance budgets enforced in CI</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="22-production-scenarios-c4"><span>Error boundaries per major section; friendly fallbacks</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="22-production-scenarios-c5"><span>Chunk-load error handling; assets kept across releases</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="22-production-scenarios-c6"><span>Feature flags with safe defaults and kill switches</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="22-production-scenarios-c7"><span>CSP and security headers; no secrets in bundles; dependency scanning</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="22-production-scenarios-c8"><span>Accessibility checks (automated + manual keyboard/screen reader)</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="22-production-scenarios-c9"><span>Offline/slow network behavior tested; timeouts and retries</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="22-production-scenarios-c10"><span>Analytics with consent and PII scrubbing</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="22-production-scenarios-c11"><span>Rollback procedure tested</span>
+</li></ul>
+<h3 id="222-frontend-debugging-playbook-tools-and-how-to-use-them">22.2 Frontend debugging playbook (tools and how to use them)<a class="heading-anchor" href="#222-frontend-debugging-playbook-tools-and-how-to-use-them" aria-label="Link to section">#</a></h3>
+<p><strong>Step 0: reproduce and narrow down</strong></p>
+<ul>
+<li>Which users? (browser, OS, device, app version/release, country, logged in or not, feature flags, A/B variant)
+</li>
+<li>Since when? (deploy time, third-party change, backend change, browser update)
+</li>
+<li>Reproduce with the same conditions: DevTools device emulation, network throttling (&quot;Slow 4G&quot;), CPU throttling (4×-6×), same flags, same account data.
+</li>
+<li>Check error tracking (stack traces with source maps, breadcrumbs), session replays, RUM dashboards by release.
+</li></ul>
+<p><strong>Chrome DevTools panels and what each finds</strong></p>
+<div class="table-wrap"><table><thead><tr><th>Panel</th><th>Use it to find</th></tr></thead><tbody><tr><td><strong>Console</strong></td><td>Errors, warnings (hydration, React key warnings), <code>console.table</code> for data; &quot;Preserve log&quot; across navigations</td></tr><tr><td><strong>Elements</strong></td><td>DOM/CSS issues, computed styles, layout (Flexbox/Grid overlays), stacking context problems, event listeners on an element</td></tr><tr><td><strong>Sources</strong></td><td>Breakpoints (line, conditional, logpoints), DOM change breakpoints, XHR/fetch breakpoints, event listener breakpoints, &quot;pause on exceptions&quot;, local overrides to test a fix on production</td></tr><tr><td><strong>Network</strong></td><td>Slow/failed requests, waterfalls, wrong cache headers, large payloads, CORS errors, request initiator chain, blocking a request to test impact, throttling</td></tr><tr><td><strong>Performance</strong></td><td>Long tasks, layout thrashing (purple &quot;Layout&quot; with forced reflow warnings), expensive scripts, LCP/CLS/INP markers, frames dropped</td></tr><tr><td><strong>Performance insights / Lighthouse</strong></td><td>LCP element, render-blocking resources, CLS culprits, unused JS/CSS, accessibility issues</td></tr><tr><td><strong>Memory</strong></td><td>Heap snapshots (compare two snapshots to find growth), allocation timelines, <strong>detached DOM nodes</strong></td></tr><tr><td><strong>Application</strong></td><td>Storage (localStorage, IndexedDB, cookies with SameSite flags), service worker status (update, bypass, unregister), Cache Storage, bfcache eligibility</td></tr><tr><td><strong>Coverage</strong></td><td>Unused JS/CSS bytes on a page (code-splitting candidates)</td></tr><tr><td><strong>Rendering</strong> (drawer)</td><td>Paint flashing, layout shift regions, FPS meter, emulate <code>prefers-color-scheme</code>/reduced motion</td></tr><tr><td><strong>Performance monitor</strong></td><td>Live JS heap size, DOM node count, layouts per second</td></tr><tr><td><strong>Security</strong></td><td>Certificate and mixed content problems</td></tr></tbody></table></div>
+<p><strong>React-specific tools</strong></p>
+<ul>
+<li><strong>React DevTools Profiler:</strong> which components rendered, why (&quot;props changed&quot;, &quot;hooks changed&quot;), and how long they took; &quot;Highlight updates&quot; to see unnecessary re-renders.
+</li>
+<li><strong>Components tab:</strong> inspect props/state/hooks; find which context value changed.
+</li>
+<li><strong>why-did-you-render</strong> (development) to log avoidable re-renders.
+</li>
+<li><strong>TanStack Query Devtools / Redux DevTools:</strong> inspect cache keys, stale data, action history.
+</li></ul>
+<p><strong>Other tools:</strong> WebPageTest (filmstrips on real devices/networks), Lighthouse CI, bundle analyzer, BrowserStack/real devices, Safari Web Inspector for iOS (connect an iPhone to a Mac), <code>chrome://inspect</code> for Android WebViews.</p>
+<p><strong>Bisecting a regression:</strong> compare releases in RUM; <code>git bisect</code> across commits with a reproducible test; toggle feature flags; use Sources → Local overrides to test a hypothesis on production without deploying.</p>
+<h3 id="223-root-cause-stories-step-by-step-bug-solving">22.3 Root-cause stories (step-by-step bug solving)<a class="heading-anchor" href="#223-root-cause-stories-step-by-step-bug-solving" aria-label="Link to section">#</a></h3>
+<h4 id="story-1-checkout-button-does-nothing-for-3-of-users">Story 1: &quot;Checkout button does nothing&quot; for 3% of users<a class="heading-anchor" href="#story-1-checkout-button-does-nothing-for-3-of-users" aria-label="Link to section">#</a></h4>
+<ol>
+<li><strong>Signal:</strong> checkout conversion dropped; error tracker shows <code>TypeError: Cannot read properties of undefined (reading &#x27;map&#x27;)</code> on <code>PaymentOptions</code>, mostly Samsung Internet and Android WebView.
+</li>
+<li><strong>Breadcrumbs:</strong> the error happens right after <code>GET /payment-methods</code> returns 200.
+</li>
+<li><strong>Reproduce:</strong> with a test account in the same region, the response has <code>methods: null</code> instead of <code>[]</code> when the user has no saved cards (a backend change two days earlier).
+</li>
+<li><strong>Root cause:</strong> frontend assumed an array; no runtime validation; the error boundary was at the page level, so the whole checkout broke.
+</li>
+<li><strong>Fix:</strong> default to <code>[]</code> and validate the response with a schema; add an error boundary around payment options with a fallback; contract test for the API; backend restores <code>[]</code>.
+</li>
+<li><strong>Prevention:</strong> generated API types + runtime validation at the boundary; alerts on checkout error rate per release.
+</li></ol>
+<h4 id="story-2-dashboard-tab-crashes-after-an-hour">Story 2: Dashboard tab crashes after an hour<a class="heading-anchor" href="#story-2-dashboard-tab-crashes-after-an-hour" aria-label="Link to section">#</a></h4>
+<ol>
+<li><strong>Signal:</strong> &quot;Aw, Snap! Out of memory&quot; reports from users who keep the dashboard open all day.
+</li>
+<li><strong>Investigate:</strong> Performance monitor shows JS heap growing ~50 MB every 10 minutes; heap snapshot comparison shows thousands of chart instances and detached <code>&lt;canvas&gt;</code> nodes.
+</li>
+<li><strong>Root cause:</strong> auto-refresh re-mounted chart components every minute; the chart library instance was created in <code>useEffect</code> without <code>chart.destroy()</code> in the cleanup, and a <code>resize</code> listener was never removed.
+</li>
+<li><strong>Fix:</strong> cleanup function destroys the chart and removes listeners (<code>AbortController</code> signal for listeners); update data on the existing chart instead of re-mounting.
+</li>
+<li><strong>Prevention:</strong> long-session test in CI (open dashboard, simulate refreshes, assert heap growth below a threshold), lint rule for effects with subscriptions.
+</li></ol>
+<h4 id="story-3-search-page-typing-lag-inp-600-ms">Story 3: Search page typing lag (INP 600 ms)<a class="heading-anchor" href="#story-3-search-page-typing-lag-inp-600-ms" aria-label="Link to section">#</a></h4>
+<ol>
+<li><strong>Signal:</strong> RUM shows INP poor on <code>/search</code>, mostly mid-range Android.
+</li>
+<li><strong>Profile:</strong> Performance panel with 4× CPU throttling: each keystroke triggers a 400 ms task: filtering 5,000 results and re-rendering all rows.
+</li>
+<li><strong>Root cause:</strong> filter state updated synchronously on every keystroke; the list was not virtualized; each row recomputed a formatted price with <code>Intl.NumberFormat</code> created per row.
+</li>
+<li><strong>Fix:</strong> keep the input state urgent and wrap results filtering in <code>startTransition</code> (or <code>useDeferredValue</code>); virtualize the list; reuse a single <code>Intl.NumberFormat</code> instance; memoize rows.
+</li>
+<li><strong>Result:</strong> INP down to ~120 ms.
+</li></ol>
+<h4 id="story-4-infinite-network-requests-hammer-the-api">Story 4: Infinite network requests hammer the API<a class="heading-anchor" href="#story-4-infinite-network-requests-hammer-the-api" aria-label="Link to section">#</a></h4>
+<ol>
+<li><strong>Signal:</strong> backend sees one client sending <code>/api/profile</code> hundreds of times per minute; the page flickers.
+</li>
+<li><strong>Investigate:</strong> React Profiler shows <code>Profile</code> re-rendering continuously; effect deps include <code>filters</code>, an object created inline by the parent (<code>filters={{ active: true }}</code>).
+</li>
+<li><strong>Root cause:</strong> new object reference each render → effect runs → fetch → <code>setState</code> → parent re-renders → new object → loop.
+</li>
+<li><strong>Fix:</strong> memoize the object in the parent (<code>useMemo</code>) or depend on primitive values (<code>filters.active</code>); move fetching to a query library keyed by stable values.
+</li>
+<li><strong>Prevention:</strong> <code>react-hooks/exhaustive-deps</code> lint, server-side rate limiting to protect the API, client-side request dedupe.
+</li></ol>
+<h4 id="story-5-modal-appears-behind-the-header-only-on-the-product-page">Story 5: Modal appears behind the header only on the product page<a class="heading-anchor" href="#story-5-modal-appears-behind-the-header-only-on-the-product-page" aria-label="Link to section">#</a></h4>
+<ol>
+<li><strong>Investigate:</strong> Elements panel shows the modal inside a <code>.gallery</code> container with <code>transform: translateZ(0)</code> added for a smooth animation, creating a stacking context; the header (<code>position: sticky; z-index: 50</code>) sits in a higher context.
+</li>
+<li><strong>Fix:</strong> render the modal through a portal at <code>document.body</code> (or native <code>&lt;dialog&gt;</code>), define a global z-index scale.
+</li>
+<li><strong>Lesson:</strong> <code>z-index: 99999</code> cannot escape a parent stacking context.
+</li></ol>
+<h4 id="story-6-cls-jumped-from-005-to-028-after-adding-a-cookie-banner">Story 6: CLS jumped from 0.05 to 0.28 after adding a cookie banner<a class="heading-anchor" href="#story-6-cls-jumped-from-005-to-028-after-adding-a-cookie-banner" aria-label="Link to section">#</a></h4>
+<ol>
+<li><strong>Investigate:</strong> Rendering → Layout Shift Regions highlights the whole page moving down when the banner loads 1.5 s after first paint (third-party consent script).
+</li>
+<li><strong>Fix:</strong> render the banner as a fixed overlay at the bottom (no layout shift), or reserve its space from the first render; load the consent script early with <code>async</code>.
+</li></ol>
+<h4 id="story-7-hydration-errors-spike-after-enabling-ssr-on-the-profile-page">Story 7: Hydration errors spike after enabling SSR on the profile page<a class="heading-anchor" href="#story-7-hydration-errors-spike-after-enabling-ssr-on-the-profile-page" aria-label="Link to section">#</a></h4>
+<ol>
+<li><strong>Signal:</strong> console shows &quot;Text content does not match server-rendered HTML&quot;; error tracker counts thousands per hour.
+</li>
+<li><strong>Investigate:</strong> mismatching node is &quot;Joined 3 hours ago&quot;: server renders in UTC at request time, client renders seconds later in the user&#x27;s time zone.
+</li>
+<li><strong>Fix:</strong> render the absolute date on the server (<code>2025-03-10</code>) and switch to relative time after mount (<code>useEffect</code>), or pass the server timestamp to the client for the first render.
+</li>
+<li><strong>Prevention:</strong> avoid time/locale/random values during render; tests that compare server and client output.
+</li></ol>
+<h4 id="story-8-users-see-stale-cart-count-after-adding-items">Story 8: Users see stale cart count after adding items<a class="heading-anchor" href="#story-8-users-see-stale-cart-count-after-adding-items" aria-label="Link to section">#</a></h4>
+<ol>
+<li><strong>Investigate:</strong> React Query Devtools shows the mutation succeeded, but the <code>[&#x27;cart&#x27;]</code> query was never invalidated; the mutation invalidated <code>[&#x27;cart&#x27;, userId]</code> while the badge used <code>[&#x27;cart&#x27;]</code>.
+</li>
+<li><strong>Fix:</strong> a query key factory (<code>cartKeys.all</code>, <code>cartKeys.detail(id)</code>) used everywhere; invalidate by prefix; optimistic update of the badge.
+</li>
+<li><strong>Lesson:</strong> inconsistent cache keys cause &quot;stale data&quot; bugs.
+</li></ol>
+<h4 id="story-9-works-locally-broken-in-production-build">Story 9: Works locally, broken in production build<a class="heading-anchor" href="#story-9-works-locally-broken-in-production-build" aria-label="Link to section">#</a></h4>
+<ol>
+<li><strong>Signal:</strong> production shows <code>undefined</code> API URL; requests go to <code>/undefined/orders</code>.
+</li>
+<li><strong>Root cause:</strong> environment variable read at <strong>build time</strong> (<code>import.meta.env.VITE_API_URL</code>) was not set in the CI build job; locally it came from <code>.env</code>.
+</li>
+<li><strong>Fix:</strong> set the variable in CI, fail the build when required env vars are missing, or load runtime config (<code>/config.json</code>) at startup so one build works in all environments.
+</li>
+<li>Similar production-only bugs: code relying on <code>function.name</code> (changed by minification), dead-code elimination removing side-effectful imports (<code>sideEffects: false</code> mistakes), CSS order differing between dev and prod bundles.
+</li></ol>
+<h4 id="story-10-images-missing-for-some-iphone-users">Story 10: Images missing for some iPhone users<a class="heading-anchor" href="#story-10-images-missing-for-some-iphone-users" aria-label="Link to section">#</a></h4>
+<ol>
+<li><strong>Investigate:</strong> Network panel (Safari Web Inspector) shows AVIF images failing to decode on older iOS versions; <code>&lt;img src=&quot;x.avif&quot;&gt;</code> was used without fallback.
+</li>
+<li><strong>Fix:</strong> <code>&lt;picture&gt;</code> with AVIF → WebP → JPEG sources, or an image CDN that negotiates format by <code>Accept</code> header.
+</li></ol>
+<h4 id="story-11-scroll-feels-janky-on-mobile">Story 11: Scroll feels janky on mobile<a class="heading-anchor" href="#story-11-scroll-feels-janky-on-mobile" aria-label="Link to section">#</a></h4>
+<ol>
+<li><strong>Investigate:</strong> Performance panel shows long &quot;Event: touchstart&quot; handlers; console warns about non-passive listeners; a scroll handler calls <code>getBoundingClientRect()</code> on many elements (forced layouts).
+</li>
+<li><strong>Fix:</strong> passive listeners, replace scroll-position logic with IntersectionObserver, batch reads in <code>requestAnimationFrame</code>.
+</li></ol>
+<h4 id="story-12-the-site-is-slow-in-india-on-3g-but-fine-in-office-tests">Story 12: The site is slow in India on 3G but fine in office tests<a class="heading-anchor" href="#story-12-the-site-is-slow-in-india-on-3g-but-fine-in-office-tests" aria-label="Link to section">#</a></h4>
+<ol>
+<li><strong>Investigate:</strong> WebPageTest from Mumbai on a Moto G-class device and 3G: 2.1 MB of JS, LCP 9 s; 600 ms of TTFB from a US-only origin.
+</li>
+<li><strong>Fix:</strong> CDN with Indian PoPs and edge caching for HTML, route-based code splitting (main bundle 2.1 MB → 280 KB), image CDN with AVIF and proper sizes, defer third-party scripts, adaptive loading (lighter images on <code>effectiveType</code> &#x27;3g&#x27; or Save-Data).
+</li>
+<li><strong>Prevention:</strong> RUM segmented by country and device class; performance budgets.
+</li></ol>
+<h3 id="224-more-production-scenarios-quick-answers">22.4 More production scenarios (quick answers)<a class="heading-anchor" href="#224-more-production-scenarios-quick-answers" aria-label="Link to section">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>Scenario</th><th>Likely cause</th><th>Fix</th></tr></thead><tbody><tr><td>Duplicate orders from one click</td><td>Double submit, retry on timeout without idempotency</td><td>Disable while submitting, idempotency key, server dedupe</td></tr><tr><td>Toast/notification shows twice</td><td>Strict Mode double effects in dev, or two subscriptions</td><td>Effect cleanup, dedupe by event ID</td></tr><tr><td>&quot;ResizeObserver loop limit exceeded&quot; floods logs</td><td>Observer callback changes size synchronously</td><td>Ignore benign error in tracking, defer size changes with rAF</td></tr><tr><td>Fonts flash or text invisible for seconds</td><td><code>font-display: block</code>, slow font CDN</td><td><code>font-display: swap</code>/<code>optional</code>, preload, self-host, fallback metrics</td></tr><tr><td>Page blank in IE-like old WebView or with JS disabled</td><td>Pure CSR</td><td>SSR shell with critical content, <code>noscript</code> message</td></tr><tr><td>Dropdown clipped inside a card</td><td><code>overflow: hidden</code> on ancestor</td><td>Portal + Floating UI positioning</td></tr><tr><td>Feature flag flicker (old UI then new UI)</td><td>Flags fetched after first render</td><td>Bootstrap flags in HTML/SSR, render skeleton until flags load</td></tr><tr><td>Analytics numbers doubled</td><td>bfcache restore or duplicated tag</td><td>Event IDs, dedupe, guard against double initialization</td></tr><tr><td>WebSocket reconnect storm after a server deploy</td><td>All clients reconnect immediately</td><td>Exponential backoff with jitter, server-side connection rate limit</td></tr><tr><td>Users stuck on old version for weeks</td><td>Service worker cache-first HTML, no update flow</td><td>Network-first HTML, update prompt, versioned caches</td></tr><tr><td>Upload fails for large files on mobile</td><td>Single request times out, app backgrounded</td><td>Chunked resumable uploads, persist progress, retry per chunk</td></tr><tr><td>Copy-paste from Word breaks the editor layout</td><td>Unsanitized pasted HTML/styles</td><td>Paste handler converts to the document model, strips styles</td></tr><tr><td>Search box results flicker between old and new</td><td>Out-of-order responses</td><td>Cancel stale requests, ignore outdated responses</td></tr><tr><td>Screen reader users cannot close the modal</td><td>No focus trap/Escape/close label</td><td>Proper dialog pattern (20.3)</td></tr><tr><td>Payments popup blocked</td><td><code>window.open</code> not triggered directly by a user gesture</td><td>Open the window synchronously in the click handler, then navigate it, or use redirects</td></tr></tbody></table></div>
+<hr>
+          <footer class="chapter-footer">
+            <div class="complete-row">
+              <span>Finished revising this chapter? Track your progress across the guide.</span>
+              <button class="complete-btn" id="complete-chapter-btn" type="button">○ Mark chapter complete</button>
+            </div>
+            <div class="prev-next"><a class="pn-card prev" href="21-full-application-designs.html"><span class="pn-label">← Previous</span><span class="pn-title">21. Full application designs</span></a><a class="pn-card next" href="23-technology-decision-guide.html"><span class="pn-label">Next →</span><span class="pn-title">23. Technology decision guide</span></a></div>
+          </footer>
+        </article>
+        <aside class="toc" aria-label="On this page"><div class="toc-title">On this page</div><a href="#scenario-1-lcp-regressed-from-21-s-to-45-s-after-a-release" class="toc-h4">Scenario 1: LCP regressed from 2.1 s to 4.5 s after a release</a>
+<a href="#scenario-2-poor-inp-users-say-buttons-feel-laggy" class="toc-h4">Scenario 2: Poor INP; users say buttons feel laggy</a>
+<a href="#scenario-3-white-screen-loading-chunk-failed-errors-after-deploy" class="toc-h4">Scenario 3: White screen / &quot;Loading chunk failed&quot; errors after deploy</a>
+<a href="#scenario-4-layout-shifts-cls-03-on-article-pages" class="toc-h4">Scenario 4: Layout shifts (CLS 0.3) on article pages</a>
+<a href="#scenario-5-memory-grows-in-a-long-running-spa-until-the-tab-crashes" class="toc-h4">Scenario 5: Memory grows in a long-running SPA until the tab crashes</a>
+<a href="#scenario-6-search-shows-results-for-an-old-query-race-condition" class="toc-h4">Scenario 6: Search shows results for an old query (race condition)</a>
+<a href="#scenario-7-infinite-re-render-loop-freezes-the-page" class="toc-h4">Scenario 7: Infinite re-render loop freezes the page</a>
+<a href="#scenario-8-third-party-script-chat-widget-ab-tool-ads-slows-the-site" class="toc-h4">Scenario 8: Third-party script (chat widget, A/B tool, ads) slows the site</a>
+<a href="#scenario-9-users-report-stale-ui-after-a-fix-was-deployed-service-worker-caching" class="toc-h4">Scenario 9: Users report stale UI after a fix was deployed (service worker caching)</a>
+<a href="#scenario-10-hydration-mismatch-errors-and-flicker-on-ssr-pages" class="toc-h4">Scenario 10: Hydration mismatch errors and flicker on SSR pages</a>
+<a href="#scenario-11-seo-traffic-dropped-after-migrating-to-a-client-rendered-spa" class="toc-h4">Scenario 11: SEO traffic dropped after migrating to a client-rendered SPA</a>
+<a href="#scenario-12-feature-works-in-chrome-but-breaks-in-safari" class="toc-h4">Scenario 12: Feature works in Chrome but breaks in Safari</a>
+<a href="#scenario-13-localstorage-quotaexceedederror-crashes-the-app" class="toc-h4">Scenario 13: localStorage QuotaExceededError crashes the app</a>
+<a href="#scenario-14-api-is-slow-3-5-s-users-see-spinners-and-leave" class="toc-h4">Scenario 14: API is slow (3-5 s), users see spinners and leave</a>
+<a href="#scenario-15-users-get-logged-out-randomly-or-see-401-loops" class="toc-h4">Scenario 15: Users get logged out randomly or see 401 loops</a>
+<a href="#scenario-16-xss-vulnerability-reported-in-comments" class="toc-h4">Scenario 16: XSS vulnerability reported in comments</a>
+<a href="#scenario-17-large-list-10000-rows-makes-the-page-freeze" class="toc-h4">Scenario 17: Large list (10,000 rows) makes the page freeze</a>
+<a href="#scenario-18-wrong-prices-shown-after-a-feature-flag-change" class="toc-h4">Scenario 18: Wrong prices shown after a feature flag change</a>
+<a href="#scenario-19-cors-errors-after-moving-the-api-to-a-new-domain" class="toc-h4">Scenario 19: CORS errors after moving the API to a new domain</a>
+<a href="#scenario-20-dates-show-a-day-off-for-some-users" class="toc-h4">Scenario 20: Dates show a day off for some users</a>
+<a href="#scenario-21-old-app-version-open-tab-for-days-breaks-after-a-backend-api-change" class="toc-h4">Scenario 21: Old app version (open tab for days) breaks after a backend API change</a>
+<a href="#scenario-22-cdn-outage-takes-down-the-frontend" class="toc-h4">Scenario 22: CDN outage takes down the frontend</a>
+<a href="#221-production-readiness-checklist-frontend" class="">22.1 Production readiness checklist (frontend)</a>
+<a href="#222-frontend-debugging-playbook-tools-and-how-to-use-them" class="">22.2 Frontend debugging playbook (tools and how to use them)</a>
+<a href="#223-root-cause-stories-step-by-step-bug-solving" class="">22.3 Root-cause stories (step-by-step bug solving)</a>
+<a href="#story-1-checkout-button-does-nothing-for-3-of-users" class="toc-h4">Story 1: &quot;Checkout button does nothing&quot; for 3% of users</a>
+<a href="#story-2-dashboard-tab-crashes-after-an-hour" class="toc-h4">Story 2: Dashboard tab crashes after an hour</a>
+<a href="#story-3-search-page-typing-lag-inp-600-ms" class="toc-h4">Story 3: Search page typing lag (INP 600 ms)</a>
+<a href="#story-4-infinite-network-requests-hammer-the-api" class="toc-h4">Story 4: Infinite network requests hammer the API</a>
+<a href="#story-5-modal-appears-behind-the-header-only-on-the-product-page" class="toc-h4">Story 5: Modal appears behind the header only on the product page</a>
+<a href="#story-6-cls-jumped-from-005-to-028-after-adding-a-cookie-banner" class="toc-h4">Story 6: CLS jumped from 0.05 to 0.28 after adding a cookie banner</a>
+<a href="#story-7-hydration-errors-spike-after-enabling-ssr-on-the-profile-page" class="toc-h4">Story 7: Hydration errors spike after enabling SSR on the profile page</a>
+<a href="#story-8-users-see-stale-cart-count-after-adding-items" class="toc-h4">Story 8: Users see stale cart count after adding items</a>
+<a href="#story-9-works-locally-broken-in-production-build" class="toc-h4">Story 9: Works locally, broken in production build</a>
+<a href="#story-10-images-missing-for-some-iphone-users" class="toc-h4">Story 10: Images missing for some iPhone users</a>
+<a href="#story-11-scroll-feels-janky-on-mobile" class="toc-h4">Story 11: Scroll feels janky on mobile</a>
+<a href="#story-12-the-site-is-slow-in-india-on-3g-but-fine-in-office-tests" class="toc-h4">Story 12: The site is slow in India on 3G but fine in office tests</a>
+<a href="#224-more-production-scenarios-quick-answers" class="">22.4 More production scenarios (quick answers)</a></aside>
+        
+    </main>
+  </div>
+
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/nav.js"></script>
+  <script src="../assets/diagrams.js"></script>
+</body>
+</html>

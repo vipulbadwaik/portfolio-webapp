@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>6. Application architecture — Frontend System Design Guide</title>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <script>
+    (function(){
+      var t = localStorage.getItem('fe-sd-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+</head>
+<body data-chapter="06-application-architecture">
+  <div class="reading-progress" id="reading-progress"></div>
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Toggle menu">☰</button>
+    <a class="topbar-brand" href="../index.html">
+      <span class="brand-badge">FE</span>
+      <span>Frontend System Design · SDE-2</span>
+    </a>
+    <div class="topbar-spacer"></div>
+    <button class="search-trigger js-open-search" type="button" aria-label="Search chapters and diagrams">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Search chapters &amp; diagrams...</span>
+      <kbd>/</kbd>
+    </button>
+    <button class="icon-btn" id="theme-toggle" type="button">🌙 Dark</button>
+  </header>
+
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+  <div class="shell">
+    <nav class="sidebar" id="sidebar" aria-label="Chapters"></nav>
+    <main class="main">
+      
+        <article class="article">
+          <div class="chapter-meta">
+            <span class="pill">Chapter 6 of 29</span>
+            <span class="pill pill-muted">Architecture, State &amp; Data</span>
+            <span class="pill pill-muted">⏱ 8 min read</span>
+            <span class="pill pill-success">⚡ 1 animated diagram</span>
+          </div>
+          <h1>6. Application architecture</h1>
+          <h3 id="61-spa-vs-mpa">6.1 SPA vs MPA<a class="heading-anchor" href="#61-spa-vs-mpa" aria-label="Link to section">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th></th><th>SPA (single-page app)</th><th>MPA (multi-page app)</th></tr></thead><tbody><tr><td>Navigation</td><td>Client-side routing, no full reload</td><td>Full page load per navigation</td></tr><tr><td>Feel</td><td>App-like, fast transitions after load</td><td>Simpler, each page independent</td></tr><tr><td>Initial load</td><td>Heavier JS</td><td>Lighter per page</td></tr><tr><td>SEO</td><td>Needs SSR/prerendering</td><td>Natural</td></tr><tr><td>Use</td><td>Dashboards, editors, chat, email clients</td><td>Content sites, e-commerce (often hybrid now)</td></tr></tbody></table></div>
+<p>Modern frameworks (Next.js, Remix, Nuxt) blur this: server-rendered first load + client navigation afterwards.</p>
+<h3 id="62-component-architecture">6.2 Component architecture<a class="heading-anchor" href="#62-component-architecture" aria-label="Link to section">#</a></h3>
+<ul>
+<li><strong>Composition:</strong> small components composed into larger ones; pass children and render props instead of building giant configurable components.
+</li>
+<li><strong>Presentational vs container:</strong> UI components that only render props vs components that fetch data and manage state (today usually hooks: <code>useProducts()</code> + <code>&lt;ProductList products=... /&gt;</code>).
+</li>
+<li><strong>Custom hooks</strong> for reusable logic (<code>useDebounce</code>, <code>useInfiniteScroll</code>, <code>useOnlineStatus</code>).
+</li>
+<li><strong>Compound components:</strong> a parent shares state with children through context (<code>&lt;Tabs&gt;&lt;Tabs.List/&gt;&lt;Tabs.Panel/&gt;&lt;/Tabs&gt;</code>), giving flexible markup with built-in behavior.
+</li>
+<li><strong>Controlled vs uncontrolled components:</strong> controlled = parent owns the value via props (<code>value</code> + <code>onChange</code>); uncontrolled = component keeps its own state (<code>defaultValue</code>, refs). Libraries often support both.
+</li>
+<li><strong>Headless components:</strong> logic and accessibility without styles (Radix, React Aria, Headless UI, TanStack Table), styled by the app.
+</li>
+<li><strong>Atomic design:</strong> atoms (button) → molecules (search field) → organisms (header) → templates → pages.
+</li></ul>
+<p><strong>Component API design (asked in component rounds)</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">tsx</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">type</span> AutocompleteProps&lt;T&gt; = {
+  fetchSuggestions: (query: string, signal: AbortSignal) =&gt; Promise&lt;T[]&gt;;  <span class="tok-cm">// data source injected</span>
+  renderItem?: (item: T, highlighted: boolean) =&gt; React.ReactNode;        <span class="tok-cm">// custom rendering</span>
+  getItemKey: (item: T) =&gt; string;
+  onSelect: (item: T) =&gt; <span class="tok-kw">void</span>;
+  debounceMs?: number;          <span class="tok-cm">// default 250</span>
+  minChars?: number;            <span class="tok-cm">// default 1</span>
+  placeholder?: string;
+  value?: string;               <span class="tok-cm">// controlled mode</span>
+  onChange?: (value: string) =&gt; <span class="tok-kw">void</span>;
+};</code></pre></div>
+<p>Principles: sensible defaults, inject behavior (functions) rather than hard-coding endpoints, support controlled and uncontrolled use, expose render customization, keep accessibility built in.</p>
+<h3 id="63-folder-structure-feature-based">6.3 Folder structure (feature-based)<a class="heading-anchor" href="#63-folder-structure-feature-based" aria-label="Link to section">#</a></h3>
+<div class="diagram-mount" data-spec="{&quot;type&quot;: &quot;arch&quot;, &quot;title&quot;: &quot;Feature-Based Frontend Folder Architecture&quot;, &quot;nodeW&quot;: 182, &quot;colGap&quot;: 56, &quot;rowGap&quot;: 44, &quot;nodes&quot;: [{&quot;id&quot;: &quot;app&quot;, &quot;label&quot;: &quot;src/app/&quot;, &quot;sub&quot;: &quot;Routing, providers, layout&quot;, &quot;role&quot;: &quot;edge&quot;, &quot;col&quot;: 0, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;feat&quot;, &quot;label&quot;: &quot;src/features/&quot;, &quot;sub&quot;: &quot;feed/ · chat/ · profile/&quot;, &quot;role&quot;: &quot;service&quot;, &quot;col&quot;: 1, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;fin&quot;, &quot;label&quot;: &quot;Inside a Feature&quot;, &quot;sub&quot;: &quot;components, hooks, api, store, tests&quot;, &quot;role&quot;: &quot;worker&quot;, &quot;col&quot;: 2, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;ui&quot;, &quot;label&quot;: &quot;shared/ui/&quot;, &quot;sub&quot;: &quot;Design system (Button, Modal)&quot;, &quot;role&quot;: &quot;client&quot;, &quot;col&quot;: 1, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;lib&quot;, &quot;label&quot;: &quot;shared/lib/ &amp; hooks/&quot;, &quot;sub&quot;: &quot;HTTP client, utils, analytics&quot;, &quot;role&quot;: &quot;db&quot;, &quot;col&quot;: 2, &quot;row&quot;: 1}], &quot;edges&quot;: [{&quot;from&quot;: &quot;app&quot;, &quot;to&quot;: &quot;feat&quot;, &quot;label&quot;: &quot;routes&quot;}, {&quot;from&quot;: &quot;feat&quot;, &quot;to&quot;: &quot;fin&quot;}, {&quot;from&quot;: &quot;feat&quot;, &quot;to&quot;: &quot;ui&quot;, &quot;label&quot;: &quot;uses&quot;}, {&quot;from&quot;: &quot;fin&quot;, &quot;to&quot;: &quot;lib&quot;, &quot;label&quot;: &quot;uses&quot;}], &quot;steps&quot;: [{&quot;nodes&quot;: [&quot;app&quot;, &quot;feat&quot;], &quot;edges&quot;: [0], &quot;text&quot;: &quot;app/ owns global routing, providers, and page shells, composing feature modules.&quot;}, {&quot;nodes&quot;: [&quot;feat&quot;, &quot;fin&quot;], &quot;edges&quot;: [1], &quot;text&quot;: &quot;Each feature keeps its own components, hooks, API calls, state, types, and tests co-located.&quot;}, {&quot;nodes&quot;: [&quot;ui&quot;, &quot;lib&quot;], &quot;edges&quot;: [2, 3], &quot;text&quot;: &quot;Only truly cross-cutting primitives (design system, HTTP client, utilities) live in shared/.&quot;}]}" data-ascii="src/
+  app/            routing, providers, layout
+  features/
+    feed/         components/, hooks/, api.ts, store.ts, types.ts, feed.test.tsx
+    chat/
+    profile/
+  shared/
+    ui/           design-system components (Button, Modal)
+    lib/          http client, date utils, analytics
+    hooks/
+  assets/"></div>
+<p>Feature-based folders keep related code together and make code splitting and ownership by team easier than &quot;components/ containers/ reducers/&quot; by type.</p>
+<h3 id="64-design-systems">6.4 Design systems<a class="heading-anchor" href="#64-design-systems" aria-label="Link to section">#</a></h3>
+<ul>
+<li>Shared tokens (colors, spacing, typography), accessible components, documentation (Storybook), versioning.
+</li>
+<li>Benefits: consistency, speed, accessibility built in once.
+</li>
+<li>Ship as a package in a monorepo or a private npm registry; use semantic versioning and codemods for breaking changes.
+</li></ul>
+<h3 id="65-monorepos">6.5 Monorepos<a class="heading-anchor" href="#65-monorepos" aria-label="Link to section">#</a></h3>
+<ul>
+<li>One repository with many apps and packages (Nx, Turborepo, pnpm workspaces).
+</li>
+<li>Pros: shared code, atomic changes across packages, consistent tooling.
+</li>
+<li>Cons: need build caching and affected-only CI to stay fast.
+</li></ul>
+<h3 id="66-micro-frontends">6.6 Micro-frontends<a class="heading-anchor" href="#66-micro-frontends" aria-label="Link to section">#</a></h3>
+<p>Split a large frontend into independently built and deployed pieces owned by different teams.</p>
+<div class="table-wrap"><table><thead><tr><th>Approach</th><th>How</th><th>Pros</th><th>Cons</th></tr></thead><tbody><tr><td>Build-time packages</td><td>Each part is an npm package composed at build</td><td>Simple, type-safe</td><td>Not independently deployable</td></tr><tr><td><strong>Module Federation</strong> (webpack/Rspack/Vite plugins)</td><td>Host loads remote bundles at runtime, sharing React etc.</td><td>Independent deploys, shared deps</td><td>Version coordination, runtime failures</td></tr><tr><td>iframes</td><td>Each part in its own iframe</td><td>Strong isolation</td><td>Poor UX integration, performance, a11y, communication via postMessage</td></tr><tr><td>Web Components</td><td>Framework-agnostic custom elements</td><td>Interop across frameworks</td><td>Styling/SSR complexity</td></tr><tr><td>Route-based split (reverse proxy)</td><td><code>/checkout</code> served by one app, <code>/account</code> by another</td><td>Simplest, independent</td><td>Full reload between apps, duplicated shells</td></tr></tbody></table></div>
+<p><strong>Use micro-frontends when:</strong> many teams (10+) on one product need independent release cycles. <strong>Avoid</strong> for small teams; the overhead (shared dependencies, consistent design, performance) is real.</p>
+<h3 id="67-architecture-interview-questions">6.7 Architecture interview questions<a class="heading-anchor" href="#67-architecture-interview-questions" aria-label="Link to section">#</a></h3>
+<p><strong>Q1. How would you structure a large React app for 5 teams?</strong> Feature-based modules with clear public APIs, a shared design system package, a monorepo with build caching, code ownership per feature, lazy-loaded routes per feature; consider micro-frontends only if teams need independent deploys.</p>
+<p><strong>Q2. Controlled vs uncontrolled components?</strong> Controlled: the parent owns the value through props, good for validation and syncing. Uncontrolled: the component owns its state, simpler for basic forms. Good reusable components support both.</p>
+<p><strong>Q3. What are the downsides of micro-frontends?</strong> Duplicate dependencies and bigger bundles, inconsistent UX, cross-app communication complexity, version skew of shared libraries, harder testing and performance tuning.</p>
+<p><strong>Q4. What is a headless component?</strong> A component that provides behavior, state, and accessibility but no styling, so teams can apply their own design.</p>
+<h3 id="68-routing-in-depth">6.8 Routing in depth<a class="heading-anchor" href="#68-routing-in-depth" aria-label="Link to section">#</a></h3>
+<p><strong>Client-side routing basics:</strong> the History API (<code>pushState</code>, <code>popstate</code>) changes the URL without a reload; the router maps URLs to components; the server must return the app&#x27;s <code>index.html</code> for unknown paths (SPA fallback) or render them (SSR).</p>
+<p><strong>Features to design for</strong></p>
+<div class="table-wrap"><table><thead><tr><th>Feature</th><th>How</th></tr></thead><tbody><tr><td>Nested routes and layouts</td><td>Parent layout stays mounted (<code>/settings</code> layout with <code>/settings/profile</code>, <code>/settings/billing</code> children)</td></tr><tr><td>Route-based code splitting</td><td>Each route lazy-loads its chunk; prefetch on link hover/viewport</td></tr><tr><td>Data loading per route</td><td>Route loaders fetch in parallel before rendering (avoid waterfalls); show pending UI</td></tr><tr><td>Protected routes</td><td>Guard checks auth before rendering; redirect to <code>/login?next=/orders</code></td></tr><tr><td>Role-based routes</td><td>Hide links and block routes by permission (server must still enforce)</td></tr><tr><td>404 and error routes</td><td>Catch-all route; error element per route segment</td></tr><tr><td>Scroll restoration</td><td>Restore scroll position on Back; scroll to top on new navigation; focus management for screen readers</td></tr><tr><td>Query params as state</td><td>Filters, sorting, pagination in <code>?</code> params; update with <code>replace</code> for frequent changes</td></tr><tr><td>Modal routes</td><td><code>/photos/123</code> opens as a modal over the grid when navigated from it, as a full page when opened directly</td></tr><tr><td>Unsaved changes</td><td>Block navigation with a confirm dialog when a form is dirty</td></tr><tr><td>Deep links</td><td>Every important state has a URL</td></tr></tbody></table></div>
+<p><strong>Protected route example</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">tsx</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">function</span> RequireAuth({ children, permission }: { children: React.ReactNode; permission?: string }) {
+  <span class="tok-kw">const</span> { user, status } = useSession();
+  <span class="tok-kw">const</span> location = useLocation();
+  <span class="tok-kw">if</span> (status === <span class="tok-str">&#x27;loading&#x27;</span>) <span class="tok-kw">return</span> &lt;FullPageSpinner /&gt;;
+  <span class="tok-kw">if</span> (!user) <span class="tok-kw">return</span> &lt;Navigate to={<span class="tok-str">`/login?next=${encodeURIComponent(location.pathname + location.search)}`</span>} replace /&gt;;
+  <span class="tok-kw">if</span> (permission &amp;&amp; !user.permissions.includes(permission)) <span class="tok-kw">return</span> &lt;Forbidden /&gt;;
+  <span class="tok-kw">return</span> &lt;&gt;{children}&lt;/&gt;;
+}</code></pre></div>
+<p><strong>Security note:</strong> client-side guards are UX only; the API must enforce authorization. Validate <code>next</code> redirects to prevent open redirects (only allow same-origin relative paths).</p>
+<p><strong>Accessibility on navigation:</strong> move focus to the new page&#x27;s main heading (or a skip target) and update <code>document.title</code>, because screen readers do not notice SPA navigations otherwise.</p>
+<p><strong>Production routing bugs</strong></p>
+<ul>
+<li>Refreshing <code>/orders/123</code> returns a 404 from the CDN → missing SPA fallback rewrite to <code>index.html</code>.
+</li>
+<li>Back button skips pages → <code>replace</code> used for real navigations, or <code>push</code> on every keystroke in a search box filling history.
+</li>
+<li>Scroll jumps to top when returning to a list → restore scroll and keep cached data.
+</li>
+<li>Login redirect loop → the guard runs before the session is loaded (treat &quot;loading&quot; separately).
+</li></ul>
+<h3 id="69-css-architecture-theming-and-layout-bugs">6.9 CSS architecture, theming, and layout bugs<a class="heading-anchor" href="#69-css-architecture-theming-and-layout-bugs" aria-label="Link to section">#</a></h3>
+<p><strong>Cascade and specificity:</strong> inline styles &gt; IDs &gt; classes/attributes/pseudo-classes &gt; elements; later rules win when specificity is equal; <code>!important</code> overrides (avoid it). <strong>Cascade layers</strong> (<code>@layer reset, base, components, utilities;</code>) let you control order explicitly, which is useful when mixing a design system and app styles.</p>
+<p><strong>Approaches:</strong> BEM naming, CSS Modules (scoped class names), utility-first (Tailwind), CSS-in-JS, zero-runtime CSS-in-JS (see 23.4). Pick one primary approach per codebase.</p>
+<p><strong>Design tokens and theming (dark mode)</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">css</span><button class="copy-btn" type="button">Copy</button></div><pre><code>:root {
+  --color-bg: #ffffff; --color-text: #<span class="tok-num">111827</span>; --color-primary: #2563eb; --radius-md: 8px; --space-<span class="tok-num">4</span>: 1rem;
+}
+[data-theme=<span class="tok-str">&#x27;dark&#x27;</span>] { --color-bg: #0b1220; --color-text: #e5e7eb; --color-primary: #60a5fa; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme=<span class="tok-str">&#x27;light&#x27;</span>]) { --color-bg: #0b1220; --color-text: #e5e7eb; } }
+body { background: var(--color-bg); color: var(--color-text); }</code></pre></div>
+<ul>
+<li>Respect <code>prefers-color-scheme</code> by default, allow manual override (persist in localStorage/cookie).
+</li>
+<li><strong>Avoid the flash of the wrong theme:</strong> set <code>data-theme</code> with a tiny inline script in <code>&lt;head&gt;</code> before CSS renders (or read a cookie on the server during SSR).
+</li>
+<li>Check contrast in both themes; images and charts may need theme-aware variants.
+</li></ul>
+<p><strong>Stacking contexts and z-index (classic production bug)</strong></p>
+<ul>
+<li><code>z-index</code> only competes <strong>within the same stacking context</strong>. A new stacking context is created by <code>position</code> + <code>z-index</code>, <code>opacity &lt; 1</code>, <code>transform</code>, <code>filter</code>, <code>will-change</code>, <code>isolation: isolate</code>, <code>position: fixed/sticky</code>, and others.
+</li>
+<li><strong>Bug:</strong> a modal with <code>z-index: 9999</code> still appears behind the sticky header, because the modal is inside a card with <code>transform: translateZ(0)</code> (its own stacking context with a lower layer).
+</li>
+<li><strong>Fix:</strong> render overlays (modals, dropdowns, tooltips, toasts) in a <strong>portal</strong> at the end of <code>&lt;body&gt;</code> (or use the native <code>&lt;dialog&gt;</code>/Popover API, which renders in the top layer), and define a z-index scale in tokens (<code>--z-dropdown: 1000; --z-modal: 1100; --z-toast: 1200</code>).
+</li>
+<li>Similar bug: dropdown clipped by a parent with <code>overflow: hidden</code>. Same fix: portal + positioning library (Floating UI).
+</li></ul>
+<p><strong>Layout tools:</strong> Flexbox for one-dimensional layouts, Grid for two-dimensional layouts, container queries for component-level responsiveness, <code>aspect-ratio</code> for media boxes, logical properties for RTL, <code>gap</code> instead of margins between children.</p>
+<p><strong>CSS performance:</strong> avoid huge selectors on large DOMs, avoid animating layout properties, use <code>contain</code>/<code>content-visibility</code> for off-screen sections, keep CSS for the first view small (critical CSS).</p>
+<h3 id="610-typescript-and-type-safe-contracts-in-large-frontends">6.10 TypeScript and type-safe contracts in large frontends<a class="heading-anchor" href="#610-typescript-and-type-safe-contracts-in-large-frontends" aria-label="Link to section">#</a></h3>
+<ul>
+<li><strong>Generate types from API schemas</strong> (OpenAPI → <code>openapi-typescript</code>/Orval; GraphQL → GraphQL Code Generator) so backend changes break the build instead of production.
+</li>
+<li><strong>Validate at runtime at the boundary</strong> (Zod) for untrusted data (third-party APIs, localStorage), because TypeScript types disappear at runtime.
+</li>
+<li><strong>Discriminated unions</strong> for UI states (<code>{status:&#x27;error&#x27;, error}</code>), exhaustive <code>switch</code> with <code>never</code> checks.
+</li>
+<li>Strict mode (<code>strict: true</code>, <code>noUncheckedIndexedAccess</code>) catches null bugs.
+</li>
+<li>Shared types package in a monorepo for frontend and BFF.
+</li></ul>
+<p><strong>Production bug example:</strong> backend renamed <code>price</code> to <code>priceMinor</code>; the frontend showed <code>NaN</code> for a day. Fix: generated client types + contract tests in CI + runtime validation with a clear error and fallback UI.</p>
+<hr>
+          <footer class="chapter-footer">
+            <div class="complete-row">
+              <span>Finished revising this chapter? Track your progress across the guide.</span>
+              <button class="complete-btn" id="complete-chapter-btn" type="button">○ Mark chapter complete</button>
+            </div>
+            <div class="prev-next"><a class="pn-card prev" href="05-rendering-strategies.html"><span class="pn-label">← Previous</span><span class="pn-title">5. Rendering strategies</span></a><a class="pn-card next" href="07-state-management.html"><span class="pn-label">Next →</span><span class="pn-title">7. State management</span></a></div>
+          </footer>
+        </article>
+        <aside class="toc" aria-label="On this page"><div class="toc-title">On this page</div><a href="#61-spa-vs-mpa" class="">6.1 SPA vs MPA</a>
+<a href="#62-component-architecture" class="">6.2 Component architecture</a>
+<a href="#63-folder-structure-feature-based" class="">6.3 Folder structure (feature-based)</a>
+<a href="#64-design-systems" class="">6.4 Design systems</a>
+<a href="#65-monorepos" class="">6.5 Monorepos</a>
+<a href="#66-micro-frontends" class="">6.6 Micro-frontends</a>
+<a href="#67-architecture-interview-questions" class="">6.7 Architecture interview questions</a>
+<a href="#68-routing-in-depth" class="">6.8 Routing in depth</a>
+<a href="#69-css-architecture-theming-and-layout-bugs" class="">6.9 CSS architecture, theming, and layout bugs</a>
+<a href="#610-typescript-and-type-safe-contracts-in-large-frontends" class="">6.10 TypeScript and type-safe contracts in large frontends</a></aside>
+        
+    </main>
+  </div>
+
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/nav.js"></script>
+  <script src="../assets/diagrams.js"></script>
+</body>
+</html>

@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>26. 5-week study schedule — Frontend System Design Guide</title>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <script>
+    (function(){
+      var t = localStorage.getItem('fe-sd-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+</head>
+<body data-chapter="26-5-week-study-schedule">
+  <div class="reading-progress" id="reading-progress"></div>
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Toggle menu">☰</button>
+    <a class="topbar-brand" href="../index.html">
+      <span class="brand-badge">FE</span>
+      <span>Frontend System Design · SDE-2</span>
+    </a>
+    <div class="topbar-spacer"></div>
+    <button class="search-trigger js-open-search" type="button" aria-label="Search chapters and diagrams">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Search chapters &amp; diagrams...</span>
+      <kbd>/</kbd>
+    </button>
+    <button class="icon-btn" id="theme-toggle" type="button">🌙 Dark</button>
+  </header>
+
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+  <div class="shell">
+    <nav class="sidebar" id="sidebar" aria-label="Chapters"></nav>
+    <main class="main">
+      
+        <article class="article">
+          <div class="chapter-meta">
+            <span class="pill">Chapter 26 of 29</span>
+            <span class="pill pill-muted">Decision Guide &amp; Prep</span>
+            <span class="pill pill-muted">⏱ 3 min read</span>
+            
+          </div>
+          <h1>26. 5-week schedule</h1>
+          <h3 id="week-1-browser-and-fundamentals">Week 1: Browser and fundamentals<a class="heading-anchor" href="#week-1-browser-and-fundamentals" aria-label="Link to section">#</a></h3>
+<ul>
+<li class="checklist-item"><input type="checkbox" data-check-id="26-5-week-study-schedule-c1"><span>Day 1: Framework (section 2), browser rendering and event loop (3)</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="26-5-week-study-schedule-c2"><span>Day 2: Networking for frontend (4)</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="26-5-week-study-schedule-c3"><span>Day 3: Rendering strategies (5); build a tiny SSR vs CSR comparison</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="26-5-week-study-schedule-c4"><span>Day 4: Architecture (6)</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="26-5-week-study-schedule-c5"><span>Day 5: State management (7)</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="26-5-week-study-schedule-c6"><span>Day 6: Data fetching and API layer (8), real-time (9)</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="26-5-week-study-schedule-c7"><span>Day 7: Review; answer section 3-9 questions out loud</span>
+</li></ul>
+<h3 id="week-2-performance-storage-security">Week 2: Performance, storage, security<a class="heading-anchor" href="#week-2-performance-storage-security" aria-label="Link to section">#</a></h3>
+<ul>
+<li class="checklist-item"><input type="checkbox" data-check-id="26-5-week-study-schedule-c8"><span>Day 1-2: Performance (10); profile a real app with DevTools and Lighthouse</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="26-5-week-study-schedule-c9"><span>Day 3: Caching, storage, offline, PWA (11); write a small service worker</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="26-5-week-study-schedule-c10"><span>Day 4: Security (12)</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="26-5-week-study-schedule-c11"><span>Day 5: Accessibility (13); test a page with keyboard and VoiceOver/NVDA</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="26-5-week-study-schedule-c12"><span>Day 6: i18n (14), testing (15)</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="26-5-week-study-schedule-c13"><span>Day 7: Build/deploy (16), observability (17), responsive (18)</span>
+</li></ul>
+<h3 id="week-3-javascriptreact-internals-and-components">Week 3: JavaScript/React internals and components<a class="heading-anchor" href="#week-3-javascriptreact-internals-and-components" aria-label="Link to section">#</a></h3>
+<ul>
+<li class="checklist-item"><input type="checkbox" data-check-id="26-5-week-study-schedule-c14"><span>Day 1: JS and React internals (19); implement debounce, throttle, Promise.all, event emitter, memoize</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="26-5-week-study-schedule-c15"><span>Day 2: Autocomplete (20.1), build it</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="26-5-week-study-schedule-c16"><span>Day 3: Carousel (20.2) and modal (20.3)</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="26-5-week-study-schedule-c17"><span>Day 4: Data table (20.4) and toast system (20.5)</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="26-5-week-study-schedule-c18"><span>Day 5: File uploader (20.6) and infinite feed (20.7)</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="26-5-week-study-schedule-c19"><span>Day 6: Multi-step form (20.8), nested comments (20.9), date picker (20.10)</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="26-5-week-study-schedule-c20"><span>Day 7: Redo your weakest component from scratch in 60 minutes</span>
+</li></ul>
+<h3 id="week-4-full-app-designs">Week 4: Full app designs<a class="heading-anchor" href="#week-4-full-app-designs" aria-label="Link to section">#</a></h3>
+<ul>
+<li class="checklist-item"><input type="checkbox" data-check-id="26-5-week-study-schedule-c21"><span>Day 1: News feed (21.1)</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="26-5-week-study-schedule-c22"><span>Day 2: Chat client (21.2)</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="26-5-week-study-schedule-c23"><span>Day 3: Collaborative editor (21.3)</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="26-5-week-study-schedule-c24"><span>Day 4: E-commerce (21.4)</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="26-5-week-study-schedule-c25"><span>Day 5: Video player (21.5) and Pinterest grid (21.6)</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="26-5-week-study-schedule-c26"><span>Day 6: Gmail (21.7) and Airbnb map search (21.8)</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="26-5-week-study-schedule-c27"><span>Day 7: Dashboard (21.9) and whiteboard (21.10)</span>
+</li></ul>
+<h3 id="week-5-scenarios-decisions-mocks">Week 5: Scenarios, decisions, mocks<a class="heading-anchor" href="#week-5-scenarios-decisions-mocks" aria-label="Link to section">#</a></h3>
+<ul>
+<li class="checklist-item"><input type="checkbox" data-check-id="26-5-week-study-schedule-c28"><span>Day 1: Production scenarios (22)</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="26-5-week-study-schedule-c29"><span>Day 2: Technology decision guide (23)</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="26-5-week-study-schedule-c30"><span>Day 3-5: Timed mock interviews (45 min) with RADIO; one component, two apps</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="26-5-week-study-schedule-c31"><span>Day 6: Question bank (24) and common mistakes (25)</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="26-5-week-study-schedule-c32"><span>Day 7: Cheat sheet (29) and light revision</span>
+</li></ul>
+<h3 id="bonus-week-deeper-topics-and-debugging">Bonus week: deeper topics and debugging<a class="heading-anchor" href="#bonus-week-deeper-topics-and-debugging" aria-label="Link to section">#</a></h3>
+<ul>
+<li class="checklist-item"><input type="checkbox" data-check-id="26-5-week-study-schedule-c33"><span>Day 1: Mock walkthrough (2.5), frontend estimation (2.6), browser APIs, bfcache, Web Workers (3.6-3.8)</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="26-5-week-study-schedule-c34"><span>Day 2: SEO (5.5), routing (6.8), CSS architecture and stacking contexts (6.9), TypeScript contracts (6.10)</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="26-5-week-study-schedule-c35"><span>Day 3: Forms (7.8), error handling (8.8), bundle strategy, third-party scripts, animations (10.8-10.11)</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="26-5-week-study-schedule-c36"><span>Day 4: Frontend auth in depth and auth bugs (12.6-12.7), i18n bugs (14.1), compatibility (16.7), observability (17.1-17.3), mobile quirks (18.1)</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="26-5-week-study-schedule-c37"><span>Day 5: Machine coding (20.11-20.19): build star rating, OTP input, nested checkboxes, Kanban, progress queue</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="26-5-week-study-schedule-c38"><span>Day 6: Spreadsheet and live tracking designs (21.11-21.12)</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="26-5-week-study-schedule-c39"><span>Day 7: Debugging playbook and root-cause stories (22.2-22.4); practise explaining 5 stories</span>
+</li></ul>
+<p><strong>Daily routine:</strong> 45 min concepts, 60 min design or coding practice, 15 min self-review.</p>
+<hr>
+          <footer class="chapter-footer">
+            <div class="complete-row">
+              <span>Finished revising this chapter? Track your progress across the guide.</span>
+              <button class="complete-btn" id="complete-chapter-btn" type="button">○ Mark chapter complete</button>
+            </div>
+            <div class="prev-next"><a class="pn-card prev" href="25-common-mistakes.html"><span class="pn-label">← Previous</span><span class="pn-title">25. Common mistakes</span></a><a class="pn-card next" href="27-resources.html"><span class="pn-label">Next →</span><span class="pn-title">27. Resources</span></a></div>
+          </footer>
+        </article>
+        <aside class="toc" aria-label="On this page"><div class="toc-title">On this page</div><a href="#week-1-browser-and-fundamentals" class="">Week 1: Browser and fundamentals</a>
+<a href="#week-2-performance-storage-security" class="">Week 2: Performance, storage, security</a>
+<a href="#week-3-javascriptreact-internals-and-components" class="">Week 3: JavaScript/React internals and components</a>
+<a href="#week-4-full-app-designs" class="">Week 4: Full app designs</a>
+<a href="#week-5-scenarios-decisions-mocks" class="">Week 5: Scenarios, decisions, mocks</a>
+<a href="#bonus-week-deeper-topics-and-debugging" class="">Bonus week: deeper topics and debugging</a></aside>
+        
+    </main>
+  </div>
+
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/nav.js"></script>
+  <script src="../assets/diagrams.js"></script>
+</body>
+</html>

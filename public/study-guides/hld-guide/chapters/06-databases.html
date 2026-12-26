@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>6. Databases — HLD SDE-2 Study Guide</title>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <script>
+    (function(){
+      var t = localStorage.getItem('hld-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+</head>
+<body data-chapter="06-databases">
+  <div class="reading-progress" id="reading-progress"></div>
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Toggle menu">☰</button>
+    <a class="topbar-brand" href="../index.html">
+      <span class="brand-badge">HLD</span>
+      <span>System Design Guide · SDE-2</span>
+    </a>
+    <div class="topbar-spacer"></div>
+    <button class="search-trigger js-open-search" type="button" aria-label="Search chapters and diagrams">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Search chapters &amp; diagrams...</span>
+      <kbd>/</kbd>
+    </button>
+    <button class="icon-btn" id="theme-toggle" type="button">🌙 Dark</button>
+  </header>
+
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+  <div class="shell">
+    <nav class="sidebar" id="sidebar" aria-label="Chapters"></nav>
+    <main class="main">
+      
+        <article class="article">
+          <div class="chapter-meta">
+            <span class="pill">Chapter 6 of 30</span>
+            <span class="pill pill-muted">Data &amp; Distributed Core</span>
+            <span class="pill pill-muted">⏱ 10 min read</span>
+            
+          </div>
+          <h1>6. Databases</h1>
+          <h3 id="61-relational-sql">6.1 Relational (SQL)<a class="heading-anchor" href="#61-relational-sql" aria-label="Link to section">#</a></h3>
+<p>PostgreSQL, MySQL. Tables, schemas, joins, transactions.</p>
+<p><strong>ACID:</strong></p>
+<ul>
+<li><strong>Atomicity:</strong> all or nothing.
+</li>
+<li><strong>Consistency:</strong> constraints always hold.
+</li>
+<li><strong>Isolation:</strong> concurrent transactions do not see each other&#x27;s partial work.
+</li>
+<li><strong>Durability:</strong> committed data survives crashes (write-ahead log).
+</li></ul>
+<p><strong>Isolation levels (weakest → strongest):</strong></p>
+<div class="table-wrap"><table><thead><tr><th>Level</th><th>Prevents</th></tr></thead><tbody><tr><td>Read Uncommitted</td><td>nothing</td></tr><tr><td>Read Committed</td><td>dirty reads</td></tr><tr><td>Repeatable Read</td><td>dirty + non-repeatable reads</td></tr><tr><td>Serializable</td><td>dirty + non-repeatable + phantom reads</td></tr></tbody></table></div>
+<p><strong>Anomalies:</strong></p>
+<ul>
+<li>Dirty read: reading uncommitted data.
+</li>
+<li>Non-repeatable read: same row read twice gives different values.
+</li>
+<li>Phantom read: same query returns new rows.
+</li>
+<li>Lost update: two transactions overwrite each other. Fix with <code>SELECT ... FOR UPDATE</code> or optimistic versioning.
+</li></ul>
+<h3 id="62-nosql-families">6.2 NoSQL families<a class="heading-anchor" href="#62-nosql-families" aria-label="Link to section">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>Type</th><th>Examples</th><th>Data model</th><th>Good for</th></tr></thead><tbody><tr><td>Key-value</td><td>Redis, DynamoDB</td><td>key → value</td><td>Caching, sessions, simple lookups</td></tr><tr><td>Document</td><td>MongoDB, Couchbase</td><td>JSON documents</td><td>Flexible schemas, catalogs, user profiles</td></tr><tr><td>Wide-column</td><td>Cassandra, HBase, Bigtable</td><td>Rows with dynamic columns, partition key + clustering key</td><td>Huge write volume, time series, messages</td></tr><tr><td>Graph</td><td>Neo4j, Neptune</td><td>Nodes and edges</td><td>Social graphs, recommendations, fraud</td></tr><tr><td>Time-series</td><td>InfluxDB, TimescaleDB</td><td>Timestamped points</td><td>Metrics, IoT</td></tr><tr><td>Search</td><td>Elasticsearch, OpenSearch</td><td>Inverted index</td><td>Full-text search, logs</td></tr></tbody></table></div>
+<h3 id="63-sql-vs-nosql-how-to-choose">6.3 SQL vs NoSQL: how to choose<a class="heading-anchor" href="#63-sql-vs-nosql-how-to-choose" aria-label="Link to section">#</a></h3>
+<p>Pick <strong>SQL</strong> when:</p>
+<ul>
+<li>You need transactions across rows/tables (payments, orders, inventory).
+</li>
+<li>Data is relational with joins.
+</li>
+<li>Schema is stable.
+</li>
+<li>Scale fits a primary with replicas, or you can shard carefully.
+</li></ul>
+<p>Pick <strong>NoSQL</strong> when:</p>
+<ul>
+<li>Massive scale or write throughput (Cassandra for chat messages).
+</li>
+<li>Simple access patterns by key.
+</li>
+<li>Flexible or evolving schema.
+</li>
+<li>You accept eventual consistency for availability.
+</li></ul>
+<p>Say it like: &quot;Orders need ACID, so PostgreSQL. Chat messages are append-heavy and accessed by conversation ID, so Cassandra partitioned by conversation ID, clustered by timestamp.&quot;</p>
+<h3 id="64-indexing">6.4 Indexing<a class="heading-anchor" href="#64-indexing" aria-label="Link to section">#</a></h3>
+<ul>
+<li>An index is a sorted structure (usually a <strong>B+ tree</strong>) that speeds reads, at the cost of slower writes and extra storage.
+</li>
+<li><strong>Primary index</strong> (clustered): table data stored in key order.
+</li>
+<li><strong>Secondary index</strong>: separate structure pointing to rows.
+</li>
+<li><strong>Composite index</strong> on <code>(a, b)</code> helps queries on <code>a</code> or <code>a AND b</code>, not <code>b</code> alone (leftmost prefix rule).
+</li>
+<li><strong>Covering index</strong>: contains all columns the query needs, so no table lookup.
+</li>
+<li><strong>LSM tree</strong> (Cassandra, RocksDB): writes go to memory (memtable) and are flushed to sorted files (SSTables), merged by compaction. Very fast writes, reads may check several files (bloom filters help).
+</li></ul>
+<div class="table-wrap"><table><thead><tr><th></th><th>B+ tree</th><th>LSM tree</th></tr></thead><tbody><tr><td>Writes</td><td>Slower (in-place updates)</td><td>Faster (sequential appends)</td></tr><tr><td>Reads</td><td>Faster, predictable</td><td>Slower, may read multiple SSTables</td></tr><tr><td>Used by</td><td>PostgreSQL, MySQL</td><td>Cassandra, RocksDB, LevelDB</td></tr></tbody></table></div>
+<h3 id="65-normalization-vs-denormalization">6.5 Normalization vs denormalization<a class="heading-anchor" href="#65-normalization-vs-denormalization" aria-label="Link to section">#</a></h3>
+<ul>
+<li><strong>Normalize:</strong> no duplication, consistent, more joins. Good for write-heavy OLTP.
+</li>
+<li><strong>Denormalize:</strong> duplicate data for faster reads, at the cost of keeping copies in sync. Common in NoSQL and read-heavy systems.
+</li></ul>
+<h3 id="66-oltp-vs-olap">6.6 OLTP vs OLAP<a class="heading-anchor" href="#66-oltp-vs-olap" aria-label="Link to section">#</a></h3>
+<ul>
+<li><strong>OLTP:</strong> many small transactions (app database). Row-oriented.
+</li>
+<li><strong>OLAP:</strong> big analytical queries (data warehouse: BigQuery, Redshift, Snowflake). Column-oriented.
+</li>
+<li>Move data from OLTP to OLAP using ETL or change data capture (CDC).
+</li></ul>
+<h3 id="67-database-interview-questions">6.7 Database interview questions<a class="heading-anchor" href="#67-database-interview-questions" aria-label="Link to section">#</a></h3>
+<p><strong>Q1. When would you choose Cassandra over PostgreSQL?</strong> Very high write throughput, data accessed by known partition key, need for multi-node availability, and no need for joins or multi-row transactions.</p>
+<p><strong>Q2. Why can too many indexes hurt?</strong> Each write must update every index, increasing write latency and storage.</p>
+<p><strong>Q3. How do you prevent two users from buying the last item?</strong> Transaction with row lock (<code>SELECT ... FOR UPDATE</code>) or an atomic conditional update: <code>UPDATE inventory SET qty = qty - 1 WHERE id = ? AND qty &gt; 0</code>, then check affected rows.</p>
+<p><strong>Q4. What is a write-ahead log?</strong> Changes are appended to a log on disk before applying them to data files. After a crash, the DB replays the log. It gives durability and is also used for replication.</p>
+<p><strong>Q5. What is the N+1 query problem?</strong> Fetching a list (1 query), then one query per item (N queries). Fix with a join or a batched <code>IN (...)</code> query.</p>
+<h3 id="68-data-modeling-in-depth-sql-and-nosql">6.8 Data modeling in depth (SQL and NoSQL)<a class="heading-anchor" href="#68-data-modeling-in-depth-sql-and-nosql" aria-label="Link to section">#</a></h3>
+<h4 id="681-the-process">6.8.1 The process<a class="heading-anchor" href="#681-the-process" aria-label="Link to section">#</a></h4>
+<ol>
+<li>List the <strong>entities</strong> (User, Order, Product, Message).
+</li>
+<li>List the <strong>access patterns</strong> with expected QPS: &quot;get user by id&quot;, &quot;list orders of a user newest first&quot;, &quot;get messages of a conversation after message X&quot;.
+</li>
+<li>For SQL: normalize first, add indexes for each access pattern, denormalize hot read paths only if needed.
+</li>
+<li>For NoSQL: <strong>design tables from the queries</strong> (query-first). One table (or index) per access pattern is normal; duplicate data across them.
+</li>
+<li>Choose <strong>partition keys</strong> for even distribution and single-partition reads; choose <strong>sort/clustering keys</strong> for ordering and range queries.
+</li>
+<li>Check partition sizes and hot keys against the estimation.
+</li></ol>
+<h4 id="682-relational-schema-example-e-commerce-orders">6.8.2 Relational schema example: e-commerce orders<a class="heading-anchor" href="#682-relational-schema-example-e-commerce-orders" aria-label="Link to section">#</a></h4>
+<div class="code-card"><div class="code-header"><span class="code-lang">sql</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">CREATE</span> <span class="tok-kw">TABLE</span> users (
+  user_id     BIGINT <span class="tok-kw">PRIMARY KEY</span>,
+  email       TEXT <span class="tok-kw">NOT NULL</span> <span class="tok-kw">UNIQUE</span>,
+  name        TEXT <span class="tok-kw">NOT NULL</span>,
+  created_at  TIMESTAMPTZ <span class="tok-kw">NOT NULL</span> DEFAULT now()
+);
+
+<span class="tok-kw">CREATE</span> <span class="tok-kw">TABLE</span> orders (
+  order_id    BIGINT <span class="tok-kw">PRIMARY KEY</span>,                 <span class="tok-cm">-- Snowflake ID</span>
+  user_id     BIGINT <span class="tok-kw">NOT NULL</span> REFERENCES users(user_id),
+  status      TEXT <span class="tok-kw">NOT NULL</span> CHECK (status IN (<span class="tok-str">&#x27;PENDING&#x27;</span>,<span class="tok-str">&#x27;PAID&#x27;</span>,<span class="tok-str">&#x27;SHIPPED&#x27;</span>,<span class="tok-str">&#x27;DELIVERED&#x27;</span>,<span class="tok-str">&#x27;CANCELLED&#x27;</span>)),
+  total_paise BIGINT <span class="tok-kw">NOT NULL</span>,                    <span class="tok-cm">-- money as integer minor units</span>
+  idempotency_key TEXT <span class="tok-kw">NOT NULL</span> <span class="tok-kw">UNIQUE</span>,           <span class="tok-cm">-- safe retries</span>
+  created_at  TIMESTAMPTZ <span class="tok-kw">NOT NULL</span> DEFAULT now(),
+  version     INT <span class="tok-kw">NOT NULL</span> DEFAULT <span class="tok-num">0</span>              <span class="tok-cm">-- optimistic locking</span>
+);
+<span class="tok-kw">CREATE</span> <span class="tok-kw">INDEX</span> idx_orders_user_created <span class="tok-kw">ON</span> orders (user_id, created_at <span class="tok-kw">DESC</span>);   <span class="tok-cm">-- &quot;my orders, newest first&quot;</span>
+
+<span class="tok-kw">CREATE</span> <span class="tok-kw">TABLE</span> order_items (
+  order_id    BIGINT REFERENCES orders(order_id),
+  line_no     INT,
+  product_id  BIGINT <span class="tok-kw">NOT NULL</span>,
+  qty         INT <span class="tok-kw">NOT NULL</span> CHECK (qty &gt; <span class="tok-num">0</span>),
+  price_paise BIGINT <span class="tok-kw">NOT NULL</span>,                    <span class="tok-cm">-- price snapshot at purchase time</span>
+  <span class="tok-kw">PRIMARY KEY</span> (order_id, line_no)
+);</code></pre></div>
+<p>Points to call out: money as integers (or <code>NUMERIC</code>), a price snapshot on order items (prices change later), constraints for invariants, an index that matches the main query, and a version column for optimistic locking.</p>
+<h4 id="683-cassandra-query-first-modeling">6.8.3 Cassandra: query-first modeling<a class="heading-anchor" href="#683-cassandra-query-first-modeling" aria-label="Link to section">#</a></h4>
+<p><strong>Rules</strong></p>
+<ul>
+<li><strong>Primary key = partition key + clustering columns.</strong> The partition key decides the node; clustering columns sort rows inside the partition.
+</li>
+<li>Every query must specify the partition key (no scanning the cluster).
+</li>
+<li>One table per query pattern; duplicate data across tables (writes are cheap).
+</li>
+<li>Keep partitions bounded: as a rough guideline, under ~100 MB and ~100k rows per partition. Use <strong>time bucketing</strong> for unbounded data.
+</li>
+<li>No joins, no foreign keys, limited secondary indexes (avoid them for high-cardinality lookups).
+</li></ul>
+<p><strong>Example: chat messages</strong> Query: &quot;latest 50 messages in conversation C, then older pages&quot;.</p>
+<div class="code-card"><div class="code-header"><span class="code-lang">sql</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">CREATE</span> <span class="tok-kw">TABLE</span> messages_by_conversation (
+  conversation_id  UUID,
+  bucket           INT,           <span class="tok-cm">-- e.g., yyyymm or a sequence bucket, keeps partitions bounded</span>
+  message_id       TIMEUUID,      <span class="tok-cm">-- time-ordered unique ID</span>
+  sender_id        UUID,
+  body             TEXT,
+  <span class="tok-kw">PRIMARY KEY</span> ((conversation_id, bucket), message_id)
+) WITH CLUSTERING <span class="tok-kw">ORDER BY</span> (message_id <span class="tok-kw">DESC</span>);
+
+<span class="tok-cm">-- latest page</span>
+<span class="tok-kw">SELECT</span> * <span class="tok-kw">FROM</span> messages_by_conversation
+<span class="tok-kw">WHERE</span> conversation_id = ? <span class="tok-kw">AND</span> bucket = ? <span class="tok-kw">LIMIT</span> <span class="tok-num">50</span>;
+<span class="tok-cm">-- next page</span>
+<span class="tok-kw">SELECT</span> * <span class="tok-kw">FROM</span> messages_by_conversation
+<span class="tok-kw">WHERE</span> conversation_id = ? <span class="tok-kw">AND</span> bucket = ? <span class="tok-kw">AND</span> message_id &lt; ? <span class="tok-kw">LIMIT</span> <span class="tok-num">50</span>;</code></pre></div>
+<p>Second query: &quot;list my conversations by last activity&quot; → a separate table:</p>
+<div class="code-card"><div class="code-header"><span class="code-lang">sql</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">CREATE</span> <span class="tok-kw">TABLE</span> conversations_by_user (
+  user_id          UUID,
+  last_message_at  TIMESTAMP,
+  conversation_id  UUID,
+  title            TEXT,
+  unread_count     INT,
+  <span class="tok-kw">PRIMARY KEY</span> (user_id, last_message_at, conversation_id)
+) WITH CLUSTERING <span class="tok-kw">ORDER BY</span> (last_message_at <span class="tok-kw">DESC</span>);</code></pre></div>
+<p>Updating &quot;last activity&quot; means deleting the old row and inserting a new one (clustering keys cannot be updated), or keeping the latest timestamp in a separate table and sorting in the app for small lists.</p>
+<p><strong>Example: IoT sensor readings</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">sql</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">PRIMARY KEY</span> ((sensor_id, day), reading_time)   <span class="tok-cm">-- one partition per sensor per day</span></code></pre></div>
+<p><strong>Common Cassandra mistakes:</strong> unbounded partitions (all messages of a big group in one partition), using <code>ALLOW FILTERING</code>, frequent deletes (tombstones slow reads), read-before-write patterns, and lightweight transactions (Paxos) on hot paths.</p>
+<h4 id="684-dynamodb-modeling-and-single-table-design">6.8.4 DynamoDB modeling and single-table design<a class="heading-anchor" href="#684-dynamodb-modeling-and-single-table-design" aria-label="Link to section">#</a></h4>
+<p><strong>Basics</strong></p>
+<ul>
+<li>Each item has a <strong>partition key (PK)</strong> and optional <strong>sort key (SK)</strong>. Queries hit one PK and a range of SK.
+</li>
+<li><strong>GSI (Global Secondary Index):</strong> a different PK/SK over the same data, updated asynchronously (eventually consistent). Use it for alternate access patterns.
+</li>
+<li><strong>LSI (Local Secondary Index):</strong> same PK, different SK; must be defined at table creation; strongly consistent reads possible.
+</li>
+<li>Capacity is spread across partitions. A hot PK can throttle even if the table has spare capacity (adaptive capacity helps but does not fix bad keys).
+</li></ul>
+<p><strong>Single-table design:</strong> put several entity types in one table, using generic <code>PK</code>/<code>SK</code> attributes with prefixes so related items can be fetched in one query.</p>
+<div class="table-wrap"><table><thead><tr><th>PK</th><th>SK</th><th>Attributes</th></tr></thead><tbody><tr><td><code>USER#42</code></td><td><code>PROFILE</code></td><td>name, email</td></tr><tr><td><code>USER#42</code></td><td><code>ORDER#2025-03-10#9001</code></td><td>status, total</td></tr><tr><td><code>USER#42</code></td><td><code>ORDER#2025-03-12#9002</code></td><td>status, total</td></tr><tr><td><code>ORDER#9001</code></td><td><code>ITEM#1</code></td><td>product_id, qty, price</td></tr><tr><td><code>ORDER#9001</code></td><td><code>ITEM#2</code></td><td>product_id, qty, price</td></tr></tbody></table></div>
+<p>Access patterns:</p>
+<ul>
+<li>Get user profile → <code>PK = USER#42, SK = PROFILE</code>.
+</li>
+<li>User&#x27;s orders newest first → <code>PK = USER#42, SK begins_with ORDER#</code>, scan index backward.
+</li>
+<li>Profile + recent orders in <strong>one query</strong> → <code>PK = USER#42</code>.
+</li>
+<li>Items of an order → <code>PK = ORDER#9001, SK begins_with ITEM#</code>.
+</li>
+<li>Orders by status (for ops) → <strong>GSI1</strong>: <code>GSI1PK = STATUS#SHIPPED</code>, <code>GSI1SK = 2025-03-10#9001</code>. Hot-key risk: a status has huge volume, so add a shard suffix (<code>STATUS#SHIPPED#7</code>) and query all suffixes.
+</li></ul>
+<p><strong>Write sharding for hot keys:</strong> for a key like &quot;today&#x27;s events&quot;, write to <code>EVENTS#2025-03-10#{0..N-1}</code> and read all N in parallel.</p>
+<p><strong>When single-table design is a poor fit:</strong> access patterns that change often, ad-hoc analytics (export to a warehouse instead), or teams new to DynamoDB (several tables are easier to reason about).</p>
+<h4 id="685-mongodb-embed-vs-reference">6.8.5 MongoDB: embed vs reference<a class="heading-anchor" href="#685-mongodb-embed-vs-reference" aria-label="Link to section">#</a></h4>
+<div class="table-wrap"><table><thead><tr><th>Embed (store inside the parent document)</th><th>Reference (store an ID, separate collection)</th></tr></thead><tbody><tr><td>Data read together with the parent (order + its line items, user + addresses)</td><td>Data shared by many parents (a product referenced by many orders)</td></tr><tr><td>One-to-few, bounded size</td><td>One-to-many unbounded (a user&#x27;s millions of events)</td></tr><tr><td>Updated together</td><td>Updated independently and often</td></tr></tbody></table></div>
+<p>Document size limit is 16 MB, so do not embed unbounded arrays. Use indexes on query fields; use the aggregation pipeline for reporting; multi-document transactions exist but are costlier than single-document atomic updates.</p>
+<h4 id="686-modeling-for-common-problems-cheat-sheet">6.8.6 Modeling for common problems (cheat sheet)<a class="heading-anchor" href="#686-modeling-for-common-problems-cheat-sheet" aria-label="Link to section">#</a></h4>
+<div class="table-wrap"><table><thead><tr><th>Problem</th><th>Store</th><th>Key design</th></tr></thead><tbody><tr><td>Chat messages</td><td>Cassandra</td><td>PK <code>(conversation_id, bucket)</code>, clustering <code>message_id DESC</code></td></tr><tr><td>User timeline / feed</td><td>Redis list + Cassandra</td><td><code>feed:{user_id}</code> list of post IDs; posts by <code>post_id</code></td></tr><tr><td>Followers</td><td>SQL or Cassandra</td><td>Two tables: <code>followers_by_user</code>, <code>following_by_user</code></td></tr><tr><td>Orders</td><td>PostgreSQL</td><td><code>orders(user_id, created_at)</code> index; items table</td></tr><tr><td>Shopping cart</td><td>DynamoDB / Redis</td><td>PK <code>CART#user_id</code>, SK <code>ITEM#product_id</code></td></tr><tr><td>URL shortener</td><td>DynamoDB / Cassandra</td><td>PK <code>short_code</code></td></tr><tr><td>Metrics</td><td>TSDB</td><td>Series = metric + tags; time-partitioned blocks</td></tr><tr><td>Leaderboard</td><td>Redis ZSET</td><td><code>lb:{game}:{period}</code></td></tr><tr><td>Seat booking</td><td>PostgreSQL</td><td><code>show_seats(show_id, seat_id)</code> PK, status + version</td></tr><tr><td>Notifications inbox</td><td>Cassandra</td><td>PK <code>user_id</code>, clustering <code>created_at DESC</code></td></tr></tbody></table></div>
+<h4 id="687-data-modeling-interview-questions">6.8.7 Data modeling interview questions<a class="heading-anchor" href="#687-data-modeling-interview-questions" aria-label="Link to section">#</a></h4>
+<p><strong>Q1. How do you model chat messages for a group with 100k members and years of history?</strong> Partition by <code>(conversation_id, time_bucket)</code> so partitions stay bounded, cluster by time-ordered message ID descending, and paginate with the last seen message ID across buckets.</p>
+<p><strong>Q2. What is single-table design and why use it?</strong> Multiple entity types share one DynamoDB table with prefixed keys so related data is fetched in one query with predictable latency. It trades flexibility for performance; use it when access patterns are well known.</p>
+<p><strong>Q3. GSI vs LSI?</strong> A GSI has a different partition key, can be added any time, and is eventually consistent. An LSI keeps the same partition key with a different sort key, must be created with the table, and supports strongly consistent reads.</p>
+<p><strong>Q4. Why does Cassandra need one table per query?</strong> Reads must target a partition key, and data is sorted only by clustering columns. To query by a different key or order, you store the data again in another table designed for that query.</p>
+<p><strong>Q5. How do you store money?</strong> Integer minor units (paise/cents) or a fixed-precision decimal type, never floating point. Store the currency code too.</p>
+<hr>
+          <footer class="chapter-footer">
+            <div class="complete-row">
+              <span>Finished revising this chapter? Track your progress across the guide.</span>
+              <button class="complete-btn" id="complete-chapter-btn" type="button">○ Mark chapter complete</button>
+            </div>
+            <div class="prev-next"><a class="pn-card prev" href="05-api-design.html"><span class="pn-label">← Previous</span><span class="pn-title">5. API design</span></a><a class="pn-card next" href="07-replication-sharding.html"><span class="pn-label">Next →</span><span class="pn-title">7. Replication &amp; sharding</span></a></div>
+          </footer>
+        </article>
+        <aside class="toc" aria-label="On this page"><div class="toc-title">On this page</div><a href="#61-relational-sql" class="">6.1 Relational (SQL)</a>
+<a href="#62-nosql-families" class="">6.2 NoSQL families</a>
+<a href="#63-sql-vs-nosql-how-to-choose" class="">6.3 SQL vs NoSQL: how to choose</a>
+<a href="#64-indexing" class="">6.4 Indexing</a>
+<a href="#65-normalization-vs-denormalization" class="">6.5 Normalization vs denormalization</a>
+<a href="#66-oltp-vs-olap" class="">6.6 OLTP vs OLAP</a>
+<a href="#67-database-interview-questions" class="">6.7 Database interview questions</a>
+<a href="#68-data-modeling-in-depth-sql-and-nosql" class="">6.8 Data modeling in depth (SQL and NoSQL)</a>
+<a href="#681-the-process" class="toc-h4">6.8.1 The process</a>
+<a href="#682-relational-schema-example-e-commerce-orders" class="toc-h4">6.8.2 Relational schema example: e-commerce orders</a>
+<a href="#683-cassandra-query-first-modeling" class="toc-h4">6.8.3 Cassandra: query-first modeling</a>
+<a href="#684-dynamodb-modeling-and-single-table-design" class="toc-h4">6.8.4 DynamoDB modeling and single-table design</a>
+<a href="#685-mongodb-embed-vs-reference" class="toc-h4">6.8.5 MongoDB: embed vs reference</a>
+<a href="#686-modeling-for-common-problems-cheat-sheet" class="toc-h4">6.8.6 Modeling for common problems (cheat sheet)</a>
+<a href="#687-data-modeling-interview-questions" class="toc-h4">6.8.7 Data modeling interview questions</a></aside>
+        
+    </main>
+  </div>
+
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/nav.js"></script>
+  <script src="../assets/diagrams.js"></script>
+</body>
+</html>

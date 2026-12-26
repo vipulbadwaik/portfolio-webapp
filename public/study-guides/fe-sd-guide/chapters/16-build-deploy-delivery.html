@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>16. Build, deploy &amp; delivery — Frontend System Design Guide</title>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <script>
+    (function(){
+      var t = localStorage.getItem('fe-sd-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+</head>
+<body data-chapter="16-build-deploy-delivery">
+  <div class="reading-progress" id="reading-progress"></div>
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Toggle menu">☰</button>
+    <a class="topbar-brand" href="../index.html">
+      <span class="brand-badge">FE</span>
+      <span>Frontend System Design · SDE-2</span>
+    </a>
+    <div class="topbar-spacer"></div>
+    <button class="search-trigger js-open-search" type="button" aria-label="Search chapters and diagrams">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Search chapters &amp; diagrams...</span>
+      <kbd>/</kbd>
+    </button>
+    <button class="icon-btn" id="theme-toggle" type="button">🌙 Dark</button>
+  </header>
+
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+  <div class="shell">
+    <nav class="sidebar" id="sidebar" aria-label="Chapters"></nav>
+    <main class="main">
+      
+        <article class="article">
+          <div class="chapter-meta">
+            <span class="pill">Chapter 16 of 29</span>
+            <span class="pill pill-muted">Performance, Security &amp; Quality</span>
+            <span class="pill pill-muted">⏱ 4 min read</span>
+            <span class="pill pill-success">⚡ 1 animated diagram</span>
+          </div>
+          <h1>16. Build, deploy, and delivery</h1>
+          <h3 id="161-build-tooling">16.1 Build tooling<a class="heading-anchor" href="#161-build-tooling" aria-label="Link to section">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>Tool</th><th>Role</th></tr></thead><tbody><tr><td>Vite</td><td>Dev server with native ES modules (fast HMR), production build with Rollup</td></tr><tr><td>webpack</td><td>Mature, highly configurable bundler; Module Federation</td></tr><tr><td>esbuild / SWC</td><td>Very fast transpilers/minifiers (Go/Rust)</td></tr><tr><td>Rspack / Turbopack</td><td>Rust-based webpack-compatible/next-gen bundlers</td></tr><tr><td>Babel</td><td>Transpile modern JS/JSX for older targets (being replaced by SWC/esbuild in many setups)</td></tr><tr><td>TypeScript</td><td>Type checking (often <code>tsc --noEmit</code> with a faster transpiler for builds)</td></tr></tbody></table></div>
+<p>Key build outputs: hashed chunks, vendor/runtime chunks, source maps (uploaded privately), modern vs legacy bundles if needed, preload hints, compressed files.</p>
+<h3 id="162-deployment-model-for-spas">16.2 Deployment model for SPAs<a class="heading-anchor" href="#162-deployment-model-for-spas" aria-label="Link to section">#</a></h3>
+<div class="diagram-mount" data-spec="{&quot;type&quot;: &quot;arch&quot;, &quot;title&quot;: &quot;Zero-Downtime SPA CI/CD Deployment Pipeline&quot;, &quot;nodeW&quot;: 152, &quot;colGap&quot;: 36, &quot;nodes&quot;: [{&quot;id&quot;: &quot;ci&quot;, &quot;label&quot;: &quot;1. CI Checks&quot;, &quot;sub&quot;: &quot;Lint, types, tests&quot;, &quot;role&quot;: &quot;client&quot;, &quot;col&quot;: 0, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;bld&quot;, &quot;label&quot;: &quot;2. Build Assets&quot;, &quot;sub&quot;: &quot;Content-hashed JS/CSS&quot;, &quot;role&quot;: &quot;worker&quot;, &quot;col&quot;: 1, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;cdn&quot;, &quot;label&quot;: &quot;3. Upload to CDN&quot;, &quot;sub&quot;: &quot;Immutable long cache&quot;, &quot;role&quot;: &quot;storage&quot;, &quot;col&quot;: 2, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;idx&quot;, &quot;label&quot;: &quot;4. Deploy index.html&quot;, &quot;sub&quot;: &quot;Short cache — LAST!&quot;, &quot;role&quot;: &quot;edge&quot;, &quot;col&quot;: 3, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;smk&quot;, &quot;label&quot;: &quot;5. Smoke &amp; Rollout&quot;, &quot;sub&quot;: &quot;Gradual canary&quot;, &quot;role&quot;: &quot;db&quot;, &quot;col&quot;: 4, &quot;row&quot;: 0}], &quot;edges&quot;: [{&quot;from&quot;: &quot;ci&quot;, &quot;to&quot;: &quot;bld&quot;}, {&quot;from&quot;: &quot;bld&quot;, &quot;to&quot;: &quot;cdn&quot;}, {&quot;from&quot;: &quot;cdn&quot;, &quot;to&quot;: &quot;idx&quot;}, {&quot;from&quot;: &quot;idx&quot;, &quot;to&quot;: &quot;smk&quot;}], &quot;steps&quot;: [{&quot;nodes&quot;: [&quot;ci&quot;, &quot;bld&quot;], &quot;edges&quot;: [0], &quot;text&quot;: &quot;CI verifies code quality and outputs content-hashed JS/CSS bundles.&quot;}, {&quot;nodes&quot;: [&quot;bld&quot;, &quot;cdn&quot;], &quot;edges&quot;: [1], &quot;text&quot;: &quot;Upload hashed assets first with immutable long-term caching (old tabs keep working!).&quot;}, {&quot;nodes&quot;: [&quot;idx&quot;, &quot;smk&quot;], &quot;edges&quot;: [2, 3], &quot;text&quot;: &quot;Deploy index.html LAST so it only ever references assets already live on the CDN.&quot;}]}" data-ascii="CI: lint → type check → tests → build (hashed assets) → upload assets to object storage/CDN
+   → deploy index.html (short cache) LAST, so it only references assets that already exist
+   → smoke tests → gradual rollout"></div>
+<ul>
+<li>Keep <strong>previous versions&#x27; assets</strong> for days so users with an old <code>index.html</code> or open tabs can still lazy-load old chunks.
+</li>
+<li><strong>Rollback</strong> = point <code>index.html</code> back to the previous build (instant, since assets are immutable).
+</li>
+<li><strong>Preview deployments</strong> per pull request (Vercel/Netlify/Amplify style).
+</li></ul>
+<h3 id="163-version-skew-old-clients-new-apis">16.3 Version skew (old clients, new APIs)<a class="heading-anchor" href="#163-version-skew-old-clients-new-apis" aria-label="Link to section">#</a></h3>
+<p>Users keep tabs open for days, so old frontend code calls new backend APIs.</p>
+<ul>
+<li>Make APIs <strong>backward compatible</strong> (additive changes; deprecate slowly).
+</li>
+<li>Send the client version in a header; the backend can reject very old versions or the frontend can prompt &quot;A new version is available, please refresh&quot;.
+</li>
+<li>Handle <strong>chunk load errors</strong> (old chunk deleted): catch <code>ChunkLoadError</code>/failed dynamic imports, reload once.
+</li></ul>
+<div class="code-card"><div class="code-header"><span class="code-lang">ts</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">const</span> lazyWithRetry = (factory: () =&gt; Promise&lt;any&gt;) =&gt; lazy(<span class="tok-kw">async</span> () =&gt; {
+  <span class="tok-kw">try</span> { <span class="tok-kw">return</span> <span class="tok-kw">await</span> factory(); }
+  <span class="tok-kw">catch</span> (e) {
+    <span class="tok-kw">if</span> (!sessionStorage.getItem(<span class="tok-str">&#x27;reloaded-for-chunk&#x27;</span>)) { sessionStorage.setItem(<span class="tok-str">&#x27;reloaded-for-chunk&#x27;</span>, <span class="tok-str">&#x27;1&#x27;</span>); location.reload(); }
+    <span class="tok-kw">throw</span> e;
+  }
+});</code></pre></div>
+<h3 id="164-feature-flags-ab-tests-gradual-rollout">16.4 Feature flags, A/B tests, gradual rollout<a class="heading-anchor" href="#164-feature-flags-ab-tests-gradual-rollout" aria-label="Link to section">#</a></h3>
+<ul>
+<li>Feature flags (LaunchDarkly, Unleash, GrowthBook, homegrown) to ship code dark and enable per user/percentage/region.
+</li>
+<li>Evaluate flags early (server-side or bootstrapped into HTML) to avoid UI flicker; cache values; have safe defaults if the flag service is down.
+</li>
+<li>A/B tests: consistent assignment per user, track exposure and outcomes, avoid layout shift when variants load.
+</li>
+<li>Canary releases for the frontend: serve the new <code>index.html</code> to a small percentage (by cookie/edge logic), watch error rates and Web Vitals, then ramp.
+</li>
+<li>Clean up old flags (flag debt).
+</li></ul>
+<h3 id="165-environments-and-configuration">16.5 Environments and configuration<a class="heading-anchor" href="#165-environments-and-configuration" aria-label="Link to section">#</a></h3>
+<ul>
+<li>Build once, deploy the same artifact to staging and production; inject runtime config (API URLs, flags) via a <code>config.json</code> fetched at startup or embedded by the server, rather than rebuilding per environment.
+</li>
+<li>Never embed secrets.
+</li></ul>
+<h3 id="166-builddeploy-interview-questions">16.6 Build/deploy interview questions<a class="heading-anchor" href="#166-builddeploy-interview-questions" aria-label="Link to section">#</a></h3>
+<p><strong>Q1. Users see a white screen after a deploy. Why?</strong> Often the old <code>index.html</code> references chunks that were deleted, or a new <code>index.html</code> was deployed before its assets. Deploy assets first, HTML last, keep old assets, and handle chunk load errors with a reload.</p>
+<p><strong>Q2. How do you roll back a frontend release quickly?</strong> Keep builds immutable and versioned; switch the HTML entry point (or CDN origin path) back to the previous version; purge the HTML cache.</p>
+<h3 id="167-browser-compatibility-and-polyfill-strategy">16.7 Browser compatibility and polyfill strategy<a class="heading-anchor" href="#167-browser-compatibility-and-polyfill-strategy" aria-label="Link to section">#</a></h3>
+<ul>
+<li>Define supported browsers with a <strong>browserslist</strong> config (e.g., <code>&quot;&gt; 0.5%, last 2 versions, not dead, iOS &gt;= 15&quot;</code>) based on your real analytics; it drives transpilation (Babel/SWC), CSS prefixes (Autoprefixer), and polyfills.
+</li>
+<li><strong>Feature detection over browser detection:</strong> <code>if (&#x27;IntersectionObserver&#x27; in window)</code>; CSS <code>@supports</code>.
+</li>
+<li><strong>Polyfills only where needed:</strong> core-js with <code>useBuiltIns: &#x27;usage&#x27;</code>, or differential loading (modern vs legacy bundles via <code>&lt;script type=&quot;module&quot;&gt;</code> / <code>nomodule</code>).
+</li>
+<li><strong>Progressive enhancement:</strong> core flows work without newest features; enhancements when supported.
+</li>
+<li><strong>Test matrix:</strong> latest Chrome, Safari (macOS + iOS), Firefox, Samsung Internet, Android WebView (in-app browsers from WhatsApp/Instagram behave differently).
+</li></ul>
+<p><strong>Production compatibility bugs</strong></p>
+<ul>
+<li>Checkout fails on older Android WebViews because a dependency shipped untranspiled modern syntax (e.g., optional chaining) that the build did not transpile (<code>node_modules</code> excluded). Found via error tracking grouped by browser. Fix: transpile that dependency, add browser targets, test in an emulator.
+</li>
+<li><code>Array.prototype.at()</code> / <code>structuredClone</code> undefined on older Safari. Fix: polyfill or avoid, based on support data.
+</li>
+<li><code>new Date(&#x27;2024-03-10 10:00&#x27;)</code> returns Invalid Date on Safari. Fix: ISO strings with <code>T</code> and offset, or a date library.
+</li></ul>
+<hr>
+          <footer class="chapter-footer">
+            <div class="complete-row">
+              <span>Finished revising this chapter? Track your progress across the guide.</span>
+              <button class="complete-btn" id="complete-chapter-btn" type="button">○ Mark chapter complete</button>
+            </div>
+            <div class="prev-next"><a class="pn-card prev" href="15-testing-strategy.html"><span class="pn-label">← Previous</span><span class="pn-title">15. Testing strategy</span></a><a class="pn-card next" href="17-observability-monitoring.html"><span class="pn-label">Next →</span><span class="pn-title">17. Observability &amp; monitoring</span></a></div>
+          </footer>
+        </article>
+        <aside class="toc" aria-label="On this page"><div class="toc-title">On this page</div><a href="#161-build-tooling" class="">16.1 Build tooling</a>
+<a href="#162-deployment-model-for-spas" class="">16.2 Deployment model for SPAs</a>
+<a href="#163-version-skew-old-clients-new-apis" class="">16.3 Version skew (old clients, new APIs)</a>
+<a href="#164-feature-flags-ab-tests-gradual-rollout" class="">16.4 Feature flags, A/B tests, gradual rollout</a>
+<a href="#165-environments-and-configuration" class="">16.5 Environments and configuration</a>
+<a href="#166-builddeploy-interview-questions" class="">16.6 Build/deploy interview questions</a>
+<a href="#167-browser-compatibility-and-polyfill-strategy" class="">16.7 Browser compatibility and polyfill strategy</a></aside>
+        
+    </main>
+  </div>
+
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/nav.js"></script>
+  <script src="../assets/diagrams.js"></script>
+</body>
+</html>

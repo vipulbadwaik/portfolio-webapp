@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>14. Microservices &amp; arch styles — HLD SDE-2 Study Guide</title>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <script>
+    (function(){
+      var t = localStorage.getItem('hld-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+</head>
+<body data-chapter="14-microservices-arch-styles">
+  <div class="reading-progress" id="reading-progress"></div>
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Toggle menu">☰</button>
+    <a class="topbar-brand" href="../index.html">
+      <span class="brand-badge">HLD</span>
+      <span>System Design Guide · SDE-2</span>
+    </a>
+    <div class="topbar-spacer"></div>
+    <button class="search-trigger js-open-search" type="button" aria-label="Search chapters and diagrams">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Search chapters &amp; diagrams...</span>
+      <kbd>/</kbd>
+    </button>
+    <button class="icon-btn" id="theme-toggle" type="button">🌙 Dark</button>
+  </header>
+
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+  <div class="shell">
+    <nav class="sidebar" id="sidebar" aria-label="Chapters"></nav>
+    <main class="main">
+      
+        <article class="article">
+          <div class="chapter-meta">
+            <span class="pill">Chapter 14 of 30</span>
+            <span class="pill pill-muted">Architecture &amp; Reliability</span>
+            <span class="pill pill-muted">⏱ 2 min read</span>
+            
+          </div>
+          <h1>14. Microservices and architecture styles</h1>
+          <h3 id="141-monolith-vs-microservices">14.1 Monolith vs microservices<a class="heading-anchor" href="#141-monolith-vs-microservices" aria-label="Link to section">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th></th><th>Monolith</th><th>Microservices</th></tr></thead><tbody><tr><td>Deploy</td><td>One unit</td><td>Independent services</td></tr><tr><td>Scaling</td><td>Whole app</td><td>Per service</td></tr><tr><td>Complexity</td><td>Low at start</td><td>High: network, discovery, tracing, data consistency</td></tr><tr><td>Teams</td><td>Shared codebase</td><td>Team per service</td></tr><tr><td>Good for</td><td>Early stage, small teams</td><td>Large orgs, independent scaling needs</td></tr></tbody></table></div>
+<p><strong>Say:</strong> &quot;Start with a modular monolith. Split services when team size or scaling needs justify it.&quot;</p>
+<h3 id="142-microservice-building-blocks">14.2 Microservice building blocks<a class="heading-anchor" href="#142-microservice-building-blocks" aria-label="Link to section">#</a></h3>
+<ul>
+<li><strong>API gateway:</strong> single entry, auth, routing, rate limiting.
+</li>
+<li><strong>Service discovery:</strong> Consul, Eureka, Kubernetes DNS.
+</li>
+<li><strong>Database per service:</strong> services own their data. No shared DB.
+</li>
+<li><strong>Communication:</strong> sync (REST/gRPC) for queries, async (events) for workflows.
+</li>
+<li><strong>Service mesh</strong> (Istio, Linkerd): retries, mTLS, observability via sidecars.
+</li>
+<li><strong>Config management, secrets management.</strong>
+</li></ul>
+<h3 id="143-architecture-patterns">14.3 Architecture patterns<a class="heading-anchor" href="#143-architecture-patterns" aria-label="Link to section">#</a></h3>
+<ul>
+<li><strong>Event-driven architecture:</strong> services emit and react to events.
+</li>
+<li><strong>CQRS:</strong> separate write model from read model (e.g., writes to PostgreSQL, reads from a denormalized Elasticsearch or Redis view).
+</li>
+<li><strong>Event sourcing:</strong> store every change as an event. Current state = replay of events. Full audit trail, harder querying.
+</li>
+<li><strong>Strangler fig:</strong> gradually replace a legacy system by routing features to new services.
+</li>
+<li><strong>Backend for Frontend (BFF):</strong> a separate API layer per client type (web, mobile).
+</li>
+<li><strong>Serverless:</strong> functions (AWS Lambda) for spiky, event-driven workloads.
+</li></ul>
+<h3 id="144-interview-questions">14.4 Interview questions<a class="heading-anchor" href="#144-interview-questions" aria-label="Link to section">#</a></h3>
+<p><strong>Q1. Why should each microservice own its database?</strong> Loose coupling: services can change schema and scale independently. Sharing a DB couples deployments and creates hidden dependencies.</p>
+<p><strong>Q2. How do you query data spread across services?</strong> API composition (call several services and merge), or build a read-optimized view with CQRS fed by events.</p>
+<p><strong>Q3. When is a monolith the better choice?</strong> Small team, early product, unclear domain boundaries, low scale. It is simpler to build, test, and deploy.</p>
+<hr>
+          <footer class="chapter-footer">
+            <div class="complete-row">
+              <span>Finished revising this chapter? Track your progress across the guide.</span>
+              <button class="complete-btn" id="complete-chapter-btn" type="button">○ Mark chapter complete</button>
+            </div>
+            <div class="prev-next"><a class="pn-card prev" href="13-distributed-systems-concepts.html"><span class="pn-label">← Previous</span><span class="pn-title">13. Distributed systems concepts</span></a><a class="pn-card next" href="15-reliability-availability.html"><span class="pn-label">Next →</span><span class="pn-title">15. Reliability &amp; availability</span></a></div>
+          </footer>
+        </article>
+        <aside class="toc" aria-label="On this page"><div class="toc-title">On this page</div><a href="#141-monolith-vs-microservices" class="">14.1 Monolith vs microservices</a>
+<a href="#142-microservice-building-blocks" class="">14.2 Microservice building blocks</a>
+<a href="#143-architecture-patterns" class="">14.3 Architecture patterns</a>
+<a href="#144-interview-questions" class="">14.4 Interview questions</a></aside>
+        
+    </main>
+  </div>
+
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/nav.js"></script>
+  <script src="../assets/diagrams.js"></script>
+</body>
+</html>

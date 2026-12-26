@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>6. Design patterns — LLD SDE-2 Study Guide</title>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <script>
+    (function(){
+      var t = localStorage.getItem('lld-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+</head>
+<body data-chapter="06-design-patterns">
+  <div class="reading-progress" id="reading-progress"></div>
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Toggle menu">☰</button>
+    <a class="topbar-brand" href="../index.html">
+      <span class="brand-badge">LLD</span>
+      <span>Low-Level Design Guide · SDE-2</span>
+    </a>
+    <div class="topbar-spacer"></div>
+    <button class="search-trigger js-open-search" type="button" aria-label="Search chapters and diagrams">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Search chapters &amp; diagrams...</span>
+      <kbd>/</kbd>
+    </button>
+    <button class="icon-btn" id="theme-toggle" type="button">🌙 Dark</button>
+  </header>
+
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+  <div class="shell">
+    <nav class="sidebar" id="sidebar" aria-label="Chapters"></nav>
+    <main class="main">
+      
+        <article class="article">
+          <div class="chapter-meta">
+            <span class="pill">Chapter 6 of 16</span>
+            <span class="pill pill-muted">Patterns &amp; Concurrency</span>
+            <span class="pill pill-muted">⏱ 14 min read</span>
+            <span class="pill pill-success">⚡ 1 animated diagram</span>
+          </div>
+          <h1>6. Design patterns</h1>
+          <p>For each pattern: intent, when to use, example, pitfalls, interview questions.</p>
+<h3 id="61-creational-patterns">6.1 Creational patterns<a class="heading-anchor" href="#61-creational-patterns" aria-label="Link to section">#</a></h3>
+<h4 id="singleton">Singleton<a class="heading-anchor" href="#singleton" aria-label="Link to section">#</a></h4>
+<p><strong>Intent:</strong> exactly one instance with global access.</p>
+<p><strong>When:</strong> shared resources such as config, connection pool, logger, or an elevator controller.</p>
+<p><strong>Thread-safe implementations:</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-cm">// 1. Eager initialization (simple, thread safe)</span>
+<span class="tok-kw">class</span> Config {
+    <span class="tok-kw">private</span> <span class="tok-kw">static</span> <span class="tok-kw">final</span> Config INSTANCE = <span class="tok-kw">new</span> Config();
+    <span class="tok-kw">private</span> Config() {}
+    <span class="tok-kw">static</span> Config getInstance() { <span class="tok-kw">return</span> INSTANCE; }
+}
+
+<span class="tok-cm">// 2. Double-checked locking (lazy)</span>
+<span class="tok-kw">class</span> Registry {
+    <span class="tok-kw">private</span> <span class="tok-kw">static</span> <span class="tok-kw">volatile</span> Registry instance;       <span class="tok-cm">// volatile is required</span>
+    <span class="tok-kw">private</span> Registry() {}
+    <span class="tok-kw">static</span> Registry getInstance() {
+        <span class="tok-kw">if</span> (instance == <span class="tok-kw">null</span>) {
+            <span class="tok-kw">synchronized</span> (Registry.<span class="tok-kw">class</span>) {
+                <span class="tok-kw">if</span> (instance == <span class="tok-kw">null</span>) instance = <span class="tok-kw">new</span> Registry();
+            }
+        }
+        <span class="tok-kw">return</span> instance;
+    }
+}
+
+<span class="tok-cm">// 3. Initialization-on-demand holder (lazy, no locking)</span>
+<span class="tok-kw">class</span> Cache {
+    <span class="tok-kw">private</span> Cache() {}
+    <span class="tok-kw">private</span> <span class="tok-kw">static</span> <span class="tok-kw">class</span> Holder { <span class="tok-kw">static</span> <span class="tok-kw">final</span> Cache INSTANCE = <span class="tok-kw">new</span> Cache(); }
+    <span class="tok-kw">static</span> Cache getInstance() { <span class="tok-kw">return</span> Holder.INSTANCE; }
+}
+
+<span class="tok-cm">// 4. Enum (safe against reflection and serialization)</span>
+<span class="tok-kw">enum</span> AppState { INSTANCE; }</code></pre></div>
+<p><strong>Pitfalls:</strong> hidden global state, hard to unit test, breaks DIP, can be broken by reflection and serialization (except enum).</p>
+<p><strong>Q. Why is <code>volatile</code> needed in double-checked locking?</strong> Without it, the JVM may reorder the write of the reference before the constructor finishes. Another thread could see a non-null but partially built object.</p>
+<p><strong>Q. How would you test code that uses a Singleton?</strong> Inject it through an interface rather than calling <code>getInstance()</code> inside business logic.</p>
+<h4 id="factory-method">Factory Method<a class="heading-anchor" href="#factory-method" aria-label="Link to section">#</a></h4>
+<p><strong>Intent:</strong> a method creates objects, and the caller depends on the interface only.</p>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">interface</span> Notification { <span class="tok-kw">void</span> send(String msg); }
+<span class="tok-kw">class</span> EmailNotification <span class="tok-kw">implements</span> Notification { <span class="tok-kw">public</span> <span class="tok-kw">void</span> send(String m) { ... } }
+<span class="tok-kw">class</span> SmsNotification <span class="tok-kw">implements</span> Notification { <span class="tok-kw">public</span> <span class="tok-kw">void</span> send(String m) { ... } }
+<span class="tok-kw">class</span> PushNotification <span class="tok-kw">implements</span> Notification { <span class="tok-kw">public</span> <span class="tok-kw">void</span> send(String m) { ... } }
+
+<span class="tok-kw">class</span> NotificationFactory {
+    <span class="tok-kw">static</span> Notification create(String channel) {
+        <span class="tok-kw">return</span> <span class="tok-kw">switch</span> (channel) {
+            <span class="tok-kw">case</span> <span class="tok-str">&quot;EMAIL&quot;</span> -&gt; <span class="tok-kw">new</span> EmailNotification();
+            <span class="tok-kw">case</span> <span class="tok-str">&quot;SMS&quot;</span>   -&gt; <span class="tok-kw">new</span> SmsNotification();
+            <span class="tok-kw">case</span> <span class="tok-str">&quot;PUSH&quot;</span>  -&gt; <span class="tok-kw">new</span> PushNotification();
+            <span class="tok-kw">default</span> -&gt; <span class="tok-kw">throw</span> <span class="tok-kw">new</span> IllegalArgumentException(<span class="tok-str">&quot;Unknown channel &quot;</span> + channel);
+        };
+    }
+}</code></pre></div>
+<p><strong>Note:</strong> the <code>switch</code> in the factory still changes for each new type. That is acceptable because it isolates the change to one place. For stricter OCP, use a registry <code>Map&lt;String, Supplier&lt;Notification&gt;&gt;</code>.</p>
+<p><strong>Q. Factory Method vs Abstract Factory?</strong> Factory Method creates one product, often via subclass override. Abstract Factory creates families of related products (e.g., <code>WindowsUIFactory</code> makes <code>WindowsButton</code> and <code>WindowsCheckbox</code>).</p>
+<p><strong>Q. When is a factory overkill?</strong> When there is one concrete type and no expected variation.</p>
+<h4 id="abstract-factory">Abstract Factory<a class="heading-anchor" href="#abstract-factory" aria-label="Link to section">#</a></h4>
+<p><strong>Intent:</strong> create families of related objects without naming concrete classes.</p>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">interface</span> Button { <span class="tok-kw">void</span> render(); }
+<span class="tok-kw">interface</span> Checkbox { <span class="tok-kw">void</span> render(); }
+
+<span class="tok-kw">interface</span> UiFactory {
+    Button createButton();
+    Checkbox createCheckbox();
+}
+<span class="tok-kw">class</span> DarkUiFactory <span class="tok-kw">implements</span> UiFactory {
+    <span class="tok-kw">public</span> Button createButton() { <span class="tok-kw">return</span> <span class="tok-kw">new</span> DarkButton(); }
+    <span class="tok-kw">public</span> Checkbox createCheckbox() { <span class="tok-kw">return</span> <span class="tok-kw">new</span> DarkCheckbox(); }
+}
+<span class="tok-kw">class</span> LightUiFactory <span class="tok-kw">implements</span> UiFactory { ... }</code></pre></div>
+<p>Swap the factory and the whole family changes consistently.</p>
+<h4 id="builder">Builder<a class="heading-anchor" href="#builder" aria-label="Link to section">#</a></h4>
+<p><strong>Intent:</strong> build complex objects step by step; avoid telescoping constructors.</p>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">class</span> User {
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> String name;      <span class="tok-cm">// required</span>
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> String email;     <span class="tok-cm">// required</span>
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> <span class="tok-kw">int</span> age;          <span class="tok-cm">// optional</span>
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> String phone;     <span class="tok-cm">// optional</span>
+
+    <span class="tok-kw">private</span> User(Builder b) {
+        <span class="tok-kw">this</span>.name = b.name; <span class="tok-kw">this</span>.email = b.email; <span class="tok-kw">this</span>.age = b.age; <span class="tok-kw">this</span>.phone = b.phone;
+    }
+
+    <span class="tok-kw">static</span> <span class="tok-kw">class</span> Builder {
+        <span class="tok-kw">private</span> <span class="tok-kw">final</span> String name;
+        <span class="tok-kw">private</span> <span class="tok-kw">final</span> String email;
+        <span class="tok-kw">private</span> <span class="tok-kw">int</span> age;
+        <span class="tok-kw">private</span> String phone;
+
+        Builder(String name, String email) { <span class="tok-kw">this</span>.name = name; <span class="tok-kw">this</span>.email = email; }
+        Builder age(<span class="tok-kw">int</span> age) { <span class="tok-kw">this</span>.age = age; <span class="tok-kw">return</span> <span class="tok-kw">this</span>; }
+        Builder phone(String phone) { <span class="tok-kw">this</span>.phone = phone; <span class="tok-kw">return</span> <span class="tok-kw">this</span>; }
+        User build() {
+            <span class="tok-kw">if</span> (email == <span class="tok-kw">null</span> || !email.contains(<span class="tok-str">&quot;@&quot;</span>)) <span class="tok-kw">throw</span> <span class="tok-kw">new</span> IllegalStateException(<span class="tok-str">&quot;invalid email&quot;</span>);
+            <span class="tok-kw">return</span> <span class="tok-kw">new</span> User(<span class="tok-kw">this</span>);
+        }
+    }
+}
+
+User u = <span class="tok-kw">new</span> User.Builder(<span class="tok-str">&quot;Vipul&quot;</span>, <span class="tok-str">&quot;v@x.com&quot;</span>).age(<span class="tok-num">25</span>).phone(<span class="tok-str">&quot;999&quot;</span>).build();</code></pre></div>
+<p><strong>Benefits:</strong> readable, immutable result, validation in one place.</p>
+<p><strong>Q. Builder vs constructor with many parameters?</strong> Builder gives named parameters, optional fields, and validation before creation.</p>
+<h4 id="prototype">Prototype<a class="heading-anchor" href="#prototype" aria-label="Link to section">#</a></h4>
+<p><strong>Intent:</strong> create new objects by cloning an existing one. Useful when construction is expensive. Watch deep versus shallow copy.</p>
+<h3 id="62-behavioral-patterns">6.2 Behavioral patterns<a class="heading-anchor" href="#62-behavioral-patterns" aria-label="Link to section">#</a></h3>
+<h4 id="strategy">Strategy<a class="heading-anchor" href="#strategy" aria-label="Link to section">#</a></h4>
+<p><strong>Intent:</strong> define a family of algorithms, encapsulate each, make them interchangeable at runtime.</p>
+<p><strong>When:</strong> <code>if/else</code> over &quot;how to do X&quot;: pricing, payment, sorting, routing, matching, eviction.</p>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">interface</span> DiscountStrategy { <span class="tok-kw">double</span> apply(<span class="tok-kw">double</span> amount); }
+<span class="tok-kw">class</span> NoDiscount <span class="tok-kw">implements</span> DiscountStrategy { <span class="tok-kw">public</span> <span class="tok-kw">double</span> apply(<span class="tok-kw">double</span> a) { <span class="tok-kw">return</span> a; } }
+<span class="tok-kw">class</span> PercentageDiscount <span class="tok-kw">implements</span> DiscountStrategy {
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> <span class="tok-kw">double</span> pct;
+    PercentageDiscount(<span class="tok-kw">double</span> pct) { <span class="tok-kw">this</span>.pct = pct; }
+    <span class="tok-kw">public</span> <span class="tok-kw">double</span> apply(<span class="tok-kw">double</span> a) { <span class="tok-kw">return</span> a - a * pct / <span class="tok-num">100</span>; }
+}
+<span class="tok-kw">class</span> FlatDiscount <span class="tok-kw">implements</span> DiscountStrategy {
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> <span class="tok-kw">double</span> off;
+    FlatDiscount(<span class="tok-kw">double</span> off) { <span class="tok-kw">this</span>.off = off; }
+    <span class="tok-kw">public</span> <span class="tok-kw">double</span> apply(<span class="tok-kw">double</span> a) { <span class="tok-kw">return</span> Math.max(<span class="tok-num">0</span>, a - off); }
+}
+
+<span class="tok-kw">class</span> Cart {
+    <span class="tok-kw">private</span> DiscountStrategy discount = <span class="tok-kw">new</span> NoDiscount();
+    <span class="tok-kw">void</span> setDiscount(DiscountStrategy d) { <span class="tok-kw">this</span>.discount = d; }
+    <span class="tok-kw">double</span> checkout(<span class="tok-kw">double</span> amount) { <span class="tok-kw">return</span> discount.apply(amount); }
+}</code></pre></div>
+<p><strong>Q. Strategy vs State?</strong> Both swap a delegate behind an interface. In Strategy, the client picks the algorithm and strategies do not know each other. In State, the object&#x27;s own state drives transitions and states often trigger the next state.</p>
+<p><strong>Q. Strategy vs Factory?</strong> Factory decides which object to create. Strategy decides which behavior to run. They combine well: a factory returns the right strategy.</p>
+<h4 id="observer">Observer<a class="heading-anchor" href="#observer" aria-label="Link to section">#</a></h4>
+<p><strong>Intent:</strong> when one object changes, notify dependents automatically.</p>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">interface</span> Observer { <span class="tok-kw">void</span> update(String event); }
+
+<span class="tok-kw">class</span> EventPublisher {
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> List&lt;Observer&gt; observers = <span class="tok-kw">new</span> CopyOnWriteArrayList&lt;&gt;();
+    <span class="tok-kw">void</span> subscribe(Observer o) { observers.add(o); }
+    <span class="tok-kw">void</span> unsubscribe(Observer o) { observers.remove(o); }
+    <span class="tok-kw">void</span> publish(String event) { observers.forEach(o -&gt; o.update(event)); }
+}
+
+<span class="tok-kw">class</span> EmailAlert <span class="tok-kw">implements</span> Observer { <span class="tok-kw">public</span> <span class="tok-kw">void</span> update(String e) { System.out.println(<span class="tok-str">&quot;email: &quot;</span> + e); } }
+<span class="tok-kw">class</span> SmsAlert <span class="tok-kw">implements</span> Observer { <span class="tok-kw">public</span> <span class="tok-kw">void</span> update(String e) { System.out.println(<span class="tok-str">&quot;sms: &quot;</span> + e); } }</code></pre></div>
+<p><strong>Pitfalls:</strong> memory leaks if observers are never removed, ordering of notifications, a slow observer blocks the publisher (use async dispatch), exceptions in one observer breaking others.</p>
+<p><strong>Q. Observer vs Pub/Sub?</strong> In Observer, subject and observers know each other directly. In Pub/Sub, a broker sits between them, so publishers and subscribers are decoupled and can be on different machines.</p>
+<p><strong>Q. How do you make Observer thread safe?</strong> Use <code>CopyOnWriteArrayList</code> for the listener list, or snapshot the list before iterating. Dispatch on an executor to isolate slow subscribers.</p>
+<h4 id="state">State<a class="heading-anchor" href="#state" aria-label="Link to section">#</a></h4>
+<p><strong>Intent:</strong> an object changes behavior when its internal state changes. Replaces large <code>switch</code> on state.</p>
+<p>Example: vending machine.</p>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">interface</span> VendingState {
+    <span class="tok-kw">void</span> insertCoin(VendingMachine m, <span class="tok-kw">int</span> amount);
+    <span class="tok-kw">void</span> selectProduct(VendingMachine m, String code);
+    <span class="tok-kw">void</span> dispense(VendingMachine m);
+}
+
+<span class="tok-kw">class</span> IdleState <span class="tok-kw">implements</span> VendingState {
+    <span class="tok-kw">public</span> <span class="tok-kw">void</span> insertCoin(VendingMachine m, <span class="tok-kw">int</span> amount) {
+        m.addBalance(amount);
+        m.setState(<span class="tok-kw">new</span> HasMoneyState());
+    }
+    <span class="tok-kw">public</span> <span class="tok-kw">void</span> selectProduct(VendingMachine m, String c) { System.out.println(<span class="tok-str">&quot;Insert coin first&quot;</span>); }
+    <span class="tok-kw">public</span> <span class="tok-kw">void</span> dispense(VendingMachine m) { System.out.println(<span class="tok-str">&quot;Nothing to dispense&quot;</span>); }
+}
+
+<span class="tok-kw">class</span> HasMoneyState <span class="tok-kw">implements</span> VendingState {
+    <span class="tok-kw">public</span> <span class="tok-kw">void</span> insertCoin(VendingMachine m, <span class="tok-kw">int</span> amount) { m.addBalance(amount); }
+    <span class="tok-kw">public</span> <span class="tok-kw">void</span> selectProduct(VendingMachine m, String code) {
+        <span class="tok-kw">if</span> (m.getBalance() &gt;= m.priceOf(code)) {
+            m.select(code);
+            m.setState(<span class="tok-kw">new</span> DispensingState());
+        } <span class="tok-kw">else</span> System.out.println(<span class="tok-str">&quot;Insufficient balance&quot;</span>);
+    }
+    <span class="tok-kw">public</span> <span class="tok-kw">void</span> dispense(VendingMachine m) { System.out.println(<span class="tok-str">&quot;Select product first&quot;</span>); }
+}
+
+<span class="tok-kw">class</span> DispensingState <span class="tok-kw">implements</span> VendingState {
+    <span class="tok-kw">public</span> <span class="tok-kw">void</span> insertCoin(VendingMachine m, <span class="tok-kw">int</span> amount) { System.out.println(<span class="tok-str">&quot;Please wait&quot;</span>); }
+    <span class="tok-kw">public</span> <span class="tok-kw">void</span> selectProduct(VendingMachine m, String c) { System.out.println(<span class="tok-str">&quot;Please wait&quot;</span>); }
+    <span class="tok-kw">public</span> <span class="tok-kw">void</span> dispense(VendingMachine m) {
+        m.releaseProduct();
+        m.setState(<span class="tok-kw">new</span> IdleState());
+    }
+}</code></pre></div>
+<p>Illegal actions are handled inside each state, so there is no giant <code>if (state == ...)</code>.</p>
+<p><strong>Q. When do you prefer an enum-based state machine over the State pattern?</strong> For few states with simple transitions, an enum with an allowed-transition map is simpler. Use the pattern when each state has substantial, different behavior.</p>
+<h4 id="command">Command<a class="heading-anchor" href="#command" aria-label="Link to section">#</a></h4>
+<p><strong>Intent:</strong> wrap a request as an object, so you can queue, log, and undo it.</p>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">interface</span> Command { <span class="tok-kw">void</span> execute(); <span class="tok-kw">void</span> undo(); }
+
+<span class="tok-kw">class</span> TextEditor { StringBuilder text = <span class="tok-kw">new</span> StringBuilder(); }
+
+<span class="tok-kw">class</span> AppendCommand <span class="tok-kw">implements</span> Command {
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> TextEditor ed; <span class="tok-kw">private</span> <span class="tok-kw">final</span> String s;
+    AppendCommand(TextEditor ed, String s) { <span class="tok-kw">this</span>.ed = ed; <span class="tok-kw">this</span>.s = s; }
+    <span class="tok-kw">public</span> <span class="tok-kw">void</span> execute() { ed.text.append(s); }
+    <span class="tok-kw">public</span> <span class="tok-kw">void</span> undo() { ed.text.setLength(ed.text.length() - s.length()); }
+}
+
+<span class="tok-kw">class</span> History {
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> Deque&lt;Command&gt; done = <span class="tok-kw">new</span> ArrayDeque&lt;&gt;();
+    <span class="tok-kw">void</span> run(Command c) { c.execute(); done.push(c); }
+    <span class="tok-kw">void</span> undo() { <span class="tok-kw">if</span> (!done.isEmpty()) done.pop().undo(); }
+}</code></pre></div>
+<p>Redo: keep a second stack, and clear it when a new command runs.</p>
+<h4 id="chain-of-responsibility">Chain of Responsibility<a class="heading-anchor" href="#chain-of-responsibility" aria-label="Link to section">#</a></h4>
+<p><strong>Intent:</strong> pass a request along a chain of handlers until one handles it.</p>
+<p>ATM cash dispensing:</p>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">abstract</span> <span class="tok-kw">class</span> CashHandler {
+    <span class="tok-kw">private</span> CashHandler next;
+    CashHandler setNext(CashHandler n) { <span class="tok-kw">this</span>.next = n; <span class="tok-kw">return</span> n; }
+    <span class="tok-kw">void</span> handle(<span class="tok-kw">int</span> amount) {
+        <span class="tok-kw">if</span> (next != <span class="tok-kw">null</span>) next.handle(amount);
+        <span class="tok-kw">else</span> <span class="tok-kw">if</span> (amount &gt; <span class="tok-num">0</span>) <span class="tok-kw">throw</span> <span class="tok-kw">new</span> IllegalStateException(<span class="tok-str">&quot;Cannot dispense &quot;</span> + amount);
+    }
+}
+<span class="tok-kw">class</span> Note500 <span class="tok-kw">extends</span> CashHandler {
+    <span class="tok-kw">void</span> handle(<span class="tok-kw">int</span> amount) {
+        <span class="tok-kw">int</span> count = amount / <span class="tok-num">500</span>;
+        <span class="tok-kw">if</span> (count &gt; <span class="tok-num">0</span>) System.out.println(<span class="tok-str">&quot;500 x &quot;</span> + count);
+        <span class="tok-kw">super</span>.handle(amount % <span class="tok-num">500</span>);
+    }
+}
+<span class="tok-kw">class</span> Note100 <span class="tok-kw">extends</span> CashHandler {
+    <span class="tok-kw">void</span> handle(<span class="tok-kw">int</span> amount) {
+        <span class="tok-kw">int</span> count = amount / <span class="tok-num">100</span>;
+        <span class="tok-kw">if</span> (count &gt; <span class="tok-num">0</span>) System.out.println(<span class="tok-str">&quot;100 x &quot;</span> + count);
+        <span class="tok-kw">super</span>.handle(amount % <span class="tok-num">100</span>);
+    }
+}
+<span class="tok-cm">// chain: 500 -&gt; 100</span>
+CashHandler chain = <span class="tok-kw">new</span> Note500();
+chain.setNext(<span class="tok-kw">new</span> Note100());
+chain.handle(<span class="tok-num">1700</span>);</code></pre></div>
+<p>Other uses: logging levels, request validation, middleware, approval workflows.</p>
+<h4 id="template-method">Template Method<a class="heading-anchor" href="#template-method" aria-label="Link to section">#</a></h4>
+<p><strong>Intent:</strong> define the skeleton of an algorithm in a base class, let subclasses fill in steps.</p>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">abstract</span> <span class="tok-kw">class</span> DataExporter {
+    <span class="tok-kw">final</span> <span class="tok-kw">void</span> export() {          <span class="tok-cm">// template, not overridable</span>
+        fetch();
+        format();
+        write();
+    }
+    <span class="tok-kw">abstract</span> <span class="tok-kw">void</span> fetch();
+    <span class="tok-kw">abstract</span> <span class="tok-kw">void</span> format();
+    <span class="tok-kw">void</span> write() { System.out.println(<span class="tok-str">&quot;write to file&quot;</span>); }   <span class="tok-cm">// default, can override</span>
+}</code></pre></div>
+<p><strong>Q. Template Method vs Strategy?</strong> Template uses inheritance and fixes the order of steps. Strategy uses composition and swaps the whole algorithm. Prefer Strategy for flexibility.</p>
+<h4 id="iterator-mediator-memento-visitor-know-the-one-liners">Iterator, Mediator, Memento, Visitor (know the one-liners)<a class="heading-anchor" href="#iterator-mediator-memento-visitor-know-the-one-liners" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Iterator:</strong> traverse a collection without exposing its internals (<code>Iterable</code>/<code>Iterator</code> in Java).
+</li>
+<li><strong>Mediator:</strong> a central object coordinates communication (chat room, air traffic control), replacing many-to-many references.
+</li>
+<li><strong>Memento:</strong> capture and restore object state without exposing internals (undo snapshots).
+</li>
+<li><strong>Visitor:</strong> add operations to an object structure without changing the classes (double dispatch). Costly if the element hierarchy changes often.
+</li></ul>
+<h3 id="63-structural-patterns">6.3 Structural patterns<a class="heading-anchor" href="#63-structural-patterns" aria-label="Link to section">#</a></h3>
+<h4 id="decorator">Decorator<a class="heading-anchor" href="#decorator" aria-label="Link to section">#</a></h4>
+<p><strong>Intent:</strong> add responsibilities dynamically by wrapping an object with the same interface.</p>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">interface</span> Coffee { <span class="tok-kw">double</span> cost(); String description(); }
+<span class="tok-kw">class</span> Espresso <span class="tok-kw">implements</span> Coffee {
+    <span class="tok-kw">public</span> <span class="tok-kw">double</span> cost() { <span class="tok-kw">return</span> <span class="tok-num">100</span>; }
+    <span class="tok-kw">public</span> String description() { <span class="tok-kw">return</span> <span class="tok-str">&quot;Espresso&quot;</span>; }
+}
+<span class="tok-kw">abstract</span> <span class="tok-kw">class</span> CoffeeDecorator <span class="tok-kw">implements</span> Coffee {
+    <span class="tok-kw">protected</span> <span class="tok-kw">final</span> Coffee inner;
+    CoffeeDecorator(Coffee inner) { <span class="tok-kw">this</span>.inner = inner; }
+}
+<span class="tok-kw">class</span> Milk <span class="tok-kw">extends</span> CoffeeDecorator {
+    Milk(Coffee c) { <span class="tok-kw">super</span>(c); }
+    <span class="tok-kw">public</span> <span class="tok-kw">double</span> cost() { <span class="tok-kw">return</span> inner.cost() + <span class="tok-num">20</span>; }
+    <span class="tok-kw">public</span> String description() { <span class="tok-kw">return</span> inner.description() + <span class="tok-str">&quot;, Milk&quot;</span>; }
+}
+<span class="tok-kw">class</span> Sugar <span class="tok-kw">extends</span> CoffeeDecorator {
+    Sugar(Coffee c) { <span class="tok-kw">super</span>(c); }
+    <span class="tok-kw">public</span> <span class="tok-kw">double</span> cost() { <span class="tok-kw">return</span> inner.cost() + <span class="tok-num">5</span>; }
+    <span class="tok-kw">public</span> String description() { <span class="tok-kw">return</span> inner.description() + <span class="tok-str">&quot;, Sugar&quot;</span>; }
+}
+Coffee order = <span class="tok-kw">new</span> Sugar(<span class="tok-kw">new</span> Milk(<span class="tok-kw">new</span> Espresso()));   <span class="tok-cm">// 125, &quot;Espresso, Milk, Sugar&quot;</span></code></pre></div>
+<p>Real example: Java <code>BufferedReader(new FileReader(...))</code>.</p>
+<p><strong>Q. Decorator vs inheritance?</strong> Inheritance gives a fixed combination at compile time (needs a class per combination). Decorator composes behaviors at runtime.</p>
+<h4 id="adapter">Adapter<a class="heading-anchor" href="#adapter" aria-label="Link to section">#</a></h4>
+<p><strong>Intent:</strong> convert one interface into another that the client expects.</p>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">interface</span> PaymentProcessor { <span class="tok-kw">void</span> pay(<span class="tok-kw">double</span> amount); }
+
+<span class="tok-kw">class</span> LegacyGateway {                       <span class="tok-cm">// third-party, cannot change</span>
+    <span class="tok-kw">void</span> makePayment(<span class="tok-kw">int</span> amountInPaise) { ... }
+}
+<span class="tok-kw">class</span> GatewayAdapter <span class="tok-kw">implements</span> PaymentProcessor {
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> LegacyGateway gw;
+    GatewayAdapter(LegacyGateway gw) { <span class="tok-kw">this</span>.gw = gw; }
+    <span class="tok-kw">public</span> <span class="tok-kw">void</span> pay(<span class="tok-kw">double</span> amount) { gw.makePayment((<span class="tok-kw">int</span>) (amount * <span class="tok-num">100</span>)); }
+}</code></pre></div>
+<h4 id="facade">Facade<a class="heading-anchor" href="#facade" aria-label="Link to section">#</a></h4>
+<p><strong>Intent:</strong> provide a simple interface over a complex subsystem.</p>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">class</span> OrderFacade {
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> InventoryService inv; <span class="tok-kw">private</span> <span class="tok-kw">final</span> PaymentService pay; <span class="tok-kw">private</span> <span class="tok-kw">final</span> ShippingService ship;
+    <span class="tok-cm">// ...</span>
+    <span class="tok-kw">void</span> placeOrder(Order o) { inv.reserve(o); pay.charge(o); ship.schedule(o); }
+}</code></pre></div>
+<p><strong>Q. Adapter vs Facade?</strong> Adapter changes one interface to match another. Facade simplifies access to many classes.</p>
+<h4 id="composite">Composite<a class="heading-anchor" href="#composite" aria-label="Link to section">#</a></h4>
+<p><strong>Intent:</strong> treat individual objects and groups uniformly (tree).</p>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">interface</span> FileSystemItem { <span class="tok-kw">long</span> size(); }
+<span class="tok-kw">class</span> FileItem <span class="tok-kw">implements</span> FileSystemItem {
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> <span class="tok-kw">long</span> bytes;
+    FileItem(<span class="tok-kw">long</span> b) { bytes = b; }
+    <span class="tok-kw">public</span> <span class="tok-kw">long</span> size() { <span class="tok-kw">return</span> bytes; }
+}
+<span class="tok-kw">class</span> Folder <span class="tok-kw">implements</span> FileSystemItem {
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> List&lt;FileSystemItem&gt; children = <span class="tok-kw">new</span> ArrayList&lt;&gt;();
+    <span class="tok-kw">void</span> add(FileSystemItem i) { children.add(i); }
+    <span class="tok-kw">public</span> <span class="tok-kw">long</span> size() { <span class="tok-kw">return</span> children.stream().mapToLong(FileSystemItem::size).sum(); }
+}</code></pre></div>
+<h4 id="proxy">Proxy<a class="heading-anchor" href="#proxy" aria-label="Link to section">#</a></h4>
+<p><strong>Intent:</strong> a stand-in that controls access: lazy loading, caching, access control, logging.</p>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">interface</span> Image { <span class="tok-kw">void</span> display(); }
+<span class="tok-kw">class</span> RealImage <span class="tok-kw">implements</span> Image { <span class="tok-cm">/* loads from disk in constructor */</span> <span class="tok-kw">public</span> <span class="tok-kw">void</span> display() { ... } }
+<span class="tok-kw">class</span> LazyImageProxy <span class="tok-kw">implements</span> Image {
+    <span class="tok-kw">private</span> RealImage real; <span class="tok-kw">private</span> <span class="tok-kw">final</span> String path;
+    LazyImageProxy(String p) { path = p; }
+    <span class="tok-kw">public</span> <span class="tok-kw">void</span> display() { <span class="tok-kw">if</span> (real == <span class="tok-kw">null</span>) real = <span class="tok-kw">new</span> RealImage(path); real.display(); }
+}</code></pre></div>
+<p><strong>Q. Proxy vs Decorator?</strong> Same structure, different intent. Proxy controls access to the object. Decorator adds behavior.</p>
+<h4 id="flyweight-bridge-one-liners">Flyweight, Bridge (one-liners)<a class="heading-anchor" href="#flyweight-bridge-one-liners" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Flyweight:</strong> share common immutable state among many objects to save memory (characters in a text editor, tree sprites in a game).
+</li>
+<li><strong>Bridge:</strong> separate abstraction from implementation so both vary independently (<code>Shape</code> x <code>Renderer</code>).
+</li></ul>
+<h3 id="64-pattern-selection-cheat-sheet">6.4 Pattern selection cheat sheet<a class="heading-anchor" href="#64-pattern-selection-cheat-sheet" aria-label="Link to section">#</a></h3>
+<div class="diagram-mount" data-spec="{&quot;type&quot;: &quot;decision&quot;, &quot;title&quot;: &quot;Interactive Design Pattern Picker&quot;, &quot;items&quot;: [{&quot;q&quot;: &quot;Need to construct complex objects with many optional fields cleanly?&quot;, &quot;answer&quot;: &quot;Builder (Creational)&quot;}, {&quot;q&quot;: &quot;Need subclasses or config to decide which concrete class to create?&quot;, &quot;answer&quot;: &quot;Factory Method / Abstract Factory&quot;}, {&quot;q&quot;: &quot;Need to swap algorithms at runtime without big if/else chains?&quot;, &quot;answer&quot;: &quot;Strategy (Behavioral)&quot;}, {&quot;q&quot;: &quot;Object behavior changes completely based on its current lifecycle phase?&quot;, &quot;answer&quot;: &quot;State (Behavioral)&quot;}, {&quot;q&quot;: &quot;One event must automatically notify multiple independent listeners?&quot;, &quot;answer&quot;: &quot;Observer (Behavioral)&quot;}, {&quot;q&quot;: &quot;Pass a request through a pipeline of handlers (logs, filters, auth)?&quot;, &quot;answer&quot;: &quot;Chain of Responsibility&quot;}, {&quot;q&quot;: &quot;Wrap an object to layer extra behavior dynamically (logging, retry, compression)?&quot;, &quot;answer&quot;: &quot;Decorator (Structural)&quot;}, {&quot;q&quot;: &quot;Make an incompatible 3rd-party interface fit your expected contract?&quot;, &quot;answer&quot;: &quot;Adapter (Structural)&quot;}, {&quot;q&quot;: &quot;Need undo/redo, queuing, or replayable user actions?&quot;, &quot;answer&quot;: &quot;Command (Behavioral)&quot;}], &quot;defaultAnswer&quot;: &quot;Keep it simple — start with plain classes and composition; add a pattern only when change pressure demands it.&quot;}" data-ascii=""></div>
+<div class="table-wrap"><table><thead><tr><th>Problem you see</th><th>Pattern</th></tr></thead><tbody><tr><td>Many <code>if/else</code> choosing an algorithm</td><td>Strategy</td></tr><tr><td>Object behaves differently by lifecycle stage</td><td>State</td></tr><tr><td>Notify many parties of changes</td><td>Observer</td></tr><tr><td>Create objects by type, hide concrete classes</td><td>Factory</td></tr><tr><td>Many optional constructor params</td><td>Builder</td></tr><tr><td>Add features by stacking</td><td>Decorator</td></tr><tr><td>Sequence of handlers, first match wins</td><td>Chain of Responsibility</td></tr><tr><td>Undo/redo, queue operations</td><td>Command</td></tr><tr><td>Wrap incompatible third-party API</td><td>Adapter</td></tr><tr><td>Simplify a complex subsystem</td><td>Facade</td></tr><tr><td>Tree of items treated uniformly</td><td>Composite</td></tr><tr><td>One shared instance</td><td>Singleton (use with care)</td></tr></tbody></table></div>
+<h3 id="65-pattern-pitfalls">6.5 Pattern pitfalls<a class="heading-anchor" href="#65-pattern-pitfalls" aria-label="Link to section">#</a></h3>
+<ul>
+<li>Do not force a pattern when a simple <code>if</code> suffices.
+</li>
+<li>Always say why you chose it and what the code looks like without it.
+</li>
+<li>Combining patterns is normal (Factory returns Strategy; State uses Singleton states).
+</li></ul>
+<h3 id="66-patterns-you-already-use-real-library-examples">6.6 Patterns you already use (real library examples)<a class="heading-anchor" href="#66-patterns-you-already-use-real-library-examples" aria-label="Link to section">#</a></h3>
+<p>Naming a real example shows you understand the pattern, not just the diagram.</p>
+<div class="table-wrap"><table><thead><tr><th>Pattern</th><th>Real examples (Java / Spring / common libraries)</th></tr></thead><tbody><tr><td>Singleton</td><td><code>Runtime.getRuntime()</code>, Spring beans (singleton scope by default, managed by the container)</td></tr><tr><td>Factory Method</td><td><code>Calendar.getInstance()</code>, <code>NumberFormat.getInstance()</code>, <code>List.of(...)</code></td></tr><tr><td>Abstract Factory</td><td><code>DocumentBuilderFactory</code>, JDBC <code>Connection</code> creating <code>Statement</code>s</td></tr><tr><td>Builder</td><td><code>StringBuilder</code>, <code>HttpRequest.newBuilder()</code>, Lombok <code>@Builder</code>, <code>Stream.Builder</code></td></tr><tr><td>Prototype</td><td><code>Object.clone()</code>, copy constructors</td></tr><tr><td>Adapter</td><td><code>Arrays.asList()</code>, <code>InputStreamReader</code> (byte stream → character reader)</td></tr><tr><td>Decorator</td><td><code>BufferedInputStream(new FileInputStream(...))</code>, <code>Collections.unmodifiableList</code></td></tr><tr><td>Proxy</td><td>Spring AOP proxies (<code>@Transactional</code>, <code>@Cacheable</code>), Hibernate lazy loading, <code>java.lang.reflect.Proxy</code></td></tr><tr><td>Facade</td><td><code>SLF4J</code> logging API over different logging backends, Spring <code>JdbcTemplate</code></td></tr><tr><td>Composite</td><td>UI component trees (Swing <code>Container</code>), file system trees</td></tr><tr><td>Flyweight</td><td><code>Integer.valueOf()</code> cache (-128 to 127), String pool</td></tr><tr><td>Strategy</td><td><code>Comparator</code>, Spring <code>PasswordEncoder</code>, payment/pricing strategies</td></tr><tr><td>Observer</td><td>Spring <code>ApplicationEventPublisher</code> + <code>@EventListener</code>, listeners in UI frameworks, reactive streams</td></tr><tr><td>Template Method</td><td>Spring <code>JdbcTemplate</code>/<code>RestTemplate</code> callbacks, <code>AbstractList</code>, JUnit test lifecycle</td></tr><tr><td>Iterator</td><td><code>Iterator</code> / <code>Iterable</code> in collections</td></tr><tr><td>Chain of Responsibility</td><td>Servlet <code>Filter</code> chain, Spring Security filter chain, Netty pipeline, logging levels</td></tr><tr><td>Command</td><td><code>Runnable</code>/<code>Callable</code> submitted to an executor, undo stacks in editors</td></tr><tr><td>State</td><td>Order or payment status machines (often as enum-based state machines, Spring State Machine)</td></tr><tr><td>Mediator</td><td>Message brokers, chat rooms, Spring <code>ApplicationContext</code> as a mediator for events</td></tr><tr><td>Memento</td><td>Editor snapshots, serialization for undo</td></tr><tr><td>Visitor</td><td>Compiler AST visitors, <code>FileVisitor</code> in <code>java.nio.file.Files.walkFileTree</code></td></tr></tbody></table></div>
+<h3 id="67-design-pattern-interview-questions">6.7 Design pattern interview questions<a class="heading-anchor" href="#67-design-pattern-interview-questions" aria-label="Link to section">#</a></h3>
+<p><strong>Q1. Strategy vs State: they look the same, what is the difference?</strong> Same structure (context delegates to an interface). Strategy: the client chooses the algorithm, and strategies are independent. State: the object changes its own state object as events happen, and states know the transitions.</p>
+<p><strong>Q2. Decorator vs Proxy vs Adapter?</strong> Decorator adds behavior with the same interface; Proxy controls access with the same interface (lazy load, security, caching); Adapter changes one interface into another.</p>
+<p><strong>Q3. Factory vs Builder?</strong> Factory decides <strong>which</strong> class to create (often a family of subtypes). Builder constructs <strong>one</strong> complex object step by step with many optional parts.</p>
+<p><strong>Q4. When is Singleton an anti-pattern?</strong> When it hides dependencies (global state), makes tests share state, or prevents having two instances later (multi-tenant). Prefer dependency injection with a single instance managed by the container.</p>
+<p><strong>Q5. How do you break a Singleton, and how do you protect it?</strong> Reflection (calling the private constructor), serialization/deserialization (creates a new object), cloning, and multiple class loaders. Protection: enum singleton (safe against reflection and serialization), throw in the constructor if an instance exists, implement <code>readResolve</code>.</p>
+<p><strong>Q6. Observer: push vs pull model?</strong> Push: the subject sends the changed data to observers. Pull: the subject only notifies; observers fetch what they need. Push is simpler; pull avoids sending unnecessary data.</p>
+<p><strong>Q7. How does Spring <code>@Transactional</code> work?</strong> Spring wraps the bean in a proxy. Calls through the proxy start a transaction, call the real method, then commit or roll back. Calling a <code>@Transactional</code> method from another method in the same class (<code>this.method()</code>) bypasses the proxy, so no transaction starts. This is a classic production bug.</p>
+<p><strong>Q8. Template Method vs Strategy?</strong> Template Method fixes the algorithm skeleton in a base class via inheritance; subclasses fill steps. Strategy swaps the entire algorithm via composition at runtime. Prefer Strategy for flexibility and testability.</p>
+<p><strong>Q9. Give an example where Chain of Responsibility fits naturally.</strong> Request validation pipeline (auth → rate limit → schema validation → business rules), approval workflows (manager → director → VP by amount), ATM note dispensing, logging levels.</p>
+<p><strong>Q10. Which patterns would you use for a payment module that supports many payment methods and must log every call?</strong> Strategy (one class per payment method behind a <code>PaymentProcessor</code> interface), Factory (choose the processor by method type), Decorator or Proxy (logging, retries, metrics around processors), Adapter (wrap each third-party SDK).</p>
+<hr>
+          <footer class="chapter-footer">
+            <div class="complete-row">
+              <span>Finished revising this chapter? Track your progress across the guide.</span>
+              <button class="complete-btn" id="complete-chapter-btn" type="button">○ Mark chapter complete</button>
+            </div>
+            <div class="prev-next"><a class="pn-card prev" href="05-other-design-principles.html"><span class="pn-label">← Previous</span><span class="pn-title">5. Other design principles</span></a><a class="pn-card next" href="07-concurrency.html"><span class="pn-label">Next →</span><span class="pn-title">7. Concurrency</span></a></div>
+          </footer>
+        </article>
+        <aside class="toc" aria-label="On this page"><div class="toc-title">On this page</div><a href="#61-creational-patterns" class="">6.1 Creational patterns</a>
+<a href="#singleton" class="toc-h4">Singleton</a>
+<a href="#factory-method" class="toc-h4">Factory Method</a>
+<a href="#abstract-factory" class="toc-h4">Abstract Factory</a>
+<a href="#builder" class="toc-h4">Builder</a>
+<a href="#prototype" class="toc-h4">Prototype</a>
+<a href="#62-behavioral-patterns" class="">6.2 Behavioral patterns</a>
+<a href="#strategy" class="toc-h4">Strategy</a>
+<a href="#observer" class="toc-h4">Observer</a>
+<a href="#state" class="toc-h4">State</a>
+<a href="#command" class="toc-h4">Command</a>
+<a href="#chain-of-responsibility" class="toc-h4">Chain of Responsibility</a>
+<a href="#template-method" class="toc-h4">Template Method</a>
+<a href="#iterator-mediator-memento-visitor-know-the-one-liners" class="toc-h4">Iterator, Mediator, Memento, Visitor (know the one-liners)</a>
+<a href="#63-structural-patterns" class="">6.3 Structural patterns</a>
+<a href="#decorator" class="toc-h4">Decorator</a>
+<a href="#adapter" class="toc-h4">Adapter</a>
+<a href="#facade" class="toc-h4">Facade</a>
+<a href="#composite" class="toc-h4">Composite</a>
+<a href="#proxy" class="toc-h4">Proxy</a>
+<a href="#flyweight-bridge-one-liners" class="toc-h4">Flyweight, Bridge (one-liners)</a>
+<a href="#64-pattern-selection-cheat-sheet" class="">6.4 Pattern selection cheat sheet</a>
+<a href="#65-pattern-pitfalls" class="">6.5 Pattern pitfalls</a>
+<a href="#66-patterns-you-already-use-real-library-examples" class="">6.6 Patterns you already use (real library examples)</a>
+<a href="#67-design-pattern-interview-questions" class="">6.7 Design pattern interview questions</a></aside>
+        
+    </main>
+  </div>
+
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/nav.js"></script>
+  <script src="../assets/diagrams.js"></script>
+</body>
+</html>

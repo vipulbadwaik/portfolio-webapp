@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>17. Security, AuthN &amp; AuthZ — HLD SDE-2 Study Guide</title>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <script>
+    (function(){
+      var t = localStorage.getItem('hld-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+</head>
+<body data-chapter="17-security-authn-authz">
+  <div class="reading-progress" id="reading-progress"></div>
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Toggle menu">☰</button>
+    <a class="topbar-brand" href="../index.html">
+      <span class="brand-badge">HLD</span>
+      <span>System Design Guide · SDE-2</span>
+    </a>
+    <div class="topbar-spacer"></div>
+    <button class="search-trigger js-open-search" type="button" aria-label="Search chapters and diagrams">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Search chapters &amp; diagrams...</span>
+      <kbd>/</kbd>
+    </button>
+    <button class="icon-btn" id="theme-toggle" type="button">🌙 Dark</button>
+  </header>
+
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+  <div class="shell">
+    <nav class="sidebar" id="sidebar" aria-label="Chapters"></nav>
+    <main class="main">
+      
+        <article class="article">
+          <div class="chapter-meta">
+            <span class="pill">Chapter 17 of 30</span>
+            <span class="pill pill-muted">Architecture &amp; Reliability</span>
+            <span class="pill pill-muted">⏱ 19 min read</span>
+            <span class="pill pill-success">⚡ 2 animated diagrams</span>
+          </div>
+          <h1>17. Security, authentication, and authorization</h1>
+          <ul>
+<li><strong>Authentication:</strong> who you are. Sessions, JWT, OAuth 2.0, OpenID Connect, SSO. (Full comparison with authorization, how authorization works, and production scenarios: 17.8-17.9.)
+</li>
+<li><strong>Authorization:</strong> what you can do. RBAC (roles), ABAC (attributes).
+</li>
+<li><strong>JWT:</strong> signed token with claims. Stateless, but hard to revoke; keep short expiry and use refresh tokens.
+</li>
+<li><strong>OAuth 2.0:</strong> delegated access (&quot;Login with Google&quot;). Authorization code flow with PKCE for apps.
+</li>
+<li><strong>Encryption:</strong> TLS in transit, encryption at rest (KMS-managed keys).
+</li>
+<li><strong>Secrets:</strong> in a vault or secrets manager, never in code.
+</li>
+<li><strong>Input validation:</strong> prevent SQL injection (parameterized queries), XSS, CSRF.
+</li>
+<li><strong>Rate limiting and WAF</strong> against abuse and DDoS.
+</li>
+<li><strong>Least privilege</strong> for services and people.
+</li>
+<li><strong>Audit logs</strong> for sensitive actions.
+</li></ul>
+<p><strong>Q. Session cookies vs JWT?</strong> Sessions are server-side state, easy to revoke, need a shared session store. JWTs are stateless and scale easily, but revocation needs a denylist or short expiry.</p>
+<h3 id="171-authentication-flows-oauth-20-and-openid-connect">17.1 Authentication flows (OAuth 2.0 and OpenID Connect)<a class="heading-anchor" href="#171-authentication-flows-oauth-20-and-openid-connect" aria-label="Link to section">#</a></h3>
+<ul>
+<li><strong>OAuth 2.0</strong> is for <strong>authorization</strong> (delegated access: &quot;let this app read my Google Drive&quot;). <strong>OpenID Connect (OIDC)</strong> adds <strong>authentication</strong> on top (an ID token that says who the user is, used for &quot;Login with Google&quot;).
+</li>
+<li><strong>Roles:</strong> resource owner (user), client (your app), authorization server (Google/Okta/your auth service), resource server (API).
+</li></ul>
+<p><strong>Authorization Code flow with PKCE (recommended for web and mobile apps)</strong></p>
+<div class="diagram-mount" data-spec="{&quot;type&quot;: &quot;sequence&quot;, &quot;title&quot;: &quot;OAuth 2.0 Authorization Code + PKCE Flow&quot;, &quot;actors&quot;: [{&quot;id&quot;: &quot;app&quot;, &quot;label&quot;: &quot;App / Client&quot;, &quot;sub&quot;: &quot;Creates verifier&quot;, &quot;role&quot;: &quot;client&quot;}, {&quot;id&quot;: &quot;auth&quot;, &quot;label&quot;: &quot;Auth Server&quot;, &quot;sub&quot;: &quot;OIDC Provider&quot;, &quot;role&quot;: &quot;edge&quot;}, {&quot;id&quot;: &quot;api&quot;, &quot;label&quot;: &quot;Resource API&quot;, &quot;sub&quot;: &quot;Protected data&quot;, &quot;role&quot;: &quot;service&quot;}], &quot;messages&quot;: [{&quot;tag&quot;: &quot;1&quot;, &quot;from&quot;: &quot;app&quot;, &quot;to&quot;: &quot;app&quot;, &quot;label&quot;: &quot;code_verifier → SHA256 = code_challenge&quot;}, {&quot;tag&quot;: &quot;2&quot;, &quot;from&quot;: &quot;app&quot;, &quot;to&quot;: &quot;auth&quot;, &quot;label&quot;: &quot;Redirect /authorize?code_challenge&amp;scope&quot;}, {&quot;tag&quot;: &quot;3&quot;, &quot;note&quot;: true, &quot;label&quot;: &quot;User logs in and grants consent&quot;}, {&quot;tag&quot;: &quot;4&quot;, &quot;from&quot;: &quot;auth&quot;, &quot;to&quot;: &quot;app&quot;, &quot;label&quot;: &quot;Redirect back ?code=XYZ&quot;, &quot;dashed&quot;: true}, {&quot;tag&quot;: &quot;5&quot;, &quot;from&quot;: &quot;app&quot;, &quot;to&quot;: &quot;auth&quot;, &quot;label&quot;: &quot;POST /token (code + code_verifier)&quot;}, {&quot;tag&quot;: &quot;6&quot;, &quot;from&quot;: &quot;auth&quot;, &quot;to&quot;: &quot;app&quot;, &quot;label&quot;: &quot;access_token + refresh_token + id_token&quot;, &quot;dashed&quot;: true}, {&quot;tag&quot;: &quot;7&quot;, &quot;from&quot;: &quot;app&quot;, &quot;to&quot;: &quot;api&quot;, &quot;label&quot;: &quot;GET /api  Authorization: Bearer &lt;token&gt;&quot;}], &quot;steps&quot;: [{&quot;nodes&quot;: [&quot;app&quot;], &quot;edges&quot;: [0], &quot;text&quot;: &quot;App generates a random secret (code_verifier) and hashes it to code_challenge.&quot;}, {&quot;nodes&quot;: [&quot;app&quot;, &quot;auth&quot;], &quot;edges&quot;: [1, 2, 3], &quot;text&quot;: &quot;User signs in on the Auth Server and gets redirected back with a short-lived code.&quot;}, {&quot;nodes&quot;: [&quot;app&quot;, &quot;auth&quot;], &quot;edges&quot;: [4, 5], &quot;text&quot;: &quot;App trades code + original verifier for access, refresh, and ID tokens.&quot;}, {&quot;nodes&quot;: [&quot;app&quot;, &quot;api&quot;], &quot;edges&quot;: [6], &quot;text&quot;: &quot;App calls APIs using the Bearer access token.&quot;}]}" data-ascii="1. App creates code_verifier (random) and code_challenge = SHA256(code_verifier)
+2. App redirects user → Auth server /authorize?client_id&amp;redirect_uri&amp;scope&amp;code_challenge
+3. User logs in and consents
+4. Auth server redirects back → redirect_uri?code=XYZ
+5. App calls /token with code + code_verifier (proves it started the flow)
+6. Auth server returns access_token (short-lived), refresh_token, id_token (OIDC)
+7. App calls APIs with Authorization: Bearer &lt;access_token&gt;"></div>
+<ul>
+<li>PKCE stops attackers who intercept the code from exchanging it.
+</li>
+<li><strong>Client Credentials flow:</strong> service-to-service (no user); the service authenticates with its own credentials and gets a token.
+</li>
+<li><strong>Device flow:</strong> TVs and CLI tools (user approves on another device).
+</li>
+<li>The old <strong>implicit flow</strong> and the password grant are discouraged.
+</li></ul>
+<h3 id="172-tokens-and-sessions-in-depth">17.2 Tokens and sessions in depth<a class="heading-anchor" href="#172-tokens-and-sessions-in-depth" aria-label="Link to section">#</a></h3>
+<p><strong>JWT structure:</strong> <code>header.payload.signature</code> (Base64URL). The payload holds claims: <code>sub</code> (user), <code>exp</code> (expiry), <code>iat</code>, <code>iss</code> (issuer), <code>aud</code> (audience), <code>scope</code>/roles.</p>
+<ul>
+<li><strong>Signed, not encrypted</strong> by default: anyone can read the claims, so never put secrets in them.
+</li>
+<li>Verify signature, <code>exp</code>, <code>iss</code>, and <code>aud</code> on every request. Prefer asymmetric signing (RS256/ES256) so services verify with a public key fetched from a JWKS endpoint; never accept <code>alg: none</code>.
+</li>
+<li><strong>Revocation problem:</strong> a JWT is valid until it expires. Use short access tokens (5-15 min) + refresh tokens (stored server-side, revocable, rotated on use), or a denylist of token IDs (<code>jti</code>) for emergencies.
+</li>
+<li><strong>Where to store in browsers:</strong> <code>HttpOnly</code>, <code>Secure</code>, <code>SameSite</code> cookies are safer against XSS than <code>localStorage</code>; combine with CSRF protection.
+</li></ul>
+<p><strong>Session cookie vs JWT</strong></p>
+<div class="table-wrap"><table><thead><tr><th></th><th>Server session (cookie + Redis)</th><th>JWT access token</th></tr></thead><tbody><tr><td>State</td><td>Stored on server</td><td>Self-contained</td></tr><tr><td>Revocation</td><td>Delete the session</td><td>Hard (short expiry / denylist)</td></tr><tr><td>Scaling</td><td>Needs a shared session store</td><td>Any service can verify locally</td></tr><tr><td>Size</td><td>Small cookie</td><td>Larger header</td></tr><tr><td>Best for</td><td>Web apps</td><td>APIs, mobile, microservices</td></tr></tbody></table></div>
+<p><strong>Common architecture:</strong> an auth service issues tokens; the API gateway validates tokens and passes user identity (and scopes) to services in trusted headers; services do fine-grained authorization.</p>
+<h3 id="173-authorization-models">17.3 Authorization models<a class="heading-anchor" href="#173-authorization-models" aria-label="Link to section">#</a></h3>
+<ul>
+<li><strong>RBAC:</strong> roles with permissions (admin, editor, viewer). Simple and common.
+</li>
+<li><strong>ABAC:</strong> decisions from attributes (user department, resource owner, time, region). Flexible.
+</li>
+<li><strong>ReBAC (relationship-based):</strong> permissions from relationships (&quot;user is a member of a folder&#x27;s parent team&quot;), as in Google Zanzibar; used for document sharing (Google Drive, Notion-style apps). Open-source systems: OpenFGA, SpiceDB.
+</li>
+<li>Centralize policy decisions (OPA/Cedar or an authorization service) and enforce at every service, not only at the gateway.
+</li></ul>
+<h3 id="174-encryption-and-key-management">17.4 Encryption and key management<a class="heading-anchor" href="#174-encryption-and-key-management" aria-label="Link to section">#</a></h3>
+<ul>
+<li><strong>In transit:</strong> TLS 1.2+ everywhere, including internal traffic (mTLS in a mesh for zero trust).
+</li>
+<li><strong>At rest:</strong> disk/DB encryption (managed by cloud KMS). For very sensitive fields (Aadhaar, PAN, card data), add <strong>application-level field encryption</strong>.
+</li>
+<li><strong>Envelope encryption:</strong> data is encrypted with a data key; the data key is encrypted with a master key held in a KMS/HSM. Rotating the master key does not require re-encrypting all data.
+</li>
+<li><strong>Hashing passwords:</strong> bcrypt, scrypt, or Argon2 with per-user salt. Never plain SHA-256 or reversible encryption.
+</li>
+<li><strong>Tokenization:</strong> replace sensitive values (card numbers) with tokens; only a vault can map back.
+</li>
+<li><strong>Secrets:</strong> in a secrets manager (Vault, AWS Secrets Manager), rotated automatically, never in code, images, or logs.
+</li></ul>
+<h3 id="175-common-web-vulnerabilities-owasp-style-and-fixes">17.5 Common web vulnerabilities (OWASP-style) and fixes<a class="heading-anchor" href="#175-common-web-vulnerabilities-owasp-style-and-fixes" aria-label="Link to section">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>Risk</th><th>Example</th><th>Fix</th></tr></thead><tbody><tr><td>Broken access control / IDOR</td><td><code>GET /orders/1002</code> returns someone else&#x27;s order</td><td>Check ownership/permissions on every request, not just authentication</td></tr><tr><td>Injection (SQL, command)</td><td><code>&#x27; OR 1=1 --</code> in a query string</td><td>Parameterized queries, ORM, input validation, least-privilege DB users</td></tr><tr><td>XSS</td><td>Script injected into a comment, runs in other users&#x27; browsers</td><td>Output encoding, Content Security Policy, <code>HttpOnly</code> cookies</td></tr><tr><td>CSRF</td><td>A malicious site submits a form to your bank using the user&#x27;s cookies</td><td><code>SameSite</code> cookies, CSRF tokens, check <code>Origin</code> header</td></tr><tr><td>SSRF</td><td>Your server fetches a user-supplied URL that points to internal metadata services</td><td>Allow-lists, block internal IP ranges, use a fetch proxy</td></tr><tr><td>Broken authentication</td><td>Credential stuffing, weak passwords</td><td>MFA, rate limits, breached-password checks, secure session handling</td></tr><tr><td>Sensitive data exposure</td><td>Logs with tokens or PII</td><td>Mask logs, encrypt, minimize data collection</td></tr><tr><td>Security misconfiguration</td><td>Public S3 bucket, default passwords</td><td>Infrastructure as code, policy checks, scanning</td></tr><tr><td>Vulnerable dependencies</td><td>Old library with a known CVE</td><td>Dependency scanning, patching cadence, SBOM</td></tr><tr><td>Mass assignment</td><td>Client sends <code>&quot;role&quot;:&quot;admin&quot;</code> in a profile update</td><td>Explicit allow-lists of writable fields</td></tr></tbody></table></div>
+<h3 id="176-zero-trust-and-network-security">17.6 Zero trust and network security<a class="heading-anchor" href="#176-zero-trust-and-network-security" aria-label="Link to section">#</a></h3>
+<ul>
+<li>Do not trust traffic just because it is inside the network. Authenticate and authorize every service call (mTLS + service identity, e.g., SPIFFE).
+</li>
+<li>Private subnets for databases, security groups/firewalls with least privilege, bastion or SSO-based access, VPN or identity-aware proxies for admin tools.
+</li>
+<li>WAF and DDoS protection at the edge (see 22.5).
+</li>
+<li>Audit logs for admin actions and data access.
+</li></ul>
+<h3 id="177-security-interview-questions">17.7 Security interview questions<a class="heading-anchor" href="#177-security-interview-questions" aria-label="Link to section">#</a></h3>
+<p><strong>Q1. How do you revoke a JWT?</strong> Use short-lived access tokens and revocable refresh tokens; for immediate revocation keep a denylist of token IDs checked at the gateway, or switch to opaque tokens validated by the auth server.</p>
+<p><strong>Q2. OAuth vs OIDC?</strong> OAuth grants access to resources (authorization). OIDC adds an ID token and user info for logging users in (authentication).</p>
+<p><strong>Q3. How would you design authorization for shared documents (Google Drive)?</strong> Relationship-based access control: store relationships (owner, editor, viewer, group membership, folder parent) and evaluate permission checks through them, with caching and consistency tokens (Zanzibar-style).</p>
+<p><strong>Q4. How do you store passwords?</strong> Slow, salted password hashing (Argon2/bcrypt/scrypt), rate-limited login, MFA support, and breached-password checks.</p>
+<p><strong>Q5. What is IDOR and how do you prevent it?</strong> Insecure Direct Object Reference: accessing another user&#x27;s resource by changing an ID. Enforce authorization checks on every resource access (ownership or permission), not only authentication.</p>
+<p><strong>Q6. How do you protect secrets used by services?</strong> Secrets manager with IAM-based access, automatic rotation, short-lived credentials (IAM roles, workload identity), and no secrets in code, images, or environment dumps in logs.</p>
+<h3 id="178-authentication-vs-authorization-in-depth">17.8 Authentication vs authorization in depth<a class="heading-anchor" href="#178-authentication-vs-authorization-in-depth" aria-label="Link to section">#</a></h3>
+<h4 id="1781-the-difference">17.8.1 The difference<a class="heading-anchor" href="#1781-the-difference" aria-label="Link to section">#</a></h4>
+<div class="table-wrap"><table><thead><tr><th></th><th>Authentication (AuthN)</th><th>Authorization (AuthZ)</th></tr></thead><tbody><tr><td>Question</td><td><strong>Who are you?</strong></td><td><strong>What are you allowed to do?</strong></td></tr><tr><td>Happens</td><td>First</td><td>After authentication, on every protected action</td></tr><tr><td>Input</td><td>Credentials: password, OTP, biometrics, passkey, certificate, token</td><td>Identity + roles/attributes/relationships + the resource + the action</td></tr><tr><td>Output</td><td>A verified identity (user ID, session, token)</td><td>Allow or deny</td></tr><tr><td>Examples</td><td>Login with password + OTP, &quot;Login with Google&quot;, mTLS between services</td><td>&quot;Can user 42 edit document 9?&quot;, &quot;Can this API key call <code>/refunds</code>?&quot;</td></tr><tr><td>Standards / tools</td><td>OIDC, SAML, passwords, MFA, WebAuthn/passkeys, Cognito/Auth0/Okta/Keycloak</td><td>OAuth scopes, RBAC/ABAC/ReBAC, OPA, Cedar, OpenFGA/SpiceDB, IAM policies</td></tr><tr><td>HTTP error</td><td><strong>401 Unauthorized</strong> (not authenticated: missing/invalid/expired credentials)</td><td><strong>403 Forbidden</strong> (authenticated, but not allowed)</td></tr><tr><td>Changes</td><td>Rarely (login once, token refresh)</td><td>Often (roles change, documents are shared)</td></tr></tbody></table></div>
+<p><strong>Analogy:</strong> at an office, the security guard checking your ID card is <strong>authentication</strong>. Your card opening only floors 3 and 5 is <strong>authorization</strong>.</p>
+<p><strong>Common confusion:</strong> OAuth 2.0 is an <strong>authorization</strong> framework (it grants an app access to resources with scopes). Using it for login needs <strong>OpenID Connect</strong>, which adds authentication (an ID token).</p>
+<p>Sometimes 404 is returned instead of 403 so attackers cannot learn that a resource exists (e.g., private repositories).</p>
+<h4 id="1782-how-a-request-is-authenticated-and-authorized-end-to-end">17.8.2 How a request is authenticated and authorized end to end<a class="heading-anchor" href="#1782-how-a-request-is-authenticated-and-authorized-end-to-end" aria-label="Link to section">#</a></h4>
+<div class="diagram-mount" data-spec="{&quot;type&quot;: &quot;sequence&quot;, &quot;title&quot;: &quot;End-to-End AuthN &amp; AuthZ Request Flow&quot;, &quot;actors&quot;: [{&quot;id&quot;: &quot;c&quot;, &quot;label&quot;: &quot;Client&quot;, &quot;role&quot;: &quot;client&quot;}, {&quot;id&quot;: &quot;auth&quot;, &quot;label&quot;: &quot;Auth Service&quot;, &quot;sub&quot;: &quot;Login + MFA&quot;, &quot;role&quot;: &quot;edge&quot;}, {&quot;id&quot;: &quot;gw&quot;, &quot;label&quot;: &quot;API Gateway&quot;, &quot;sub&quot;: &quot;JWKS + coarse AuthZ&quot;, &quot;role&quot;: &quot;edge&quot;}, {&quot;id&quot;: &quot;ord&quot;, &quot;label&quot;: &quot;Order Service&quot;, &quot;sub&quot;: &quot;Fine-grained AuthZ&quot;, &quot;role&quot;: &quot;service&quot;}], &quot;messages&quot;: [{&quot;tag&quot;: &quot;1a&quot;, &quot;from&quot;: &quot;c&quot;, &quot;to&quot;: &quot;auth&quot;, &quot;label&quot;: &quot;credentials + MFA&quot;}, {&quot;tag&quot;: &quot;1b&quot;, &quot;from&quot;: &quot;auth&quot;, &quot;to&quot;: &quot;c&quot;, &quot;label&quot;: &quot;JWT (15m) + refresh cookie (30d)&quot;, &quot;dashed&quot;: true}, {&quot;tag&quot;: &quot;2a&quot;, &quot;from&quot;: &quot;c&quot;, &quot;to&quot;: &quot;gw&quot;, &quot;label&quot;: &quot;Bearer &lt;JWT&gt; GET /orders/1002&quot;}, {&quot;tag&quot;: &quot;2b&quot;, &quot;from&quot;: &quot;gw&quot;, &quot;to&quot;: &quot;gw&quot;, &quot;label&quot;: &quot;Verify JWT sig/exp/scope (else 401/403)&quot;}, {&quot;tag&quot;: &quot;2c&quot;, &quot;from&quot;: &quot;gw&quot;, &quot;to&quot;: &quot;ord&quot;, &quot;label&quot;: &quot;Forward + X-User-Id, X-Tenant-Id&quot;}, {&quot;tag&quot;: &quot;3&quot;, &quot;from&quot;: &quot;ord&quot;, &quot;to&quot;: &quot;ord&quot;, &quot;label&quot;: &quot;Owner/role check + WHERE tenant_id=&#x27;t7&#x27;&quot;}, {&quot;tag&quot;: &quot;4&quot;, &quot;note&quot;: true, &quot;label&quot;: &quot;Audit log records (who, what, resource, decision, time)&quot;}], &quot;steps&quot;: [{&quot;nodes&quot;: [&quot;c&quot;, &quot;auth&quot;], &quot;edges&quot;: [0, 1], &quot;text&quot;: &quot;Login verifies password hash + MFA and issues a short-lived JWT + httpOnly refresh token.&quot;}, {&quot;nodes&quot;: [&quot;c&quot;, &quot;gw&quot;], &quot;edges&quot;: [2, 3], &quot;text&quot;: &quot;Gateway validates JWT signature via JWKS and checks coarse route scopes.&quot;}, {&quot;nodes&quot;: [&quot;gw&quot;, &quot;ord&quot;], &quot;edges&quot;: [4, 5], &quot;text&quot;: &quot;Order Service enforces fine-grained ownership checks and tenant filtering.&quot;}, {&quot;nodes&quot;: [&quot;ord&quot;], &quot;edges&quot;: [6], &quot;text&quot;: &quot;Sensitive actions emit an immutable audit log entry.&quot;}]}" data-ascii="1. User logs in:   Client ──credentials──▶ Auth service (verify password hash + MFA)
+                   ◀── access token (JWT, 15 min) + refresh token (httpOnly cookie, 30 days)
+
+2. API request:    Client ──Authorization: Bearer &lt;JWT&gt;──▶ API Gateway
+                     AuthN: verify signature (public key from JWKS), exp, iss, aud   → else 401
+                     Coarse AuthZ: token has scope &quot;orders:read&quot;? route allowed?      → else 403
+                     Forward with trusted headers: X-User-Id: 42, X-Tenant-Id: t7, X-Scopes: ...
+
+3. Service:        Order Service
+                     Fine-grained AuthZ: is order 1002 owned by user 42 (or does 42 have role &quot;support&quot; in tenant t7)?
+                     → ask the policy engine / check DB relationship                  → else 403 (or 404)
+                     Data-level filter: WHERE tenant_id = &#x27;t7&#x27; (never trust client-sent tenant IDs)
+
+4. Audit:          log (who, what, resource, decision, time) for sensitive actions"></div>
+<p><strong>Rule:</strong> the gateway does coarse checks (valid token, scope, route). <strong>Each service must still check ownership and permissions on the specific resource.</strong> Gateway-only authorization is how IDOR bugs happen.</p>
+<h4 id="1783-authentication-methods-when-to-use-which">17.8.3 Authentication methods (when to use which)<a class="heading-anchor" href="#1783-authentication-methods-when-to-use-which" aria-label="Link to section">#</a></h4>
+<div class="table-wrap"><table><thead><tr><th>Method</th><th>How</th><th>Use / notes</th></tr></thead><tbody><tr><td>Password + hash</td><td>bcrypt/Argon2 hash compared at login</td><td>Still common; add MFA, breached-password checks, rate limits</td></tr><tr><td>OTP (SMS/email)</td><td>One-time code</td><td>Easy but SMS can be intercepted (SIM swap); cost and fraud (see 22.5)</td></tr><tr><td>TOTP apps</td><td>Time-based codes (Google Authenticator)</td><td>Stronger second factor than SMS</td></tr><tr><td>Passkeys / WebAuthn</td><td>Public-key credential on the device, unlocked by biometrics</td><td>Phishing-resistant, best modern option</td></tr><tr><td>Social / SSO login (OIDC, SAML)</td><td>Identity provider authenticates the user</td><td>Consumer &quot;Login with Google&quot;; enterprise SSO with Okta/Azure AD</td></tr><tr><td>Magic links</td><td>Login link sent by email</td><td>Low-friction; link must be single-use and short-lived</td></tr><tr><td>API keys</td><td>Static secret per client</td><td>Server-to-server developer APIs; rotate, scope, rate limit</td></tr><tr><td>OAuth client credentials</td><td>Service gets a token with its own ID/secret</td><td>Service-to-service across organizations</td></tr><tr><td>mTLS / workload identity</td><td>Certificates or cloud identities per service</td><td>Internal service-to-service (zero trust)</td></tr></tbody></table></div>
+<h4 id="1784-how-authorization-works-models-with-examples">17.8.4 How authorization works: models with examples<a class="heading-anchor" href="#1784-how-authorization-works-models-with-examples" aria-label="Link to section">#</a></h4>
+<p><strong>1. RBAC (Role-Based Access Control)</strong> Users get roles; roles have permissions.</p>
+<div class="code-card"><div class="code-header"><span class="code-lang">sql</span><button class="copy-btn" type="button">Copy</button></div><pre><code>roles(role_id, name)                          <span class="tok-cm">-- admin, editor, viewer</span>
+permissions(permission_id, name)              <span class="tok-cm">-- order.read, order.refund, user.manage</span>
+role_permissions(role_id, permission_id)
+user_roles(user_id, role_id, tenant_id)       <span class="tok-cm">-- roles are per tenant in SaaS</span></code></pre></div>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">boolean</span> can(User u, <span class="tok-kw">String</span> permission, <span class="tok-kw">String</span> tenantId) {
+    <span class="tok-kw">return</span> permissionCache.get(u.id(), tenantId).contains(permission);   <span class="tok-cm">// cache roles→permissions</span>
+}
+<span class="tok-cm">// usage</span>
+<span class="tok-kw">if</span> (!can(user, <span class="tok-str">&quot;order.refund&quot;</span>, tenantId)) <span class="tok-kw">throw</span> <span class="tok-kw">new</span> ForbiddenException();</code></pre></div>
+<ul>
+<li>Pros: simple, easy to audit. Cons: <strong>role explosion</strong> when you need conditions (&quot;editor, but only for region X&quot;).
+</li></ul>
+<p><strong>2. ABAC (Attribute-Based Access Control)</strong> Decisions use attributes of the user, the resource, the action, and context.</p>
+<div class="schema-card"><div class="code-header"><span class="code-lang">Formula / Pseudocode</span><button class="copy-btn" type="button">Copy</button></div><pre><code>allow if user.department == resource.department
+     and action in [&quot;read&quot;, &quot;update&quot;]
+     and request.time within business_hours
+     and user.clearance &gt;= resource.sensitivity</code></pre></div>
+<ul>
+<li>Policy engines: <strong>OPA (Rego)</strong>, <strong>AWS Cedar</strong>, XACML, or cloud IAM policies (AWS IAM conditions).
+</li>
+<li>Pros: very flexible. Cons: harder to reason about and audit (&quot;who can access X?&quot; is hard to answer).
+</li></ul>
+<p><strong>3. ReBAC (Relationship-Based Access Control)</strong> Permissions come from relationships, as in Google Zanzibar (Drive, YouTube, Calendar).</p>
+<div class="schema-card"><div class="code-header"><span class="code-lang">Schema / Data Layout</span><button class="copy-btn" type="button">Copy</button></div><pre><code>Relationship tuples:
+  doc:plan#owner@user:alice
+  doc:plan#parent@folder:q3
+  folder:q3#viewer@group:eng#member
+  group:eng#member@user:bob
+
+Rules (schema):
+  doc.viewer = doc.owner OR doc.editor OR doc.parent.viewer
+check(user:bob, viewer, doc:plan)
+  → doc:plan&#x27;s parent is folder:q3 → q3 viewers include group:eng members → bob is a member → ALLOW</code></pre></div>
+<ul>
+<li>Open-source: OpenFGA, SpiceDB, Ory Keto.
+</li>
+<li>Pros: natural for sharing, folders, teams, orgs. Cons: needs a dedicated service and careful caching/consistency (Zanzibar uses &quot;zookies&quot;, consistency tokens, so a check is at least as fresh as the change that granted or revoked access).
+</li></ul>
+<p><strong>4. ACLs (Access Control Lists)</strong> Each resource lists who can do what (<code>doc 9: alice=owner, bob=read</code>). Simple for small systems; hard to manage at scale (group and inheritance logic gets messy).</p>
+<p><strong>5. OAuth scopes</strong> Limit what a <strong>token</strong> can do (<code>orders:read</code>, <code>payments:write</code>), on top of what the <strong>user</strong> can do. A third-party app with <code>read</code> scope cannot write even if the user is an admin.</p>
+<p><strong>Which to use?</strong></p>
+<div class="table-wrap"><table><thead><tr><th>Situation</th><th>Model</th></tr></thead><tbody><tr><td>Internal admin panel, a few fixed roles</td><td>RBAC</td></tr><tr><td>SaaS with tenants and per-tenant roles</td><td>RBAC per tenant + data filtering by tenant_id</td></tr><tr><td>Rules depend on attributes (region, department, time, risk)</td><td>ABAC (OPA/Cedar)</td></tr><tr><td>Sharing documents, folders, teams, nested orgs</td><td>ReBAC (Zanzibar-style)</td></tr><tr><td>Third-party apps using your API</td><td>OAuth scopes + user permissions</td></tr><tr><td>Cloud infrastructure access</td><td>IAM policies (ABAC-style) with least privilege</td></tr></tbody></table></div>
+<h4 id="1785-authorization-architecture-pep-pdp-pip">17.8.5 Authorization architecture: PEP, PDP, PIP<a class="heading-anchor" href="#1785-authorization-architecture-pep-pdp-pip" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>PEP (Policy Enforcement Point):</strong> where the check happens (gateway, service middleware, DB row-level security).
+</li>
+<li><strong>PDP (Policy Decision Point):</strong> evaluates policies and answers allow/deny (OPA sidecar, authorization service, embedded library).
+</li>
+<li><strong>PIP (Policy Information Point):</strong> supplies data for decisions (user roles, resource owner, relationships).
+</li>
+<li><strong>PAP (Policy Administration Point):</strong> where admins manage policies.
+</li></ul>
+<p>Deployment options:</p>
+<div class="table-wrap"><table><thead><tr><th>Option</th><th>Pros</th><th>Cons</th></tr></thead><tbody><tr><td>Library inside each service</td><td>Fast (no network), simple</td><td>Policy logic duplicated; harder to update consistently</td></tr><tr><td>Sidecar (OPA next to each service)</td><td>Local latency, central policy distribution</td><td>More moving parts</td></tr><tr><td>Central authorization service (Zanzibar-style)</td><td>One source of truth, consistent, auditable</td><td>Network hop; must be highly available and cached</td></tr></tbody></table></div>
+<p><strong>Performance:</strong> cache decisions or role sets briefly (seconds to minutes), batch checks (<code>checkMany</code>), precompute permissions for list views, and use DB row-level security or <code>WHERE</code> filters for lists (&quot;show me all docs I can see&quot; must not do one check per document).</p>
+<h4 id="1786-service-to-service-authorization">17.8.6 Service-to-service authorization<a class="heading-anchor" href="#1786-service-to-service-authorization" aria-label="Link to section">#</a></h4>
+<ul>
+<li>Each service has its own identity (mTLS certificate / SPIFFE ID, or a client-credentials token).
+</li>
+<li>Policies say which service may call which endpoint (<code>order-service</code> may call <code>payment-service:/charge</code>; <code>analytics</code> may not).
+</li>
+<li>Propagate the <strong>end user&#x27;s identity</strong> too (signed token or token exchange) so downstream services can check user-level permissions, not just &quot;the caller is order-service&quot; (avoids the <strong>confused deputy</strong> problem).
+</li></ul>
+<h4 id="1787-multi-tenant-authorization">17.8.7 Multi-tenant authorization<a class="heading-anchor" href="#1787-multi-tenant-authorization" aria-label="Link to section">#</a></h4>
+<ul>
+<li>Every request carries a tenant derived from the token, <strong>never from a client-supplied field</strong>.
+</li>
+<li>Enforce <code>tenant_id</code> filters in a shared data-access layer or with database row-level security (PostgreSQL RLS).
+</li>
+<li>Include <code>tenant_id</code> in cache keys, search indexes, and object storage paths.
+</li>
+<li>Test cross-tenant access explicitly (automated tests that try to read another tenant&#x27;s data).
+</li></ul>
+<hr>
+<h3 id="179-authentication-and-authorization-production-scenarios">17.9 Authentication and authorization production scenarios<a class="heading-anchor" href="#179-authentication-and-authorization-production-scenarios" aria-label="Link to section">#</a></h3>
+<p>Format: <strong>symptoms → cause → immediate action → long-term fix.</strong></p>
+<h4 id="auth-scenario-1-users-can-see-other-users-orders-by-changing-the-id-in-the-url-idor">Auth scenario 1: Users can see other users&#x27; orders by changing the ID in the URL (IDOR)<a class="heading-anchor" href="#auth-scenario-1-users-can-see-other-users-orders-by-changing-the-id-in-the-url-idor" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Symptoms:</strong> bug bounty report or support ticket: <code>GET /orders/1002</code> returns another customer&#x27;s order.
+</li>
+<li><strong>Cause:</strong> the API checks that the user is logged in (authentication) but not that the order belongs to them (authorization).
+</li>
+<li><strong>Immediate:</strong> hotfix ownership check (<code>WHERE order_id = ? AND user_id = ?</code>), or block the endpoint; check access logs to find who accessed what (data breach assessment, legal/compliance notification if required).
+</li>
+<li><strong>Long-term:</strong> central authorization middleware for resource access, non-guessable IDs as defense in depth (not a fix by themselves), automated tests for horizontal access, security reviews.
+</li></ul>
+<h4 id="auth-scenario-2-an-attacker-stole-a-users-jwt">Auth scenario 2: An attacker stole a user&#x27;s JWT<a class="heading-anchor" href="#auth-scenario-2-an-attacker-stole-a-users-jwt" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Symptoms:</strong> account activity from unknown locations.
+</li>
+<li><strong>Immediate:</strong> revoke the user&#x27;s refresh tokens and sessions; add the access token&#x27;s <code>jti</code> (or the user ID with an &quot;issued before&quot; timestamp) to a denylist checked at the gateway; force password reset.
+</li>
+<li><strong>Long-term:</strong> short access token lifetime (5-15 min), refresh token rotation with <strong>reuse detection</strong> (if an old refresh token is used again, revoke the whole token family), bind tokens to devices where possible (DPoP, mTLS), store tokens in <code>HttpOnly</code> cookies, anomaly detection on location and device.
+</li></ul>
+<h4 id="auth-scenario-3-the-jwt-signing-key-was-leaked">Auth scenario 3: The JWT signing key was leaked<a class="heading-anchor" href="#auth-scenario-3-the-jwt-signing-key-was-leaked" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Severity:</strong> anyone can forge tokens for any user.
+</li>
+<li><strong>Immediate:</strong> generate a new key pair, publish the new public key in JWKS, <strong>stop accepting tokens signed with the old key</strong> (remove it from JWKS and verifier caches), which logs everyone out; invalidate refresh tokens; investigate how it leaked.
+</li>
+<li><strong>Long-term:</strong> keys in KMS/HSM (signing happens inside, the key never leaves), regular key rotation with <code>kid</code> headers (old and new keys overlap during normal rotation), access controls and alerts on key usage.
+</li></ul>
+<h4 id="auth-scenario-4-spike-of-401-errors-right-after-a-deploy-or-key-rotation">Auth scenario 4: Spike of 401 errors right after a deploy or key rotation<a class="heading-anchor" href="#auth-scenario-4-spike-of-401-errors-right-after-a-deploy-or-key-rotation" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Causes:</strong> services cached the old JWKS and do not know the new <code>kid</code>; clock skew between servers makes valid tokens look expired or &quot;not yet valid&quot;; wrong <code>aud</code>/<code>iss</code> config in the new release.
+</li>
+<li><strong>Immediate:</strong> roll back the config or re-publish the old key alongside the new one; refresh JWKS caches.
+</li>
+<li><strong>Long-term:</strong> JWKS caching that refreshes on unknown <code>kid</code>; publish new keys <strong>before</strong> signing with them; allow small clock skew (30-60 s) in validation; NTP on all hosts; canary deploys watching 401 rates.
+</li></ul>
+<h4 id="auth-scenario-5-the-authidentity-service-is-down-nobody-can-log-in-or-call-apis">Auth scenario 5: The auth/identity service is down, nobody can log in or call APIs<a class="heading-anchor" href="#auth-scenario-5-the-authidentity-service-is-down-nobody-can-log-in-or-call-apis" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Immediate:</strong> if the gateway validates JWTs locally with cached public keys, existing sessions keep working (only new logins fail), which is a big advantage of local validation. Scale or fail over the auth service; extend token lifetime temporarily if safe.
+</li>
+<li><strong>Long-term:</strong> multi-AZ/multi-region auth service, local token validation (no call to auth service per request), cached JWKS, graceful handling of refresh failures on the client, a status page for SSO provider outages.
+</li></ul>
+<h4 id="auth-scenario-6-an-employee-left-but-still-has-access">Auth scenario 6: An employee left, but still has access<a class="heading-anchor" href="#auth-scenario-6-an-employee-left-but-still-has-access" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Cause:</strong> accounts in many systems, long-lived tokens/API keys, no automated deprovisioning.
+</li>
+<li><strong>Immediate:</strong> disable SSO account, revoke sessions, rotate shared secrets they knew, review audit logs.
+</li>
+<li><strong>Long-term:</strong> SSO everywhere with SCIM provisioning (HR system → identity provider → apps), short sessions, no shared accounts, periodic access reviews, just-in-time admin access.
+</li></ul>
+<h4 id="auth-scenario-7-users-role-was-removed-but-they-can-still-perform-admin-actions">Auth scenario 7: User&#x27;s role was removed but they can still perform admin actions<a class="heading-anchor" href="#auth-scenario-7-users-role-was-removed-but-they-can-still-perform-admin-actions" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Cause:</strong> roles are baked into a long-lived JWT, or permission caches are stale.
+</li>
+<li><strong>Immediate:</strong> revoke the user&#x27;s sessions to force a new token; clear permission caches.
+</li>
+<li><strong>Long-term:</strong> keep only identity in tokens and look up permissions server-side (with short-TTL cache), or keep access tokens short; publish &quot;permissions changed&quot; events to invalidate caches; for critical actions (refunds, deletes), check fresh permissions from the source of truth.
+</li></ul>
+<h4 id="auth-scenario-8-privilege-escalation-via-a-profile-update">Auth scenario 8: Privilege escalation via a profile update<a class="heading-anchor" href="#auth-scenario-8-privilege-escalation-via-a-profile-update" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Symptoms:</strong> a user sends <code>PATCH /users/me {&quot;role&quot;: &quot;admin&quot;}</code> and becomes admin (mass assignment).
+</li>
+<li><strong>Immediate:</strong> fix the endpoint to accept only allowed fields; find and revert affected accounts.
+</li>
+<li><strong>Long-term:</strong> explicit DTOs/allow-lists of writable fields, separate admin-only endpoints for role changes with authorization checks, tests for privilege escalation.
+</li></ul>
+<h4 id="auth-scenario-9-customer-data-from-tenant-a-appears-for-tenant-b">Auth scenario 9: Customer data from tenant A appears for tenant B<a class="heading-anchor" href="#auth-scenario-9-customer-data-from-tenant-a-appears-for-tenant-b" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Causes:</strong> a query missing the <code>tenant_id</code> filter, a cache key without the tenant ID, a search index shared without tenant filtering, tenant ID taken from a request parameter.
+</li>
+<li><strong>Immediate:</strong> disable the affected feature, purge caches, assess exposure, notify per policy and law.
+</li>
+<li><strong>Long-term:</strong> enforce tenant scoping centrally (row-level security or a data-access layer that requires tenant context), tenant in every cache key and index query, automated cross-tenant tests, per-tenant encryption keys for strict isolation.
+</li></ul>
+<h4 id="auth-scenario-10-authorization-checks-add-50-ms-to-every-request">Auth scenario 10: Authorization checks add 50 ms to every request<a class="heading-anchor" href="#auth-scenario-10-authorization-checks-add-50-ms-to-every-request" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Cause:</strong> every request calls a central permission service synchronously, sometimes several times.
+</li>
+<li><strong>Fix:</strong> cache decisions and role sets (short TTL), batch checks, a local sidecar policy engine (OPA) with pushed policies, precompute permissions for list endpoints, put coarse checks at the gateway and only resource-specific checks in services.
+</li></ul>
+<h4 id="auth-scenario-11-login-with-google-stopped-working-sso-identity-provider-outage">Auth scenario 11: &quot;Login with Google&quot; stopped working (SSO / identity provider outage)<a class="heading-anchor" href="#auth-scenario-11-login-with-google-stopped-working-sso-identity-provider-outage" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Immediate:</strong> existing sessions continue (local validation); show a clear message; offer alternative login (email magic link/password) if configured.
+</li>
+<li><strong>Long-term:</strong> do not make every API call depend on the external IdP (validate tokens locally, cache JWKS), support multiple login methods for consumers, monitor IdP health.
+</li></ul>
+<h4 id="auth-scenario-12-otp-sms-provider-is-down-users-cannot-log-in">Auth scenario 12: OTP SMS provider is down, users cannot log in<a class="heading-anchor" href="#auth-scenario-12-otp-sms-provider-is-down-users-cannot-log-in" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Immediate:</strong> fail over to a second SMS provider; offer email OTP, TOTP, or passkeys as alternatives.
+</li>
+<li><strong>Long-term:</strong> multi-provider OTP delivery with circuit breakers, encourage stronger factors (TOTP/passkeys), rate limits and fraud protection on OTP sends.
+</li></ul>
+<h4 id="auth-scenario-13-a-refresh-token-is-used-twice-from-two-different-ips">Auth scenario 13: A refresh token is used twice from two different IPs<a class="heading-anchor" href="#auth-scenario-13-a-refresh-token-is-used-twice-from-two-different-ips" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Meaning:</strong> likely theft (the legitimate client and the attacker both hold it).
+</li>
+<li><strong>Action:</strong> refresh token rotation with reuse detection: revoke the entire token family, force re-login, alert the user.
+</li></ul>
+<h4 id="auth-scenario-14-an-api-key-was-committed-to-a-public-github-repo">Auth scenario 14: An API key was committed to a public GitHub repo<a class="heading-anchor" href="#auth-scenario-14-an-api-key-was-committed-to-a-public-github-repo" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Immediate:</strong> revoke and rotate the key, check logs for misuse, notify the customer.
+</li>
+<li><strong>Long-term:</strong> secret scanning (GitHub secret scanning partner program, pre-commit hooks), scoped keys with least privilege, IP allow-lists for server keys, prefer short-lived OAuth tokens over static keys.
+</li></ul>
+<h4 id="auth-scenario-15-oauth-redirect-uri-misconfiguration-leaks-authorization-codes">Auth scenario 15: OAuth redirect URI misconfiguration leaks authorization codes<a class="heading-anchor" href="#auth-scenario-15-oauth-redirect-uri-misconfiguration-leaks-authorization-codes" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Cause:</strong> the auth server accepts wildcard or loosely matched redirect URIs, so an attacker can redirect codes to their domain.
+</li>
+<li><strong>Fix:</strong> exact match of registered redirect URIs, PKCE for all clients, <code>state</code> parameter checks to prevent CSRF in the login flow.
+</li></ul>
+<h4 id="auth-scenario-16-credential-stuffing-on-login">Auth scenario 16: Credential stuffing on login<a class="heading-anchor" href="#auth-scenario-16-credential-stuffing-on-login" aria-label="Link to section">#</a></h4>
+<p>See Scenario E in 22.5 (per-IP/account limits, CAPTCHA, breached-password checks, MFA, anomaly detection).</p>
+<h4 id="auth-scenario-17-an-internal-service-calls-another-service-with-admin-rights-for-every-user-confused-deputy">Auth scenario 17: An internal service calls another service with admin rights for every user (confused deputy)<a class="heading-anchor" href="#auth-scenario-17-an-internal-service-calls-another-service-with-admin-rights-for-every-user-confused-deputy" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Risk:</strong> a bug or attacker who controls service A can make service B do anything, because B trusts A completely.
+</li>
+<li><strong>Fix:</strong> propagate the end user&#x27;s identity (token exchange / on-behalf-of tokens), let B check user-level permissions, and restrict A&#x27;s own service permissions to the minimum.
+</li></ul>
+<h4 id="1791-auth-interview-questions">17.9.1 Auth interview questions<a class="heading-anchor" href="#1791-auth-interview-questions" aria-label="Link to section">#</a></h4>
+<p><strong>Q1. Authentication vs authorization in one line each?</strong> Authentication verifies identity (who you are); authorization decides permissions (what you can do). AuthN failures return 401; AuthZ failures return 403.</p>
+<p><strong>Q2. Where should authorization be enforced?</strong> Coarse checks (valid token, scopes, route access) at the gateway; fine-grained resource checks (ownership, roles in a tenant, sharing) inside each service, ideally through a shared library or policy engine. Lists use data filters.</p>
+<p><strong>Q3. Should permissions be stored in the JWT?</strong> Only small, stable ones (user ID, tenant, a few coarse roles or scopes). Detailed or frequently changing permissions should be looked up server-side with caching, or tokens must be very short-lived.</p>
+<p><strong>Q4. How would you design permissions for Google Drive-style sharing?</strong> ReBAC: store relationship tuples (owner/editor/viewer, group membership, folder parent) in an authorization service, evaluate checks by traversing relationships with caching, and use consistency tokens so revocations take effect correctly.</p>
+<p><strong>Q5. How do you log out a user from all devices immediately?</strong> Revoke all their refresh tokens/sessions, and set a &quot;tokens issued before T are invalid&quot; timestamp for the user that the gateway checks (cached), so existing access tokens stop working before they expire.</p>
+<p><strong>Q6. How do services authenticate each other?</strong> mTLS with service identities (SPIFFE/service mesh) or OAuth client credentials tokens; authorize which service can call which endpoint; propagate the user context for user-level checks.</p>
+<p><strong>Q7. RBAC vs ABAC vs ReBAC?</strong> RBAC: permissions by role, simple. ABAC: rules over attributes, flexible. ReBAC: permissions derived from relationships, best for sharing and hierarchies. Many systems combine them.</p>
+<p><strong>Q8. 401 or 403 when a logged-in user opens another user&#x27;s private document?</strong> 403 (authenticated but not permitted), or 404 if you do not want to reveal that the document exists.</p>
+<hr>
+          <footer class="chapter-footer">
+            <div class="complete-row">
+              <span>Finished revising this chapter? Track your progress across the guide.</span>
+              <button class="complete-btn" id="complete-chapter-btn" type="button">○ Mark chapter complete</button>
+            </div>
+            <div class="prev-next"><a class="pn-card prev" href="16-observability.html"><span class="pn-label">← Previous</span><span class="pn-title">16. Observability</span></a><a class="pn-card next" href="18-common-building-blocks.html"><span class="pn-label">Next →</span><span class="pn-title">18. Common building blocks</span></a></div>
+          </footer>
+        </article>
+        <aside class="toc" aria-label="On this page"><div class="toc-title">On this page</div><a href="#171-authentication-flows-oauth-20-and-openid-connect" class="">17.1 Authentication flows (OAuth 2.0 and OpenID Connect)</a>
+<a href="#172-tokens-and-sessions-in-depth" class="">17.2 Tokens and sessions in depth</a>
+<a href="#173-authorization-models" class="">17.3 Authorization models</a>
+<a href="#174-encryption-and-key-management" class="">17.4 Encryption and key management</a>
+<a href="#175-common-web-vulnerabilities-owasp-style-and-fixes" class="">17.5 Common web vulnerabilities (OWASP-style) and fixes</a>
+<a href="#176-zero-trust-and-network-security" class="">17.6 Zero trust and network security</a>
+<a href="#177-security-interview-questions" class="">17.7 Security interview questions</a>
+<a href="#178-authentication-vs-authorization-in-depth" class="">17.8 Authentication vs authorization in depth</a>
+<a href="#1781-the-difference" class="toc-h4">17.8.1 The difference</a>
+<a href="#1782-how-a-request-is-authenticated-and-authorized-end-to-end" class="toc-h4">17.8.2 How a request is authenticated and authorized end to end</a>
+<a href="#1783-authentication-methods-when-to-use-which" class="toc-h4">17.8.3 Authentication methods (when to use which)</a>
+<a href="#1784-how-authorization-works-models-with-examples" class="toc-h4">17.8.4 How authorization works: models with examples</a>
+<a href="#1785-authorization-architecture-pep-pdp-pip" class="toc-h4">17.8.5 Authorization architecture: PEP, PDP, PIP</a>
+<a href="#1786-service-to-service-authorization" class="toc-h4">17.8.6 Service-to-service authorization</a>
+<a href="#1787-multi-tenant-authorization" class="toc-h4">17.8.7 Multi-tenant authorization</a>
+<a href="#179-authentication-and-authorization-production-scenarios" class="">17.9 Authentication and authorization production scenarios</a>
+<a href="#auth-scenario-1-users-can-see-other-users-orders-by-changing-the-id-in-the-url-idor" class="toc-h4">Auth scenario 1: Users can see other users&#x27; orders by changing the ID in the URL (IDOR)</a>
+<a href="#auth-scenario-2-an-attacker-stole-a-users-jwt" class="toc-h4">Auth scenario 2: An attacker stole a user&#x27;s JWT</a>
+<a href="#auth-scenario-3-the-jwt-signing-key-was-leaked" class="toc-h4">Auth scenario 3: The JWT signing key was leaked</a>
+<a href="#auth-scenario-4-spike-of-401-errors-right-after-a-deploy-or-key-rotation" class="toc-h4">Auth scenario 4: Spike of 401 errors right after a deploy or key rotation</a>
+<a href="#auth-scenario-5-the-authidentity-service-is-down-nobody-can-log-in-or-call-apis" class="toc-h4">Auth scenario 5: The auth/identity service is down, nobody can log in or call APIs</a>
+<a href="#auth-scenario-6-an-employee-left-but-still-has-access" class="toc-h4">Auth scenario 6: An employee left, but still has access</a>
+<a href="#auth-scenario-7-users-role-was-removed-but-they-can-still-perform-admin-actions" class="toc-h4">Auth scenario 7: User&#x27;s role was removed but they can still perform admin actions</a>
+<a href="#auth-scenario-8-privilege-escalation-via-a-profile-update" class="toc-h4">Auth scenario 8: Privilege escalation via a profile update</a>
+<a href="#auth-scenario-9-customer-data-from-tenant-a-appears-for-tenant-b" class="toc-h4">Auth scenario 9: Customer data from tenant A appears for tenant B</a>
+<a href="#auth-scenario-10-authorization-checks-add-50-ms-to-every-request" class="toc-h4">Auth scenario 10: Authorization checks add 50 ms to every request</a>
+<a href="#auth-scenario-11-login-with-google-stopped-working-sso-identity-provider-outage" class="toc-h4">Auth scenario 11: &quot;Login with Google&quot; stopped working (SSO / identity provider outage)</a>
+<a href="#auth-scenario-12-otp-sms-provider-is-down-users-cannot-log-in" class="toc-h4">Auth scenario 12: OTP SMS provider is down, users cannot log in</a>
+<a href="#auth-scenario-13-a-refresh-token-is-used-twice-from-two-different-ips" class="toc-h4">Auth scenario 13: A refresh token is used twice from two different IPs</a>
+<a href="#auth-scenario-14-an-api-key-was-committed-to-a-public-github-repo" class="toc-h4">Auth scenario 14: An API key was committed to a public GitHub repo</a>
+<a href="#auth-scenario-15-oauth-redirect-uri-misconfiguration-leaks-authorization-codes" class="toc-h4">Auth scenario 15: OAuth redirect URI misconfiguration leaks authorization codes</a>
+<a href="#auth-scenario-16-credential-stuffing-on-login" class="toc-h4">Auth scenario 16: Credential stuffing on login</a>
+<a href="#auth-scenario-17-an-internal-service-calls-another-service-with-admin-rights-for-every-user-confused-deputy" class="toc-h4">Auth scenario 17: An internal service calls another service with admin rights for every user (confused deputy)</a>
+<a href="#1791-auth-interview-questions" class="toc-h4">17.9.1 Auth interview questions</a></aside>
+        
+    </main>
+  </div>
+
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/nav.js"></script>
+  <script src="../assets/diagrams.js"></script>
+</body>
+</html>

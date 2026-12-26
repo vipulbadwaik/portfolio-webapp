@@ -1,0 +1,766 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>19. Worked designs (full solutions) — HLD SDE-2 Study Guide</title>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <script>
+    (function(){
+      var t = localStorage.getItem('hld-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+</head>
+<body data-chapter="19-worked-designs-full-solutions">
+  <div class="reading-progress" id="reading-progress"></div>
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Toggle menu">☰</button>
+    <a class="topbar-brand" href="../index.html">
+      <span class="brand-badge">HLD</span>
+      <span>System Design Guide · SDE-2</span>
+    </a>
+    <div class="topbar-spacer"></div>
+    <button class="search-trigger js-open-search" type="button" aria-label="Search chapters and diagrams">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Search chapters &amp; diagrams...</span>
+      <kbd>/</kbd>
+    </button>
+    <button class="icon-btn" id="theme-toggle" type="button">🌙 Dark</button>
+  </header>
+
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+  <div class="shell">
+    <nav class="sidebar" id="sidebar" aria-label="Chapters"></nav>
+    <main class="main">
+      
+        <article class="article">
+          <div class="chapter-meta">
+            <span class="pill">Chapter 19 of 30</span>
+            <span class="pill pill-muted">Worked Designs &amp; Deep Dives</span>
+            <span class="pill pill-muted">⏱ 29 min read</span>
+            <span class="pill pill-success">⚡ 13 animated diagrams</span>
+          </div>
+          <h1>19. Worked designs with full solutions</h1>
+          <p>Each design follows the framework: requirements → estimation → API → data model → architecture → deep dives → trade-offs.</p>
+<h3 id="191-url-shortener-tinyurl-bitly">19.1 URL Shortener (TinyURL / bit.ly)<a class="heading-anchor" href="#191-url-shortener-tinyurl-bitly" aria-label="Link to section">#</a></h3>
+<p><strong>Functional:</strong> create a short URL from a long URL, redirect short → long, optional custom alias and expiry, basic click analytics. <strong>Non-functional:</strong> very low redirect latency, high availability, short codes not guessable in sequence (nice to have).</p>
+<p><strong>Estimation:</strong></p>
+<ul>
+<li>100M new URLs/month → ~40 writes/s. Read:write 100:1 → ~4,000 redirects/s, peak ~10k/s.
+</li>
+<li>5 years: 100M × 60 = 6B URLs. ~500 bytes each → ~3 TB.
+</li>
+<li>Code length: base62 with 7 chars = 62^7 ≈ 3.5 trillion. Enough.
+</li></ul>
+<p><strong>API:</strong></p>
+<div class="schema-card"><div class="code-header"><span class="code-lang">HTTP / API Example</span><button class="copy-btn" type="button">Copy</button></div><pre><code>POST /v1/urls        { &quot;longUrl&quot;: &quot;...&quot;, &quot;alias&quot;: &quot;opt&quot;, &quot;expiresAt&quot;: &quot;opt&quot; } → { &quot;shortUrl&quot;: &quot;https://sho.rt/abc1234&quot; }
+GET  /{code}         → 301 or 302 redirect to long URL</code></pre></div>
+<ul>
+<li><strong>301</strong> (permanent): browsers cache, less load, but you lose click analytics.
+</li>
+<li><strong>302</strong> (temporary): every click hits you, so analytics work. Pick 302 if analytics matter.
+</li></ul>
+<p><strong>Data model</strong> (key-value or wide-column fits; DynamoDB or Cassandra, or sharded PostgreSQL):</p>
+<div class="schema-card"><div class="code-header"><span class="code-lang">Schema / Data Layout</span><button class="copy-btn" type="button">Copy</button></div><pre><code>urls: code (PK) | long_url | user_id | created_at | expires_at</code></pre></div>
+<p><strong>Generating the code:</strong></p>
+<div class="table-wrap"><table><thead><tr><th>Option</th><th>How</th><th>Trade-off</th></tr></thead><tbody><tr><td>Hash (MD5/SHA) of long URL, take first 7 chars</td><td>Deterministic</td><td>Collisions; must check and retry</td></tr><tr><td>Counter + base62 encoding</td><td>Unique ID → base62</td><td>Needs distributed ID generation; sequential codes are guessable (can shuffle bits)</td></tr><tr><td>Pre-generated key service (KGS)</td><td>Offline generate random unique codes, servers take batches</td><td>Fast, no collisions; KGS must be HA</td></tr></tbody></table></div>
+<p>Base62 encoding:</p>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">static</span> <span class="tok-kw">final</span> <span class="tok-kw">String</span> ALPHABET = <span class="tok-str">&quot;0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ&quot;</span>;
+<span class="tok-kw">static</span> <span class="tok-kw">String</span> toBase62(<span class="tok-kw">long</span> n) {
+    StringBuilder sb = <span class="tok-kw">new</span> StringBuilder();
+    do { sb.append(ALPHABET.charAt((<span class="tok-kw">int</span>) (n % <span class="tok-num">62</span>))); n /= <span class="tok-num">62</span>; } <span class="tok-kw">while</span> (n &gt; <span class="tok-num">0</span>);
+    <span class="tok-kw">return</span> sb.reverse().toString();
+}</code></pre></div>
+<p>Use Snowflake IDs or a range allocator (each app server gets a block of 1M IDs from a coordinator like ZooKeeper) to get unique numbers, then base62.</p>
+<p><strong>Architecture:</strong></p>
+<div class="diagram-mount" data-spec="{&quot;type&quot;: &quot;arch&quot;, &quot;title&quot;: &quot;URL Shortener (TinyURL / bit.ly)&quot;, &quot;nodeW&quot;: 176, &quot;nodes&quot;: [{&quot;id&quot;: &quot;cli&quot;, &quot;label&quot;: &quot;Client&quot;, &quot;role&quot;: &quot;client&quot;, &quot;col&quot;: 0, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;edge&quot;, &quot;label&quot;: &quot;CDN / LB&quot;, &quot;role&quot;: &quot;edge&quot;, &quot;col&quot;: 1, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;svc&quot;, &quot;label&quot;: &quot;URL Service&quot;, &quot;sub&quot;: &quot;Stateless API&quot;, &quot;role&quot;: &quot;service&quot;, &quot;col&quot;: 2, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;cache&quot;, &quot;label&quot;: &quot;Redis Cache&quot;, &quot;sub&quot;: &quot;Hot short codes&quot;, &quot;role&quot;: &quot;cache&quot;, &quot;col&quot;: 3, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;db&quot;, &quot;label&quot;: &quot;Sharded DB&quot;, &quot;sub&quot;: &quot;Partitioned by code&quot;, &quot;role&quot;: &quot;db&quot;, &quot;col&quot;: 4, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;k&quot;, &quot;label&quot;: &quot;Kafka&quot;, &quot;sub&quot;: &quot;Click events&quot;, &quot;role&quot;: &quot;queue&quot;, &quot;col&quot;: 2, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;an&quot;, &quot;label&quot;: &quot;Analytics Workers&quot;, &quot;sub&quot;: &quot;Async batch/stream&quot;, &quot;role&quot;: &quot;worker&quot;, &quot;col&quot;: 3, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;olap&quot;, &quot;label&quot;: &quot;OLAP Store&quot;, &quot;sub&quot;: &quot;Click metrics&quot;, &quot;role&quot;: &quot;db&quot;, &quot;col&quot;: 4, &quot;row&quot;: 1}], &quot;edges&quot;: [{&quot;from&quot;: &quot;cli&quot;, &quot;to&quot;: &quot;edge&quot;}, {&quot;from&quot;: &quot;edge&quot;, &quot;to&quot;: &quot;svc&quot;}, {&quot;from&quot;: &quot;svc&quot;, &quot;to&quot;: &quot;cache&quot;}, {&quot;from&quot;: &quot;cache&quot;, &quot;to&quot;: &quot;db&quot;, &quot;label&quot;: &quot;miss&quot;}, {&quot;from&quot;: &quot;svc&quot;, &quot;to&quot;: &quot;k&quot;, &quot;label&quot;: &quot;async&quot;}, {&quot;from&quot;: &quot;k&quot;, &quot;to&quot;: &quot;an&quot;}, {&quot;from&quot;: &quot;an&quot;, &quot;to&quot;: &quot;olap&quot;}], &quot;steps&quot;: [{&quot;nodes&quot;: [&quot;cli&quot;, &quot;edge&quot;, &quot;svc&quot;, &quot;cache&quot;], &quot;edges&quot;: [0, 1, 2], &quot;text&quot;: &quot;Redirects hit CDN/LB → URL Service → Redis cache for sub-millisecond lookups.&quot;}, {&quot;nodes&quot;: [&quot;cache&quot;, &quot;db&quot;], &quot;edges&quot;: [3], &quot;text&quot;: &quot;Only cache misses read from the DB sharded by short code.&quot;}, {&quot;nodes&quot;: [&quot;svc&quot;, &quot;k&quot;, &quot;an&quot;, &quot;olap&quot;], &quot;edges&quot;: [4, 5, 6], &quot;text&quot;: &quot;Click analytics are emitted asynchronously to Kafka so redirects stay fast.&quot;}]}" data-ascii="Client → CDN/LB → URL Service (stateless) → Redis cache → DB (sharded by code)
+                         ↓
+                 Kafka (click events) → Analytics workers → OLAP store"></div>
+<ul>
+<li>Redirect path: check Redis, on miss read DB, fill cache. Hot links stay cached.
+</li>
+<li>Click analytics are sent async to Kafka so redirects stay fast.
+</li></ul>
+<p><strong>Deep dives:</strong></p>
+<ul>
+<li>Cache: LRU, 20% of daily hot URLs. Cache null for missing codes (penetration).
+</li>
+<li>Expiry: lazy check on read + background cleanup job.
+</li>
+<li>Custom alias: check uniqueness with a conditional insert.
+</li>
+<li>Abuse: rate limit creation, scan URLs against malware lists.
+</li></ul>
+<hr>
+<h3 id="192-chat-system-whatsapp-messenger">19.2 Chat System (WhatsApp / Messenger)<a class="heading-anchor" href="#192-chat-system-whatsapp-messenger" aria-label="Link to section">#</a></h3>
+<p><strong>Functional:</strong> 1:1 chat, group chat (up to ~500), online/last seen, delivery and read receipts, offline message delivery, media. <strong>Non-functional:</strong> low latency (&lt;200 ms), messages never lost, ordered within a conversation, high availability.</p>
+<p><strong>Estimation:</strong></p>
+<ul>
+<li>500M DAU, 40 messages/day each → 20B messages/day → ~230k messages/s average, peak ~500k/s.
+</li>
+<li>100 bytes per message → 2 TB/day of text.
+</li>
+<li>Concurrent connections: maybe 100M+. At ~100k-1M connections per gateway server, hundreds to a thousand servers.
+</li></ul>
+<p><strong>Connections:</strong> WebSocket from client to a <strong>chat gateway</strong> server. A <strong>session service</strong> (Redis) maps <code>user_id → gateway server</code>.</p>
+<p><strong>Message flow (1:1):</strong></p>
+<ol>
+<li>Sender sends message over WebSocket to gateway A.
+</li>
+<li>Gateway A forwards to the <strong>chat service</strong>, which assigns a message ID (Snowflake, time-ordered) and persists it to the message store.
+</li>
+<li>Chat service acks the sender (single tick).
+</li>
+<li>Look up the receiver&#x27;s gateway in the session store.
+<ul>
+<li>Online: route to gateway B → push to receiver → receiver acks → delivered (double tick).
+</li>
+<li>Offline: store in an inbox/pending queue and send a push notification. Deliver on reconnect.
+</li></ul>
+</li>
+<li>Read receipt flows back the same way.
+</li></ol>
+<p><strong>Architecture:</strong></p>
+<div class="diagram-mount" data-spec="{&quot;type&quot;: &quot;arch&quot;, &quot;title&quot;: &quot;Chat System (WhatsApp / Messenger)&quot;, &quot;nodeW&quot;: 176, &quot;nodes&quot;: [{&quot;id&quot;: &quot;cli&quot;, &quot;label&quot;: &quot;Clients&quot;, &quot;sub&quot;: &quot;Mobile / Web&quot;, &quot;role&quot;: &quot;client&quot;, &quot;col&quot;: 0, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;gw&quot;, &quot;label&quot;: &quot;WebSocket Gateways&quot;, &quot;sub&quot;: &quot;Persistent sockets&quot;, &quot;role&quot;: &quot;edge&quot;, &quot;col&quot;: 1, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;chat&quot;, &quot;label&quot;: &quot;Chat Service&quot;, &quot;sub&quot;: &quot;Routing &amp; ordering&quot;, &quot;role&quot;: &quot;service&quot;, &quot;col&quot;: 2, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;db&quot;, &quot;label&quot;: &quot;Cassandra&quot;, &quot;sub&quot;: &quot;Message store&quot;, &quot;role&quot;: &quot;db&quot;, &quot;col&quot;: 3, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;pres&quot;, &quot;label&quot;: &quot;Redis Presence&quot;, &quot;sub&quot;: &quot;Sessions &amp; online status&quot;, &quot;role&quot;: &quot;cache&quot;, &quot;col&quot;: 1, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;k&quot;, &quot;label&quot;: &quot;Kafka&quot;, &quot;sub&quot;: &quot;Message events&quot;, &quot;role&quot;: &quot;queue&quot;, &quot;col&quot;: 2, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;push&quot;, &quot;label&quot;: &quot;Push &amp; Fan-out&quot;, &quot;sub&quot;: &quot;APNs / FCM / Groups&quot;, &quot;role&quot;: &quot;worker&quot;, &quot;col&quot;: 3, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;s3&quot;, &quot;label&quot;: &quot;S3 + CDN&quot;, &quot;sub&quot;: &quot;Pre-signed media URLs&quot;, &quot;role&quot;: &quot;storage&quot;, &quot;col&quot;: 0, &quot;row&quot;: 1}], &quot;edges&quot;: [{&quot;from&quot;: &quot;cli&quot;, &quot;to&quot;: &quot;gw&quot;, &quot;bi&quot;: true}, {&quot;from&quot;: &quot;gw&quot;, &quot;to&quot;: &quot;chat&quot;, &quot;bi&quot;: true}, {&quot;from&quot;: &quot;chat&quot;, &quot;to&quot;: &quot;db&quot;}, {&quot;from&quot;: &quot;gw&quot;, &quot;to&quot;: &quot;pres&quot;, &quot;bi&quot;: true}, {&quot;from&quot;: &quot;chat&quot;, &quot;to&quot;: &quot;k&quot;}, {&quot;from&quot;: &quot;k&quot;, &quot;to&quot;: &quot;push&quot;}, {&quot;from&quot;: &quot;cli&quot;, &quot;to&quot;: &quot;s3&quot;, &quot;label&quot;: &quot;media&quot;}], &quot;steps&quot;: [{&quot;nodes&quot;: [&quot;cli&quot;, &quot;gw&quot;, &quot;pres&quot;], &quot;edges&quot;: [0, 3], &quot;text&quot;: &quot;Clients keep WebSockets open to gateways tracked in Redis presence.&quot;}, {&quot;nodes&quot;: [&quot;gw&quot;, &quot;chat&quot;, &quot;db&quot;], &quot;edges&quot;: [1, 2], &quot;text&quot;: &quot;Chat Service persists messages in Cassandra before fanning out.&quot;}, {&quot;nodes&quot;: [&quot;chat&quot;, &quot;k&quot;, &quot;push&quot;], &quot;edges&quot;: [4, 5], &quot;text&quot;: &quot;Offline users receive APNs/FCM push notifications and large groups fan out via Kafka workers.&quot;}, {&quot;nodes&quot;: [&quot;cli&quot;, &quot;s3&quot;], &quot;edges&quot;: [6], &quot;text&quot;: &quot;Photos/videos upload directly to S3 via pre-signed URLs; chat messages carry only the URL.&quot;}]}" data-ascii="Clients ⇄ WebSocket Gateways ⇄ Chat Service ⇄ Message Store (Cassandra)
+                 ↕                    ↓
+          Session/Presence (Redis)   Kafka → Push Notification Service (APNs/FCM)
+                                         → Group fan-out workers
+Media: Client → pre-signed URL → S3 → CDN; message carries only the media URL"></div>
+<p><strong>Data model (Cassandra):</strong></p>
+<div class="schema-card"><div class="code-header"><span class="code-lang">Reference Snippet</span><button class="copy-btn" type="button">Copy</button></div><pre><code>messages: PK (conversation_id), clustering (message_id DESC) | sender_id | body | type | created_at
+user_conversations: PK (user_id), clustering (last_message_ts DESC) | conversation_id | unread_count</code></pre></div>
+<p>Partitioning by <code>conversation_id</code> keeps a conversation&#x27;s messages together and ordered.</p>
+<p><strong>Deep dives:</strong></p>
+<ul>
+<li><strong>Ordering:</strong> message IDs ordered per conversation (Snowflake per conversation or a per-conversation sequence). The client sorts by ID.
+</li>
+<li><strong>No message loss:</strong> persist before ack; client retries with the same client message ID (idempotent dedupe).
+</li>
+<li><strong>Group chat:</strong> small groups: fan-out on write to each member&#x27;s inbox/gateway. Very large groups/channels: fan-out on read.
+</li>
+<li><strong>Presence:</strong> heartbeat every N seconds updates <code>last_seen</code> in Redis with TTL. Publish presence changes only to friends who are online, and throttle.
+</li>
+<li><strong>Multi-device:</strong> each device has its own connection and sync cursor.
+</li>
+<li><strong>End-to-end encryption:</strong> Signal protocol; server stores only ciphertext.
+</li></ul>
+<hr>
+<h3 id="193-news-feed-twitter-instagram-facebook">19.3 News Feed (Twitter / Instagram / Facebook)<a class="heading-anchor" href="#193-news-feed-twitter-instagram-facebook" aria-label="Link to section">#</a></h3>
+<p><strong>Functional:</strong> post, follow, see home timeline of people you follow (reverse chronological or ranked). <strong>Non-functional:</strong> feed loads fast (&lt;200 ms p99), eventual consistency OK (a post may appear a few seconds later).</p>
+<p><strong>Estimation:</strong> (from 3.3) ~4k writes/s, ~200k feed reads/s.</p>
+<p><strong>Core choice: fan-out on write vs fan-out on read</strong></p>
+<div class="table-wrap"><table><thead><tr><th></th><th>Fan-out on write (push)</th><th>Fan-out on read (pull)</th></tr></thead><tbody><tr><td>How</td><td>On post, insert post ID into each follower&#x27;s precomputed timeline (Redis list)</td><td>On feed read, fetch recent posts of everyone you follow and merge</td></tr><tr><td>Read</td><td>Very fast</td><td>Slow (many queries)</td></tr><tr><td>Write</td><td>Expensive for users with millions of followers</td><td>Cheap</td></tr><tr><td>Best for</td><td>Normal users</td><td>Celebrities</td></tr></tbody></table></div>
+<p><strong>Hybrid (the standard answer):</strong> push for normal users; for celebrities (say &gt;100k followers), do not fan out. At read time, merge the user&#x27;s precomputed timeline with recent posts from the celebrities they follow.</p>
+<p><strong>Architecture:</strong></p>
+<div class="diagram-mount" data-spec="{&quot;type&quot;: &quot;arch&quot;, &quot;title&quot;: &quot;News Feed (Write Fan-out + Hybrid Read)&quot;, &quot;nodeW&quot;: 176, &quot;nodes&quot;: [{&quot;id&quot;: &quot;c&quot;, &quot;label&quot;: &quot;Client&quot;, &quot;role&quot;: &quot;client&quot;, &quot;col&quot;: 0, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;api&quot;, &quot;label&quot;: &quot;API Gateway&quot;, &quot;role&quot;: &quot;edge&quot;, &quot;col&quot;: 1, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;ps&quot;, &quot;label&quot;: &quot;Post Service&quot;, &quot;role&quot;: &quot;service&quot;, &quot;col&quot;: 2, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;pdb&quot;, &quot;label&quot;: &quot;Posts DB + S3&quot;, &quot;sub&quot;: &quot;Sharded by post_id&quot;, &quot;role&quot;: &quot;db&quot;, &quot;col&quot;: 3, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;k&quot;, &quot;label&quot;: &quot;Kafka&quot;, &quot;sub&quot;: &quot;post_created&quot;, &quot;role&quot;: &quot;queue&quot;, &quot;col&quot;: 2, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;fo&quot;, &quot;label&quot;: &quot;Fan-out Workers&quot;, &quot;sub&quot;: &quot;Query graph, LPUSH&quot;, &quot;role&quot;: &quot;worker&quot;, &quot;col&quot;: 3, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;rt&quot;, &quot;label&quot;: &quot;Redis Timelines&quot;, &quot;sub&quot;: &quot;Top ~800 post IDs&quot;, &quot;role&quot;: &quot;cache&quot;, &quot;col&quot;: 4, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;fs&quot;, &quot;label&quot;: &quot;Feed Service&quot;, &quot;sub&quot;: &quot;Merge celeb pulls + rank&quot;, &quot;role&quot;: &quot;service&quot;, &quot;col&quot;: 2, &quot;row&quot;: 2}, {&quot;id&quot;: &quot;pc&quot;, &quot;label&quot;: &quot;Post Cache&quot;, &quot;sub&quot;: &quot;Hydrate post payloads&quot;, &quot;role&quot;: &quot;cache&quot;, &quot;col&quot;: 3, &quot;row&quot;: 2}], &quot;edges&quot;: [{&quot;from&quot;: &quot;c&quot;, &quot;to&quot;: &quot;api&quot;}, {&quot;from&quot;: &quot;api&quot;, &quot;to&quot;: &quot;ps&quot;, &quot;label&quot;: &quot;write&quot;}, {&quot;from&quot;: &quot;ps&quot;, &quot;to&quot;: &quot;pdb&quot;}, {&quot;from&quot;: &quot;ps&quot;, &quot;to&quot;: &quot;k&quot;}, {&quot;from&quot;: &quot;k&quot;, &quot;to&quot;: &quot;fo&quot;}, {&quot;from&quot;: &quot;fo&quot;, &quot;to&quot;: &quot;rt&quot;, &quot;label&quot;: &quot;LPUSH&quot;}, {&quot;from&quot;: &quot;api&quot;, &quot;to&quot;: &quot;fs&quot;, &quot;label&quot;: &quot;read&quot;}, {&quot;from&quot;: &quot;fs&quot;, &quot;to&quot;: &quot;rt&quot;, &quot;label&quot;: &quot;IDs&quot;}, {&quot;from&quot;: &quot;fs&quot;, &quot;to&quot;: &quot;pc&quot;, &quot;label&quot;: &quot;hydrate&quot;}], &quot;steps&quot;: [{&quot;nodes&quot;: [&quot;c&quot;, &quot;api&quot;, &quot;ps&quot;, &quot;pdb&quot;], &quot;edges&quot;: [0, 1, 2], &quot;text&quot;: &quot;Creating a post writes metadata to the sharded Posts DB and media to S3.&quot;}, {&quot;nodes&quot;: [&quot;ps&quot;, &quot;k&quot;, &quot;fo&quot;, &quot;rt&quot;], &quot;edges&quot;: [3, 4, 5], &quot;text&quot;: &quot;Kafka triggers fan-out workers to push post_id into each normal follower&#x27;s Redis timeline.&quot;}, {&quot;nodes&quot;: [&quot;c&quot;, &quot;api&quot;, &quot;fs&quot;, &quot;rt&quot;, &quot;pc&quot;], &quot;edges&quot;: [0, 6, 7, 8], &quot;text&quot;: &quot;Reading the feed fetches timeline IDs, pulls celebrity posts on read, hydrates from cache, and ranks.&quot;}]}" data-ascii="Post:  Client → API → Post Service → Posts DB (sharded by post_id) + Media to S3
+                                 → Kafka &quot;post_created&quot; → Fan-out workers
+                                       → read follower list (Graph service)
+                                       → LPUSH post_id to each follower&#x27;s timeline in Redis (cap at ~800)
+Feed:  Client → API → Feed Service → Redis timeline (post IDs)
+                                  + celebrity posts (pull)
+                                  → hydrate posts from Post cache → rank → return with cursor"></div>
+<p><strong>Data model:</strong></p>
+<div class="schema-card"><div class="code-header"><span class="code-lang">Schema / Data Layout</span><button class="copy-btn" type="button">Copy</button></div><pre><code>posts: post_id (Snowflake) | user_id | text | media_urls | created_at
+follows: follower_id | followee_id  (two tables or indexes: by follower and by followee)
+timeline cache (Redis): key timeline:{user_id} → list of post_ids</code></pre></div>
+<p><strong>Deep dives:</strong></p>
+<ul>
+<li><strong>Ranking:</strong> start chronological; ranked feed adds a scoring service (engagement prediction).
+</li>
+<li><strong>Inactive users:</strong> do not fan out to users inactive for 30 days; build their feed on demand when they return.
+</li>
+<li><strong>Pagination:</strong> cursor by post ID.
+</li>
+<li><strong>Media:</strong> CDN, multiple resolutions.
+</li>
+<li><strong>Counts (likes):</strong> async counters, eventual consistency.
+</li></ul>
+<hr>
+<h3 id="194-notification-service">19.4 Notification Service<a class="heading-anchor" href="#194-notification-service" aria-label="Link to section">#</a></h3>
+<p>Short version. The full deep dive is in 23.1.</p>
+<p><strong>Functional:</strong> send push, SMS, email; templates; user preferences and opt-outs; scheduled notifications; tracking. <strong>Non-functional:</strong> at-least-once delivery, no spam duplicates, high throughput, soft real-time.</p>
+<p><strong>Architecture:</strong></p>
+<div class="diagram-mount" data-spec="{&quot;type&quot;: &quot;arch&quot;, &quot;title&quot;: &quot;Notification Service (Overview)&quot;, &quot;nodeW&quot;: 176, &quot;nodes&quot;: [{&quot;id&quot;: &quot;prod&quot;, &quot;label&quot;: &quot;Producer Services&quot;, &quot;role&quot;: &quot;client&quot;, &quot;col&quot;: 0, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;api&quot;, &quot;label&quot;: &quot;Notification API&quot;, &quot;sub&quot;: &quot;Validate, prefs, dedupe&quot;, &quot;role&quot;: &quot;service&quot;, &quot;col&quot;: 1, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;sch&quot;, &quot;label&quot;: &quot;Scheduler&quot;, &quot;sub&quot;: &quot;Future notifications&quot;, &quot;role&quot;: &quot;worker&quot;, &quot;col&quot;: 1, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;k&quot;, &quot;label&quot;: &quot;Kafka Topics&quot;, &quot;sub&quot;: &quot;push / sms / email + priority&quot;, &quot;role&quot;: &quot;queue&quot;, &quot;col&quot;: 2, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;log&quot;, &quot;label&quot;: &quot;Notification Log DB&quot;, &quot;sub&quot;: &quot;queued / sent / delivered&quot;, &quot;role&quot;: &quot;db&quot;, &quot;col&quot;: 2, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;w&quot;, &quot;label&quot;: &quot;Channel Workers&quot;, &quot;sub&quot;: &quot;Retry + backoff → DLQ&quot;, &quot;role&quot;: &quot;worker&quot;, &quot;col&quot;: 3, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;prov&quot;, &quot;label&quot;: &quot;Providers&quot;, &quot;sub&quot;: &quot;APNs, FCM, Twilio, SES&quot;, &quot;role&quot;: &quot;external&quot;, &quot;col&quot;: 4, &quot;row&quot;: 0}], &quot;edges&quot;: [{&quot;from&quot;: &quot;prod&quot;, &quot;to&quot;: &quot;api&quot;}, {&quot;from&quot;: &quot;sch&quot;, &quot;to&quot;: &quot;api&quot;, &quot;label&quot;: &quot;due&quot;}, {&quot;from&quot;: &quot;api&quot;, &quot;to&quot;: &quot;k&quot;}, {&quot;from&quot;: &quot;api&quot;, &quot;to&quot;: &quot;log&quot;}, {&quot;from&quot;: &quot;k&quot;, &quot;to&quot;: &quot;w&quot;}, {&quot;from&quot;: &quot;w&quot;, &quot;to&quot;: &quot;prov&quot;}], &quot;steps&quot;: [{&quot;nodes&quot;: [&quot;prod&quot;, &quot;sch&quot;, &quot;api&quot;], &quot;edges&quot;: [0, 1], &quot;text&quot;: &quot;Services (or the scheduler) submit requests to the Notification API.&quot;}, {&quot;nodes&quot;: [&quot;api&quot;, &quot;k&quot;, &quot;log&quot;], &quot;edges&quot;: [2, 3], &quot;text&quot;: &quot;API checks preferences/dedupe, logs status, and enqueues onto per-channel Kafka topics.&quot;}, {&quot;nodes&quot;: [&quot;k&quot;, &quot;w&quot;, &quot;prov&quot;], &quot;edges&quot;: [4, 5], &quot;text&quot;: &quot;Channel workers deliver via APNs/FCM/Twilio/SES with retries and a DLQ for failures.&quot;}]}" data-ascii="Producers (services) → Notification API → validate, check preferences, rate limit, dedupe
+     → Kafka topics per channel (push / sms / email) with priority
+         → Channel workers → Providers (APNs, FCM, Twilio, SES)
+             ↳ failures: retry with backoff → DLQ
+     → Notification log DB (status: queued, sent, delivered, failed, opened)
+Scheduler: stores future notifications, enqueues at due time"></div>
+<p><strong>Deep dives:</strong></p>
+<ul>
+<li><strong>Dedupe:</strong> idempotency key per notification (e.g., <code>event_id + user_id + channel</code>), stored in Redis with TTL.
+</li>
+<li><strong>Priority:</strong> separate queues for OTP/transactional vs marketing, so marketing floods do not delay OTPs.
+</li>
+<li><strong>Rate limits:</strong> per user (do not spam) and per provider (provider quotas).
+</li>
+<li><strong>Provider failover:</strong> if one SMS provider fails, route to a secondary (circuit breaker).
+</li>
+<li><strong>Templates and localization:</strong> a template service renders content per language.
+</li></ul>
+<hr>
+<h3 id="195-rate-limiter-full-deep-dive">19.5 Rate Limiter (full deep dive)<a class="heading-anchor" href="#195-rate-limiter-full-deep-dive" aria-label="Link to section">#</a></h3>
+<p>Rate limiting controls how many requests a client can make in a time window. It is asked both as &quot;Design a rate limiter&quot; and as a follow-up inside other designs (&quot;how do you protect this API?&quot;).</p>
+<h4 id="1951-why-rate-limit">19.5.1 Why rate limit<a class="heading-anchor" href="#1951-why-rate-limit" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Protect the service</strong> from overload (bugs, retry loops, traffic spikes) so it does not crash.
+</li>
+<li><strong>Stop abuse:</strong> brute-force login, scraping, spam, SMS/OTP fraud, DDoS.
+</li>
+<li><strong>Fairness:</strong> one heavy user or tenant must not starve others.
+</li>
+<li><strong>Cost control:</strong> expensive operations (SMS, third-party APIs, LLM calls) cost money per call.
+</li>
+<li><strong>Business tiers:</strong> free plan 100 req/min, pro plan 10,000 req/min.
+</li></ul>
+<h4 id="1952-related-terms-do-not-mix-them-up">19.5.2 Related terms (do not mix them up)<a class="heading-anchor" href="#1952-related-terms-do-not-mix-them-up" aria-label="Link to section">#</a></h4>
+<div class="table-wrap"><table><thead><tr><th>Term</th><th>Meaning</th></tr></thead><tbody><tr><td>Rate limiting</td><td>Max N requests per time window per key; extra requests rejected (<code>429</code>)</td></tr><tr><td>Throttling</td><td>Slow down instead of reject (delay or queue requests)</td></tr><tr><td>Quota</td><td>Larger budget over a long period (10,000 calls/day, 1M/month)</td></tr><tr><td>Concurrency limiting</td><td>Max N requests <strong>in flight</strong> at once (protects slow endpoints)</td></tr><tr><td>Load shedding</td><td>Server rejects low-priority work when it is overloaded, regardless of who sends it</td></tr><tr><td>Circuit breaker</td><td>Caller stops calling a failing dependency</td></tr><tr><td>Backpressure</td><td>Downstream signals upstream to slow down</td></tr></tbody></table></div>
+<h4 id="1953-requirements">19.5.3 Requirements<a class="heading-anchor" href="#1953-requirements" aria-label="Link to section">#</a></h4>
+<p><strong>Functional</strong></p>
+<ul>
+<li>Limit requests per key: user ID, API key, IP, tenant, endpoint, or combinations.
+</li>
+<li>Multiple rules at once (e.g., 10 req/s <strong>and</strong> 1,000 req/hour; stricter for <code>/login</code>).
+</li>
+<li>Reject with <code>429 Too Many Requests</code> and tell the client when to retry.
+</li>
+<li>Rules can change without redeploying.
+</li></ul>
+<p><strong>Non-functional</strong></p>
+<ul>
+<li>Very low added latency (&lt; 1-5 ms per check).
+</li>
+<li>Works across hundreds of API servers (a shared view of counts).
+</li>
+<li>Highly available: if the limiter fails, the API should keep working.
+</li>
+<li>Accurate enough (small over-allowance is OK; blocking good users is worse).
+</li>
+<li>Scales to high QPS (e.g., 1M checks/s).
+</li></ul>
+<h4 id="1954-estimation">19.5.4 Estimation<a class="heading-anchor" href="#1954-estimation" aria-label="Link to section">#</a></h4>
+<ul>
+<li>1M requests/s at peak → 1M limiter checks/s.
+</li>
+<li>10M active keys × ~100 bytes (key + counters + TTL overhead) ≈ 1 GB of memory → fits in a small Redis cluster.
+</li>
+<li>One Redis node handles ~100k+ simple ops/s → shard across ~10-20 nodes for 1M/s with headroom, or reduce calls with local pre-checks (19.5.10).
+</li></ul>
+<h4 id="1955-where-to-put-the-rate-limiter">19.5.5 Where to put the rate limiter<a class="heading-anchor" href="#1955-where-to-put-the-rate-limiter" aria-label="Link to section">#</a></h4>
+<div class="diagram-mount" data-spec="{&quot;type&quot;: &quot;arch&quot;, &quot;title&quot;: &quot;Where Rate Limiting Can Live (Defense Layers)&quot;, &quot;nodeW&quot;: 146, &quot;colGap&quot;: 28, &quot;nodes&quot;: [{&quot;id&quot;: &quot;l1&quot;, &quot;label&quot;: &quot;① Client&quot;, &quot;sub&quot;: &quot;Debounce / backoff&quot;, &quot;role&quot;: &quot;client&quot;, &quot;col&quot;: 0, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;l2&quot;, &quot;label&quot;: &quot;② CDN / WAF&quot;, &quot;sub&quot;: &quot;Edge DDoS/IP&quot;, &quot;role&quot;: &quot;edge&quot;, &quot;col&quot;: 1, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;l3&quot;, &quot;label&quot;: &quot;③ Load Balancer&quot;, &quot;sub&quot;: &quot;Conn limits&quot;, &quot;role&quot;: &quot;edge&quot;, &quot;col&quot;: 2, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;l4&quot;, &quot;label&quot;: &quot;④ API Gateway&quot;, &quot;sub&quot;: &quot;User/key quota&quot;, &quot;role&quot;: &quot;edge&quot;, &quot;col&quot;: 3, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;l5&quot;, &quot;label&quot;: &quot;⑤ Service&quot;, &quot;sub&quot;: &quot;Costly endpoints&quot;, &quot;role&quot;: &quot;service&quot;, &quot;col&quot;: 4, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;l6&quot;, &quot;label&quot;: &quot;⑥ DB / 3rd-Party&quot;, &quot;sub&quot;: &quot;Pool / outbound cap&quot;, &quot;role&quot;: &quot;db&quot;, &quot;col&quot;: 5, &quot;row&quot;: 0}], &quot;edges&quot;: [{&quot;from&quot;: &quot;l1&quot;, &quot;to&quot;: &quot;l2&quot;}, {&quot;from&quot;: &quot;l2&quot;, &quot;to&quot;: &quot;l3&quot;}, {&quot;from&quot;: &quot;l3&quot;, &quot;to&quot;: &quot;l4&quot;}, {&quot;from&quot;: &quot;l4&quot;, &quot;to&quot;: &quot;l5&quot;}, {&quot;from&quot;: &quot;l5&quot;, &quot;to&quot;: &quot;l6&quot;}], &quot;steps&quot;: [{&quot;nodes&quot;: [&quot;l1&quot;, &quot;l2&quot;], &quot;edges&quot;: [0], &quot;text&quot;: &quot;Block floods and bots as early as possible at the CDN/WAF edge.&quot;}, {&quot;nodes&quot;: [&quot;l3&quot;, &quot;l4&quot;], &quot;edges&quot;: [1, 2, 3], &quot;text&quot;: &quot;The API Gateway is the sweet spot for shared per-user and per-API-key rate limits.&quot;}, {&quot;nodes&quot;: [&quot;l5&quot;, &quot;l6&quot;], &quot;edges&quot;: [4], &quot;text&quot;: &quot;Inner services protect expensive operations, databases, and third-party APIs.&quot;}]}" data-ascii="Client ──▶ CDN / WAF (edge) ──▶ Load balancer ──▶ API gateway ──▶ Service ──▶ DB / 3rd-party
+   ①              ②                   ③                ④             ⑤            ⑥"></div>
+<div class="table-wrap"><table><thead><tr><th>Layer</th><th>What it does well</th><th>Example</th></tr></thead><tbody><tr><td>① Client / SDK</td><td>Be polite: honor <code>Retry-After</code>, backoff with jitter. <strong>Cannot be trusted</strong> for security</td><td>Mobile app, SDK</td></tr><tr><td>② CDN / WAF edge</td><td>Blocks floods and DDoS before they reach you; per-IP rules, bot detection, geo-blocking</td><td>Cloudflare, AWS WAF rate-based rules, Akamai</td></tr><tr><td>③ Load balancer / Nginx</td><td>Per-IP connection and request limits</td><td>Nginx <code>limit_req</code>, <code>limit_conn</code>, HAProxy stick tables</td></tr><tr><td>④ API gateway / middleware</td><td>Per user / API key / plan limits with business rules</td><td>Kong, Envoy global rate limit, AWS API Gateway usage plans, custom middleware</td></tr><tr><td>⑤ Inside services</td><td>Per-endpoint cost limits, concurrency limits, load shedding</td><td>Resilience4j, Bucket4j, Guava RateLimiter</td></tr><tr><td>⑥ Outbound</td><td>Respect limits of providers you call (SMS, payments, partner APIs)</td><td>Central token bucket or rate-limited worker queue</td></tr></tbody></table></div>
+<p><strong>Answer to say:</strong> &quot;Layered: coarse IP limits and DDoS protection at the edge, user/API-key limits in the API gateway backed by Redis, and concurrency limits plus load shedding inside the services.&quot;</p>
+<h4 id="1956-what-to-key-on">19.5.6 What to key on<a class="heading-anchor" href="#1956-what-to-key-on" aria-label="Link to section">#</a></h4>
+<div class="table-wrap"><table><thead><tr><th>Key</th><th>Good for</th><th>Watch out</th></tr></thead><tbody><tr><td>User ID</td><td>Logged-in users, fairness</td><td>Unauthenticated endpoints have no user</td></tr><tr><td>API key / client ID</td><td>Developer APIs, plans and quotas</td><td>Leaked keys</td></tr><tr><td>IP address</td><td>Anonymous traffic, login pages, DDoS</td><td>Many users behind one NAT (offices, mobile carriers) share an IP; attackers rotate IPs. Use higher limits, also consider /24 subnets or ASN</td></tr><tr><td>Device ID / fingerprint</td><td>Mobile apps, bot detection</td><td>Can be spoofed</td></tr><tr><td>Tenant / organization</td><td>B2B SaaS fairness</td><td>Big tenants need custom limits</td></tr><tr><td>Endpoint</td><td>Expensive endpoints get lower limits</td><td>Combine with user/IP</td></tr><tr><td>Phone number / email / account</td><td>OTP, password reset, login</td><td>Attackers target many accounts (also limit per IP)</td></tr><tr><td>Global</td><td>Protect a fragile dependency</td><td>Affects everyone</td></tr></tbody></table></div>
+<p>Keys are usually combined: <code>rl:{user:42}:POST:/v1/orders:minute</code>.</p>
+<h4 id="1957-algorithms-in-depth">19.5.7 Algorithms in depth<a class="heading-anchor" href="#1957-algorithms-in-depth" aria-label="Link to section">#</a></h4>
+<p><strong>1. Fixed window counter</strong> Count requests in fixed clock windows (12:00:00-12:00:59).</p>
+<div class="schema-card"><div class="code-header"><span class="code-lang">Redis Commands</span><button class="copy-btn" type="button">Copy</button></div><pre><code>key = &quot;rl:user42:&quot; + floor(now / 60)      → INCR; EXPIRE 60 on first hit; reject if &gt; limit</code></pre></div>
+<ul>
+<li>Pros: simplest, O(1) memory per key, one Redis call.
+</li>
+<li>Cons: <strong>boundary burst</strong>. With limit 100/min, a client sends 100 at 12:00:59 and 100 at 12:01:00 → 200 requests in 2 seconds.
+</li></ul>
+<p><strong>2. Sliding window log</strong> Store a timestamp for every request (Redis sorted set). On each request, remove entries older than the window, count the rest.</p>
+<ul>
+<li>Pros: exact.
+</li>
+<li>Cons: memory O(limit) per key (100k req/hour limit → 100k timestamps per user). Expensive at scale.
+</li></ul>
+<p><strong>3. Sliding window counter (approximation, very popular)</strong> Keep counts for the current and previous fixed windows and weight the previous one by how much of it still overlaps the sliding window.</p>
+<div class="schema-card"><div class="code-header"><span class="code-lang">Schema / Data Layout</span><button class="copy-btn" type="button">Copy</button></div><pre><code>estimated = current_count + previous_count × (1 − elapsed_in_current_window / window_size)
+
+Example: limit 100/min. Previous minute had 80, current minute has 30, we are 15 s (25%) into it.
+estimated = 30 + 80 × 0.75 = 90 → allow (90 &lt; 100)</code></pre></div>
+<ul>
+<li>Pros: smooths the boundary burst, only two counters per key, fast.
+</li>
+<li>Cons: approximate (assumes the previous window&#x27;s requests were evenly spread). Cloudflare reported very low error rates in practice with this method.
+</li></ul>
+<p><strong>4. Token bucket (most common for APIs)</strong> A bucket holds up to <code>capacity</code> tokens and refills at <code>rate</code> tokens/second. Each request takes one token (or more for expensive calls). No token → reject.</p>
+<div class="schema-card"><div class="code-header"><span class="code-lang">Formula / Pseudocode</span><button class="copy-btn" type="button">Copy</button></div><pre><code>capacity = 20, rate = 10/s
+→ client can burst 20 requests instantly, then sustain 10/s.</code></pre></div>
+<ul>
+<li>Pros: allows short bursts (good user experience), smooth average rate, O(1) memory (tokens + last refill time), supports weighted costs.
+</li>
+<li>Cons: two parameters to tune.
+</li>
+<li>Used by: AWS API Gateway, Stripe (token bucket variants), Bucket4j, Guava RateLimiter (smooth variant).
+</li></ul>
+<p><strong>5. Leaky bucket</strong> Requests enter a queue (the bucket) and leave at a constant rate. If the queue is full, new requests are dropped.</p>
+<ul>
+<li>Pros: perfectly smooth output rate, protects a downstream with a fixed capacity.
+</li>
+<li>Cons: bursts wait in the queue (added latency); old requests can block new ones.
+</li>
+<li>Used by: Nginx <code>limit_req</code> (leaky-bucket style), traffic shaping, outbound calls to a provider with strict limits.
+</li></ul>
+<p><strong>6. GCRA (Generic Cell Rate Algorithm)</strong> A token-bucket-equivalent algorithm that stores a single timestamp (&quot;theoretical arrival time&quot;) per key. Very memory efficient. Used by libraries such as <code>redis-cell</code> and <code>throttled</code>.</p>
+<p><strong>Algorithm comparison</strong></p>
+<div class="table-wrap"><table><thead><tr><th>Algorithm</th><th>Burst handling</th><th>Accuracy</th><th>Memory per key</th><th>Typical use</th></tr></thead><tbody><tr><td>Fixed window</td><td>Allows 2× bursts at boundaries</td><td>Low</td><td>1 counter</td><td>Simple internal limits, daily quotas</td></tr><tr><td>Sliding log</td><td>No bursts beyond limit</td><td>Exact</td><td>O(N) timestamps</td><td>Low limits that must be exact (login attempts)</td></tr><tr><td>Sliding window counter</td><td>Smoothed</td><td>High (approx.)</td><td>2 counters</td><td>General API limits at scale</td></tr><tr><td>Token bucket</td><td>Controlled bursts up to capacity</td><td>High</td><td>2 values</td><td>Public APIs, user-facing limits</td></tr><tr><td>Leaky bucket</td><td>No bursts (queued)</td><td>High</td><td>Queue</td><td>Smooth outbound traffic, shaping</td></tr></tbody></table></div>
+<h4 id="1958-rules-configuration">19.5.8 Rules configuration<a class="heading-anchor" href="#1958-rules-configuration" aria-label="Link to section">#</a></h4>
+<p>Rules live in a config store (DB or config service), are cached in each gateway, and refreshed every few seconds or pushed on change.</p>
+<div class="code-card"><div class="code-header"><span class="code-lang">yaml</span><button class="copy-btn" type="button">Copy</button></div><pre><code>rules:
+  - name: default-free
+    match: { plan: free }
+    limits:
+      - { per: second, requests: <span class="tok-num">10</span>, burst: <span class="tok-num">20</span>, algorithm: token_bucket }
+      - { per: day, requests: <span class="tok-num">10000</span>, algorithm: fixed_window }      <span class="tok-cm"># quota</span>
+  - name: login-per-ip
+    match: { path: <span class="tok-str">&quot;/v1/login&quot;</span>, method: POST }
+    key: ip
+    limits: [ { per: minute, requests: <span class="tok-num">10</span> } ]
+  - name: login-per-account
+    match: { path: <span class="tok-str">&quot;/v1/login&quot;</span>, method: POST }
+    key: body.username
+    limits: [ { per: hour, requests: <span class="tok-num">20</span> } ]
+  - name: expensive-report
+    match: { path: <span class="tok-str">&quot;/v1/reports&quot;</span> }
+    key: tenant_id
+    cost: <span class="tok-num">50</span>                                   <span class="tok-cm"># weighted: each call costs 50 tokens</span>
+  - name: partner-acme
+    match: { api_key: <span class="tok-str">&quot;acme-*&quot;</span> }
+    limits: [ { per: second, requests: <span class="tok-num">1000</span>, burst: <span class="tok-num">2000</span> } ]</code></pre></div>
+<h4 id="1959-architecture">19.5.9 Architecture<a class="heading-anchor" href="#1959-architecture" aria-label="Link to section">#</a></h4>
+<div class="diagram-mount" data-spec="{&quot;type&quot;: &quot;arch&quot;, &quot;title&quot;: &quot;Distributed Rate Limiter Architecture&quot;, &quot;nodeW&quot;: 182, &quot;colGap&quot;: 82, &quot;rowGap&quot;: 54, &quot;nodes&quot;: [{&quot;id&quot;: &quot;c&quot;, &quot;label&quot;: &quot;Client&quot;, &quot;role&quot;: &quot;client&quot;, &quot;col&quot;: 0, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;edge&quot;, &quot;label&quot;: &quot;Edge CDN / WAF&quot;, &quot;sub&quot;: &quot;IP + DDoS rules&quot;, &quot;role&quot;: &quot;edge&quot;, &quot;col&quot;: 1, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;rules&quot;, &quot;label&quot;: &quot;Rules Service&quot;, &quot;sub&quot;: &quot;DB + Admin UI&quot;, &quot;role&quot;: &quot;service&quot;, &quot;col&quot;: 2, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;gw&quot;, &quot;label&quot;: &quot;API Gateway&quot;, &quot;sub&quot;: &quot;Local rules + Lua middleware&quot;, &quot;role&quot;: &quot;edge&quot;, &quot;col&quot;: 2, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;redis&quot;, &quot;label&quot;: &quot;Redis Cluster&quot;, &quot;sub&quot;: &quot;Sharded counters, 1–2ms timeout&quot;, &quot;role&quot;: &quot;cache&quot;, &quot;col&quot;: 2, &quot;row&quot;: 2}, {&quot;id&quot;: &quot;be&quot;, &quot;label&quot;: &quot;Backend Services&quot;, &quot;sub&quot;: &quot;Allowed requests&quot;, &quot;role&quot;: &quot;service&quot;, &quot;col&quot;: 3, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;rej&quot;, &quot;label&quot;: &quot;429 Response&quot;, &quot;sub&quot;: &quot;Retry-After + headers&quot;, &quot;role&quot;: &quot;external&quot;, &quot;col&quot;: 3, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;k&quot;, &quot;label&quot;: &quot;Kafka → Metrics&quot;, &quot;sub&quot;: &quot;Dashboards, abuse alerts&quot;, &quot;role&quot;: &quot;queue&quot;, &quot;col&quot;: 3, &quot;row&quot;: 2}], &quot;edges&quot;: [{&quot;from&quot;: &quot;c&quot;, &quot;to&quot;: &quot;edge&quot;}, {&quot;from&quot;: &quot;edge&quot;, &quot;to&quot;: &quot;gw&quot;}, {&quot;from&quot;: &quot;rules&quot;, &quot;to&quot;: &quot;gw&quot;, &quot;label&quot;: &quot;push / poll&quot;, &quot;dashed&quot;: true}, {&quot;from&quot;: &quot;gw&quot;, &quot;to&quot;: &quot;redis&quot;, &quot;bi&quot;: true, &quot;label&quot;: &quot;Lua atomic&quot;}, {&quot;from&quot;: &quot;gw&quot;, &quot;to&quot;: &quot;be&quot;, &quot;label&quot;: &quot;allow&quot;}, {&quot;from&quot;: &quot;gw&quot;, &quot;to&quot;: &quot;rej&quot;, &quot;label&quot;: &quot;reject&quot;}, {&quot;from&quot;: &quot;gw&quot;, &quot;to&quot;: &quot;k&quot;, &quot;label&quot;: &quot;async log&quot;}], &quot;steps&quot;: [{&quot;nodes&quot;: [&quot;c&quot;, &quot;edge&quot;, &quot;gw&quot;], &quot;edges&quot;: [0, 1], &quot;text&quot;: &quot;Traffic passes edge DDoS filtering and lands at the API Gateway middleware.&quot;}, {&quot;nodes&quot;: [&quot;rules&quot;, &quot;gw&quot;], &quot;edges&quot;: [2], &quot;text&quot;: &quot;Gateways cache rules locally, refreshed via push/poll from the Rules Service.&quot;}, {&quot;nodes&quot;: [&quot;gw&quot;, &quot;redis&quot;], &quot;edges&quot;: [3], &quot;text&quot;: &quot;An atomic Lua script checks and increments counters in Redis Cluster (1–2 ms timeout).&quot;}, {&quot;nodes&quot;: [&quot;gw&quot;, &quot;be&quot;, &quot;rej&quot;, &quot;k&quot;], &quot;edges&quot;: [4, 5, 6], &quot;text&quot;: &quot;Allowed requests proceed; over-limit hits get 429 headers; events stream to Kafka for alerts.&quot;}]}" data-ascii="                       ┌──────────── Rules service (DB + admin UI) ─────────────┐
+                       │                      push / poll                        │
+Client ─▶ Edge (CDN/WAF: IP + DDoS rules) ─▶ LB ─▶ API Gateway instances ◀──────┘
+                                                 │ rate-limit middleware
+                                                 │  1. build keys from request
+                                                 │  2. local cache of rules
+                                                 │  3. atomic check in Redis (Lua), 1-2 ms timeout
+                                                 ▼
+                                        Redis Cluster (sharded by key, replicas)
+                                                 │
+                       allowed ─▶ backend services      rejected ─▶ 429 + headers
+                                                 │
+                       metrics + logs ─▶ Kafka ─▶ dashboards, abuse detection, alerts"></div>
+<p><strong>Request flow</strong></p>
+<ol>
+<li>Request arrives at the gateway. Middleware identifies the client (API key, user from JWT, IP).
+</li>
+<li>It finds the matching rules from the local rules cache.
+</li>
+<li>It runs one Lua script in Redis that checks and updates all matching limits atomically (one round trip).
+</li>
+<li>Allowed → forward to the backend and add rate limit headers. Rejected → return <code>429</code>.
+</li>
+<li>Emit metrics (allowed/rejected per rule) asynchronously.
+</li></ol>
+<p><strong>Atomic sliding window counter in Redis (Lua)</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">lua</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-cm">-- KEYS[1] = current window key, KEYS[2] = previous window key</span>
+<span class="tok-cm">-- ARGV[1] = limit, ARGV[2] = window size (s), ARGV[3] = seconds elapsed in current window</span>
+<span class="tok-kw">local</span> limit   = tonumber(ARGV[<span class="tok-num">1</span>])
+<span class="tok-kw">local</span> window  = tonumber(ARGV[<span class="tok-num">2</span>])
+<span class="tok-kw">local</span> elapsed = tonumber(ARGV[<span class="tok-num">3</span>])
+<span class="tok-kw">local</span> curr = tonumber(redis.call(<span class="tok-str">&#x27;GET&#x27;</span>, KEYS[<span class="tok-num">1</span>]) <span class="tok-kw">or</span> <span class="tok-str">&#x27;0&#x27;</span>)
+<span class="tok-kw">local</span> prev = tonumber(redis.call(<span class="tok-str">&#x27;GET&#x27;</span>, KEYS[<span class="tok-num">2</span>]) <span class="tok-kw">or</span> <span class="tok-str">&#x27;0&#x27;</span>)
+<span class="tok-kw">local</span> estimated = curr + prev * ((window - elapsed) / window)
+<span class="tok-kw">if</span> estimated &gt;= limit <span class="tok-kw">then</span>
+  <span class="tok-kw">return</span> {<span class="tok-num">0</span>, math.floor(estimated)}                 <span class="tok-cm">-- rejected</span>
+<span class="tok-kw">end</span>
+curr = redis.call(<span class="tok-str">&#x27;INCR&#x27;</span>, KEYS[<span class="tok-num">1</span>])
+<span class="tok-kw">if</span> curr == <span class="tok-num">1</span> <span class="tok-kw">then</span> redis.call(<span class="tok-str">&#x27;EXPIRE&#x27;</span>, KEYS[<span class="tok-num">1</span>], window * <span class="tok-num">2</span>) <span class="tok-kw">end</span>
+<span class="tok-kw">return</span> {<span class="tok-num">1</span>, math.floor(estimated) + <span class="tok-num">1</span>}               <span class="tok-cm">-- allowed</span></code></pre></div>
+<p>In Redis Cluster, use a hash tag so both keys are in the same slot: <code>rl:{user42}:1712000040</code> and <code>rl:{user42}:1711999980</code>.</p>
+<p>Token bucket Lua is in 9.5.10.</p>
+<p><strong>Why a Lua script and not GET then SET?</strong> Two gateways could both read 99, both allow, and both write 100, letting 101+ requests through. The script runs atomically in Redis.</p>
+<h4 id="19510-making-it-fast-at-high-qps">19.5.10 Making it fast at high QPS<a class="heading-anchor" href="#19510-making-it-fast-at-high-qps" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>One round trip:</strong> check all rules for a request in one Lua call.
+</li>
+<li><strong>Short timeout</strong> on the Redis call (1-5 ms). If it times out, apply the failure policy (19.5.11).
+</li>
+<li><strong>Local pre-check:</strong> each gateway keeps an in-memory token bucket per hot key with a share of the limit and syncs with Redis every ~100 ms (batching). Slightly less accurate, far fewer Redis calls. Used for very hot keys.
+</li>
+<li><strong>Shard Redis</strong> by key; keep Redis in the same zone as gateways.
+</li>
+<li><strong>Do not rate limit twice</strong> at many layers with Redis; do coarse limits at the edge without shared state.
+</li>
+<li><strong>Hot key:</strong> one API key with 100k req/s will overload one Redis shard. Use local limiting for that key (limit / number of gateways), or split the key into N sub-keys (<code>key#0..N-1</code>) each with limit/N.
+</li></ul>
+<h4 id="19511-failure-handling">19.5.11 Failure handling<a class="heading-anchor" href="#19511-failure-handling" aria-label="Link to section">#</a></h4>
+<div class="table-wrap"><table><thead><tr><th>Failure</th><th>Policy</th></tr></thead><tbody><tr><td>Redis unavailable or slow</td><td><strong>Fail open</strong> (allow) with a local in-memory fallback limiter per gateway (limit / number of gateways). The API keeps working; limits become approximate</td></tr><tr><td>Endpoints where safety matters more (login, OTP, payments)</td><td><strong>Fail closed</strong> or a strict local fallback: blocking briefly is better than enabling brute force or SMS fraud</td></tr><tr><td>Rules service down</td><td>Keep using the last cached rules</td></tr><tr><td>Gateway restarts</td><td>Counts live in Redis, so they survive gateway restarts</td></tr><tr><td>Redis failover loses recent counts</td><td>Acceptable: a few extra requests may pass</td></tr></tbody></table></div>
+<p>Put a <strong>circuit breaker</strong> around Redis calls so a Redis outage does not add timeouts to every request.</p>
+<h4 id="19512-multi-region">19.5.12 Multi-region<a class="heading-anchor" href="#19512-multi-region" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Per-region limits:</strong> each region enforces its own share (e.g., global 1,000/min → 500 per region in two regions). Simple, approximate.
+</li>
+<li><strong>Home-region routing:</strong> route each user/API key to one region so its counters live in one place.
+</li>
+<li><strong>Async global sync:</strong> regions exchange counts periodically (CRDT counters). Accurate within seconds.
+</li>
+<li>Strict global limits with synchronous cross-region calls add too much latency for most APIs.
+</li></ul>
+<h4 id="19513-response-to-the-client">19.5.13 Response to the client<a class="heading-anchor" href="#19513-response-to-the-client" aria-label="Link to section">#</a></h4>
+<div class="schema-card"><div class="code-header"><span class="code-lang">HTTP / API Example</span><button class="copy-btn" type="button">Copy</button></div><pre><code>HTTP/1.1 429 Too Many Requests
+Content-Type: application/json
+Retry-After: 12
+RateLimit-Limit: 100
+RateLimit-Remaining: 0
+RateLimit-Reset: 12
+
+{&quot;error&quot;:&quot;RATE_LIMITED&quot;,&quot;message&quot;:&quot;Too many requests. Retry after 12 seconds.&quot;}</code></pre></div>
+<ul>
+<li>Older APIs use <code>X-RateLimit-Limit</code>, <code>X-RateLimit-Remaining</code>, <code>X-RateLimit-Reset</code>; an IETF draft standardizes <code>RateLimit-*</code> headers.
+</li>
+<li>Successful responses also include <code>RateLimit-Remaining</code> so well-behaved clients can slow down before hitting the limit.
+</li>
+<li>Options other than reject: <strong>queue</strong> (leaky bucket), <strong>degrade</strong> (serve cached/lower-quality response), <strong>challenge</strong> (CAPTCHA for suspected bots), <strong>shadow mode</strong> (log only, used when rolling out new rules).
+</li></ul>
+<h4 id="19514-monitoring-and-operations">19.5.14 Monitoring and operations<a class="heading-anchor" href="#19514-monitoring-and-operations" aria-label="Link to section">#</a></h4>
+<ul>
+<li>Metrics: allowed vs rejected per rule and per key, top rejected clients, limiter latency (p99), Redis errors, fail-open events.
+</li>
+<li>Alerts: sudden spike in rejections (bad rule or attack), limiter latency above budget.
+</li>
+<li>Roll out new rules in <strong>shadow mode</strong> first (count what would be rejected) to avoid blocking real users.
+</li>
+<li>Allow-lists for internal services and health checks; per-customer overrides.
+</li></ul>
+<h4 id="19515-rate-limiter-follow-up-questions">19.5.15 Rate limiter follow-up questions<a class="heading-anchor" href="#19515-rate-limiter-follow-up-questions" aria-label="Link to section">#</a></h4>
+<p><strong>Q1. Why not keep counters in each server&#x27;s memory?</strong> With 100 servers behind a round-robin LB, a client could get 100× the limit. Local counters work only for coarse protection or with sticky routing. Shared state (Redis) gives a consistent global count.</p>
+<p><strong>Q2. Token bucket vs sliding window: which for a public API?</strong> Token bucket: it allows short bursts that real clients produce (page load fires several calls) while enforcing the average rate. Use a sliding window when you want a strict &quot;N per window&quot; with no bursts.</p>
+<p><strong>Q3. How do you handle different limits for free and paid users?</strong> Rules keyed by plan, loaded from config and cached in the gateway. The middleware resolves the user&#x27;s plan from the token or API key and applies the matching rule.</p>
+<p><strong>Q4. How do you rate limit an expensive endpoint differently?</strong> Weighted cost: each call consumes more tokens (e.g., 50), plus a concurrency limit for that endpoint so slow calls cannot pile up.</p>
+<p><strong>Q5. What if the rate limiter adds too much latency?</strong> Single Lua round trip, Redis in the same zone, short timeouts, local pre-checks for hot keys, and skipping shared limits for internal trusted traffic.</p>
+<p><strong>Q6. How do you limit calls you make to a third party that allows 100 req/s, from 50 servers?</strong> Use a central token bucket in Redis that all servers draw from, or send outbound calls through a queue consumed by workers at a fixed total rate. Handle the provider&#x27;s own <code>429</code> with backoff.</p>
+<p><strong>Q7. How do you test a rate limiter?</strong> Unit tests for the algorithm with a fake clock; concurrency tests with many parallel requests to check atomicity; load tests to measure added latency; shadow mode in production.</p>
+<hr>
+<h3 id="196-video-streaming-youtube-netflix">19.6 Video Streaming (YouTube / Netflix)<a class="heading-anchor" href="#196-video-streaming-youtube-netflix" aria-label="Link to section">#</a></h3>
+<p><strong>Functional:</strong> upload video, transcode, stream at adaptive quality, search, view counts. <strong>Non-functional:</strong> smooth playback worldwide, durable storage, uploads can be slow but reliable.</p>
+<p><strong>Upload pipeline:</strong></p>
+<div class="diagram-mount" data-spec="{&quot;type&quot;: &quot;arch&quot;, &quot;title&quot;: &quot;Video Upload &amp; Transcoding Pipeline (YouTube / Netflix)&quot;, &quot;nodeW&quot;: 182, &quot;nodes&quot;: [{&quot;id&quot;: &quot;c&quot;, &quot;label&quot;: &quot;Client&quot;, &quot;sub&quot;: &quot;Resumable chunked upload&quot;, &quot;role&quot;: &quot;client&quot;, &quot;col&quot;: 0, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;raw&quot;, &quot;label&quot;: &quot;S3 (Raw Video)&quot;, &quot;sub&quot;: &quot;Pre-signed URL target&quot;, &quot;role&quot;: &quot;storage&quot;, &quot;col&quot;: 1, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;q&quot;, &quot;label&quot;: &quot;Transcoding Queue&quot;, &quot;sub&quot;: &quot;Upload event&quot;, &quot;role&quot;: &quot;queue&quot;, &quot;col&quot;: 2, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;w&quot;, &quot;label&quot;: &quot;Transcode Workers&quot;, &quot;sub&quot;: &quot;240p→4K · H.264/VP9/AV1&quot;, &quot;role&quot;: &quot;worker&quot;, &quot;col&quot;: 3, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;out&quot;, &quot;label&quot;: &quot;S3 (Processed)&quot;, &quot;sub&quot;: &quot;HLS/DASH segments + thumbs&quot;, &quot;role&quot;: &quot;storage&quot;, &quot;col&quot;: 2, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;db&quot;, &quot;label&quot;: &quot;Metadata DB&quot;, &quot;sub&quot;: &quot;status = READY&quot;, &quot;role&quot;: &quot;db&quot;, &quot;col&quot;: 3, &quot;row&quot;: 1}], &quot;edges&quot;: [{&quot;from&quot;: &quot;c&quot;, &quot;to&quot;: &quot;raw&quot;, &quot;label&quot;: &quot;chunks&quot;}, {&quot;from&quot;: &quot;raw&quot;, &quot;to&quot;: &quot;q&quot;, &quot;label&quot;: &quot;event&quot;}, {&quot;from&quot;: &quot;q&quot;, &quot;to&quot;: &quot;w&quot;}, {&quot;from&quot;: &quot;w&quot;, &quot;to&quot;: &quot;out&quot;}, {&quot;from&quot;: &quot;w&quot;, &quot;to&quot;: &quot;db&quot;, &quot;label&quot;: &quot;mark READY&quot;}], &quot;steps&quot;: [{&quot;nodes&quot;: [&quot;c&quot;, &quot;raw&quot;], &quot;edges&quot;: [0], &quot;text&quot;: &quot;Creator uploads video in resumable chunks directly to S3 via pre-signed URLs.&quot;}, {&quot;nodes&quot;: [&quot;raw&quot;, &quot;q&quot;, &quot;w&quot;], &quot;edges&quot;: [1, 2], &quot;text&quot;: &quot;Storage event triggers parallel workers to split and encode multiple resolutions and codecs.&quot;}, {&quot;nodes&quot;: [&quot;w&quot;, &quot;out&quot;, &quot;db&quot;], &quot;edges&quot;: [3, 4], &quot;text&quot;: &quot;Manifests (HLS/DASH) and thumbnails land in S3; Metadata DB flips status to READY.&quot;}]}" data-ascii="Client → resumable chunked upload via pre-signed URL → S3 (raw)
+      → event → Transcoding queue → workers (split into segments, encode in parallel:
+         240p/480p/720p/1080p/4K, codecs H.264/VP9/AV1) → S3 (processed)
+      → generate manifests (HLS .m3u8 / DASH .mpd), thumbnails
+      → metadata DB updated: status = READY"></div>
+<p>Transcoding is a DAG of tasks; split the video into chunks to parallelize.</p>
+<p><strong>Streaming:</strong></p>
+<ul>
+<li>Client fetches the manifest, then video <strong>segments</strong> (2-10 s each) from the <strong>CDN</strong>.
+</li>
+<li><strong>Adaptive bitrate (ABR):</strong> the player switches quality per segment based on bandwidth.
+</li>
+<li>Popular content pre-pushed to edge (Netflix Open Connect puts appliances inside ISPs).
+</li></ul>
+<p><strong>Other parts:</strong></p>
+<ul>
+<li>Metadata: SQL or NoSQL (video_id, title, owner, status, durations).
+</li>
+<li>Search: Elasticsearch.
+</li>
+<li>View counts: events to Kafka, aggregated in stream processing, written in batches.
+</li>
+<li>Recommendations: offline ML pipeline.
+</li></ul>
+<p><strong>Estimation note:</strong> storage dominates. 500 hours uploaded/min × multiple resolutions is petabytes per year, so use tiered storage (hot vs cold).</p>
+<hr>
+<h3 id="197-ride-sharing-uber-ola">19.7 Ride Sharing (Uber / Ola)<a class="heading-anchor" href="#197-ride-sharing-uber-ola" aria-label="Link to section">#</a></h3>
+<p><strong>Functional:</strong> rider requests ride, nearby drivers are matched, driver accepts, live location tracking, fare, payment, ratings. <strong>Non-functional:</strong> match within seconds, location updates frequent, a driver never assigned to two rides.</p>
+<p><strong>Estimation:</strong> 1M active drivers sending location every 4 s → 250k location writes/s. Mostly ephemeral data.</p>
+<p><strong>Architecture:</strong></p>
+<div class="diagram-mount" data-spec="{&quot;type&quot;: &quot;arch&quot;, &quot;title&quot;: &quot;Ride Sharing Architecture (Uber / Ola)&quot;, &quot;nodeW&quot;: 178, &quot;nodes&quot;: [{&quot;id&quot;: &quot;drv&quot;, &quot;label&quot;: &quot;Driver App&quot;, &quot;sub&quot;: &quot;GPS pings&quot;, &quot;role&quot;: &quot;client&quot;, &quot;col&quot;: 0, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;loc&quot;, &quot;label&quot;: &quot;Location Service&quot;, &quot;sub&quot;: &quot;WebSocket / HTTP&quot;, &quot;role&quot;: &quot;service&quot;, &quot;col&quot;: 1, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;geo&quot;, &quot;label&quot;: &quot;Redis GEO / Geohash&quot;, &quot;sub&quot;: &quot;In-memory driver index&quot;, &quot;role&quot;: &quot;cache&quot;, &quot;col&quot;: 2, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;rdr&quot;, &quot;label&quot;: &quot;Rider App&quot;, &quot;role&quot;: &quot;client&quot;, &quot;col&quot;: 0, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;ride&quot;, &quot;label&quot;: &quot;Ride Service&quot;, &quot;role&quot;: &quot;service&quot;, &quot;col&quot;: 1, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;match&quot;, &quot;label&quot;: &quot;Matching Service&quot;, &quot;sub&quot;: &quot;Offer, timeout, lock driver&quot;, &quot;role&quot;: &quot;worker&quot;, &quot;col&quot;: 2, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;trip&quot;, &quot;label&quot;: &quot;Trip Service&quot;, &quot;sub&quot;: &quot;State machine + WS updates&quot;, &quot;role&quot;: &quot;service&quot;, &quot;col&quot;: 3, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;k&quot;, &quot;label&quot;: &quot;Kafka&quot;, &quot;sub&quot;: &quot;Pricing, Pay, Analytics, Push&quot;, &quot;role&quot;: &quot;queue&quot;, &quot;col&quot;: 3, &quot;row&quot;: 0}], &quot;edges&quot;: [{&quot;from&quot;: &quot;drv&quot;, &quot;to&quot;: &quot;loc&quot;}, {&quot;from&quot;: &quot;loc&quot;, &quot;to&quot;: &quot;geo&quot;}, {&quot;from&quot;: &quot;rdr&quot;, &quot;to&quot;: &quot;ride&quot;}, {&quot;from&quot;: &quot;ride&quot;, &quot;to&quot;: &quot;match&quot;}, {&quot;from&quot;: &quot;match&quot;, &quot;to&quot;: &quot;geo&quot;, &quot;label&quot;: &quot;nearby&quot;}, {&quot;from&quot;: &quot;match&quot;, &quot;to&quot;: &quot;trip&quot;, &quot;label&quot;: &quot;assigned&quot;}, {&quot;from&quot;: &quot;trip&quot;, &quot;to&quot;: &quot;k&quot;}], &quot;steps&quot;: [{&quot;nodes&quot;: [&quot;drv&quot;, &quot;loc&quot;, &quot;geo&quot;], &quot;edges&quot;: [0, 1], &quot;text&quot;: &quot;Drivers stream GPS updates into an in-memory geohash / Redis GEO index.&quot;}, {&quot;nodes&quot;: [&quot;rdr&quot;, &quot;ride&quot;, &quot;match&quot;, &quot;geo&quot;], &quot;edges&quot;: [2, 3, 4], &quot;text&quot;: &quot;Matching queries nearby drivers, sends timed offers, and atomically locks the accepting driver.&quot;}, {&quot;nodes&quot;: [&quot;match&quot;, &quot;trip&quot;, &quot;k&quot;], &quot;edges&quot;: [5, 6], &quot;text&quot;: &quot;Trip Service tracks the ride state and publishes events to Kafka for pricing, payments, and analytics.&quot;}]}" data-ascii="Driver app → WebSocket/HTTP → Location Service → in-memory geo index (Redis GEO / geohash cells)
+Rider app  → Ride Service → Matching Service → query nearby available drivers
+                                            → offer to best driver (timeout, then next)
+                                            → atomic assignment (lock driver)
+           ← live updates (WebSocket) ← Trip Service (state machine)
+Trip events → Kafka → Pricing, Payments, Analytics, Notifications"></div>
+<p><strong>Deep dives:</strong></p>
+<ul>
+<li><strong>Geo index:</strong> divide the map into geohash cells. Each cell holds driver IDs. Query the rider&#x27;s cell and its 8 neighbors. Uber uses H3 hexagons.
+</li>
+<li><strong>Location writes:</strong> keep the latest location in memory (Redis), not in the primary DB. Store history asynchronously for analytics.
+</li>
+<li><strong>Driver assignment race:</strong> atomic state change <code>AVAILABLE → OFFERED → ON_TRIP</code> using a Redis lock or a conditional DB update. Offer has a timeout.
+</li>
+<li><strong>Trip state machine:</strong> REQUESTED → MATCHED → DRIVER_ARRIVING → IN_PROGRESS → COMPLETED / CANCELLED.
+</li>
+<li><strong>Surge pricing:</strong> demand/supply per cell computed by stream processing every minute.
+</li>
+<li><strong>Payments:</strong> idempotent charge after trip completion via a payment service.
+</li></ul>
+<hr>
+<h3 id="198-ticket-booking-bookmyshow">19.8 Ticket Booking (BookMyShow)<a class="heading-anchor" href="#198-ticket-booking-bookmyshow" aria-label="Link to section">#</a></h3>
+<p><strong>Functional:</strong> browse movies, shows, theatres by city; view seat map; select seats; hold for N minutes; pay; confirm ticket. <strong>Non-functional:</strong> no double booking (strong consistency for seats), handle spikes on popular releases, browsing can be eventually consistent.</p>
+<p><strong>Architecture:</strong></p>
+<div class="diagram-mount" data-spec="{&quot;type&quot;: &quot;arch&quot;, &quot;title&quot;: &quot;Ticket Booking System (BookMyShow)&quot;, &quot;nodeW&quot;: 176, &quot;nodes&quot;: [{&quot;id&quot;: &quot;c&quot;, &quot;label&quot;: &quot;Client&quot;, &quot;role&quot;: &quot;client&quot;, &quot;col&quot;: 0, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;gw&quot;, &quot;label&quot;: &quot;CDN / API Gateway&quot;, &quot;sub&quot;: &quot;Virtual waiting room&quot;, &quot;role&quot;: &quot;edge&quot;, &quot;col&quot;: 1, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;cat&quot;, &quot;label&quot;: &quot;Catalog Service&quot;, &quot;sub&quot;: &quot;Movies, shows, theatres&quot;, &quot;role&quot;: &quot;service&quot;, &quot;col&quot;: 2, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;bk&quot;, &quot;label&quot;: &quot;Booking Service&quot;, &quot;sub&quot;: &quot;Seat locks&quot;, &quot;role&quot;: &quot;service&quot;, &quot;col&quot;: 2, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;pay&quot;, &quot;label&quot;: &quot;Payment Service&quot;, &quot;sub&quot;: &quot;Idempotent PSP call&quot;, &quot;role&quot;: &quot;external&quot;, &quot;col&quot;: 2, &quot;row&quot;: 2}, {&quot;id&quot;: &quot;es&quot;, &quot;label&quot;: &quot;Replicas / Cache / ES&quot;, &quot;sub&quot;: &quot;Fast browsing&quot;, &quot;role&quot;: &quot;cache&quot;, &quot;col&quot;: 3, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;db&quot;, &quot;label&quot;: &quot;PostgreSQL + Redis&quot;, &quot;sub&quot;: &quot;show_seats + TTL hold&quot;, &quot;role&quot;: &quot;db&quot;, &quot;col&quot;: 3, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;k&quot;, &quot;label&quot;: &quot;Kafka&quot;, &quot;sub&quot;: &quot;booking_confirmed → notify&quot;, &quot;role&quot;: &quot;queue&quot;, &quot;col&quot;: 3, &quot;row&quot;: 2}], &quot;edges&quot;: [{&quot;from&quot;: &quot;c&quot;, &quot;to&quot;: &quot;gw&quot;}, {&quot;from&quot;: &quot;gw&quot;, &quot;to&quot;: &quot;cat&quot;}, {&quot;from&quot;: &quot;gw&quot;, &quot;to&quot;: &quot;bk&quot;}, {&quot;from&quot;: &quot;cat&quot;, &quot;to&quot;: &quot;es&quot;}, {&quot;from&quot;: &quot;bk&quot;, &quot;to&quot;: &quot;db&quot;}, {&quot;from&quot;: &quot;bk&quot;, &quot;to&quot;: &quot;pay&quot;}, {&quot;from&quot;: &quot;pay&quot;, &quot;to&quot;: &quot;k&quot;}], &quot;steps&quot;: [{&quot;nodes&quot;: [&quot;c&quot;, &quot;gw&quot;], &quot;edges&quot;: [0], &quot;text&quot;: &quot;Huge launches throttle traffic via a virtual waiting room before reaching APIs.&quot;}, {&quot;nodes&quot;: [&quot;gw&quot;, &quot;cat&quot;, &quot;es&quot;], &quot;edges&quot;: [1, 3], &quot;text&quot;: &quot;Browsing reads from caches, read replicas, and Elasticsearch.&quot;}, {&quot;nodes&quot;: [&quot;gw&quot;, &quot;bk&quot;, &quot;db&quot;, &quot;pay&quot;], &quot;edges&quot;: [2, 4, 5], &quot;text&quot;: &quot;Booking holds seats in Redis/PostgreSQL with TTL while running idempotent payment.&quot;}, {&quot;nodes&quot;: [&quot;pay&quot;, &quot;k&quot;], &quot;edges&quot;: [6], &quot;text&quot;: &quot;Confirmed bookings emit Kafka events for tickets, notifications, and analytics.&quot;}]}" data-ascii="Client → CDN (posters, static) → API Gateway
+   → Catalog Service (movies, theatres, shows) → read replicas + cache + Elasticsearch
+   → Booking Service → PostgreSQL (show_seats) + Redis (seat holds with TTL)
+   → Payment Service → Payment Gateway (idempotent)
+   → Kafka &quot;booking_confirmed&quot; → Notification, Analytics
+Virtual waiting room / queue for huge launches"></div>
+<p><strong>Seat hold, two options:</strong></p>
+<ol>
+<li><strong>Redis:</strong> <code>SET seat:{show}:{seat} user NX EX 300</code> for each seat. All-or-nothing via Lua script. Fast. Final booking still written to the DB.
+</li>
+<li><strong>DB conditional update:</strong>
+</li></ol>
+<p>``<code>sql UPDATE show_seats SET status=&#x27;HELD&#x27;, held_by=?, hold_expiry=now()+interval &#x27;5 min&#x27; WHERE show_id=? AND seat_id IN (...) AND (status=&#x27;AVAILABLE&#x27; OR hold_expiry &lt; now()); -- succeed only if affected rows == number of seats requested, else rollback </code>``</p>
+<p><strong>Confirm:</strong> after payment success (with idempotency key), update <code>HELD → BOOKED</code> where <code>held_by = user AND hold_expiry &gt; now()</code>. If the hold expired, refund.</p>
+<p><strong>Deep dives:</strong> waiting room for flash traffic, seat map cached and refreshed frequently, payment callbacks idempotent, reconciliation job between payments and bookings.</p>
+<hr>
+<h3 id="199-typeahead-autocomplete">19.9 Typeahead / Autocomplete<a class="heading-anchor" href="#199-typeahead-autocomplete" aria-label="Link to section">#</a></h3>
+<p><strong>Functional:</strong> as the user types, return top 5-10 suggestions for the prefix. <strong>Non-functional:</strong> &lt;100 ms end to end, high QPS (every keystroke).</p>
+<p><strong>Design:</strong></p>
+<ul>
+<li><strong>Trie</strong> where each node stores the precomputed top-K completions for that prefix. Lookup is O(prefix length).
+</li>
+<li><strong>Data collection:</strong> search logs → Kafka → aggregation job (hourly/daily) computes frequencies → builds a new trie → workers load it (blue-green swap).
+</li>
+<li><strong>Serving:</strong> trie in memory on serving nodes, sharded by prefix range if large. Results cached in Redis and at CDN/browser for common prefixes.
+</li>
+<li><strong>Client:</strong> debounce keystrokes (e.g., 100 ms), cache results locally.
+</li>
+<li><strong>Freshness/trending:</strong> separate small real-time layer for trending terms merged with the base trie.
+</li>
+<li><strong>Filtering:</strong> remove offensive terms before building.
+</li></ul>
+<hr>
+<h3 id="1910-web-crawler">19.10 Web Crawler<a class="heading-anchor" href="#1910-web-crawler" aria-label="Link to section">#</a></h3>
+<p><strong>Functional:</strong> crawl billions of pages starting from seed URLs, store content, respect robots.txt, recrawl for freshness. <strong>Non-functional:</strong> scalable, polite (do not overload any site), robust to bad pages, deduplication.</p>
+<p><strong>Architecture:</strong></p>
+<div class="diagram-mount" data-spec="{&quot;type&quot;: &quot;arch&quot;, &quot;title&quot;: &quot;Web Crawler Architecture&quot;, &quot;nodeW&quot;: 176, &quot;nodes&quot;: [{&quot;id&quot;: &quot;seed&quot;, &quot;label&quot;: &quot;Seed URLs&quot;, &quot;role&quot;: &quot;client&quot;, &quot;col&quot;: 0, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;fr&quot;, &quot;label&quot;: &quot;URL Frontier&quot;, &quot;sub&quot;: &quot;Priority + per-host queues&quot;, &quot;role&quot;: &quot;queue&quot;, &quot;col&quot;: 1, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;ft&quot;, &quot;label&quot;: &quot;Fetchers&quot;, &quot;sub&quot;: &quot;DNS/robots cache, politeness&quot;, &quot;role&quot;: &quot;worker&quot;, &quot;col&quot;: 2, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;s3&quot;, &quot;label&quot;: &quot;Content Store (S3)&quot;, &quot;sub&quot;: &quot;Raw pages &amp; links&quot;, &quot;role&quot;: &quot;storage&quot;, &quot;col&quot;: 3, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;ded&quot;, &quot;label&quot;: &quot;Content Dedupe&quot;, &quot;sub&quot;: &quot;Hash / SimHash&quot;, &quot;role&quot;: &quot;worker&quot;, &quot;col&quot;: 3, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;ext&quot;, &quot;label&quot;: &quot;Link Extractor&quot;, &quot;sub&quot;: &quot;Parse &amp; URL filter&quot;, &quot;role&quot;: &quot;service&quot;, &quot;col&quot;: 2, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;seen&quot;, &quot;label&quot;: &quot;Seen URL Filter&quot;, &quot;sub&quot;: &quot;Bloom filter + DB&quot;, &quot;role&quot;: &quot;cache&quot;, &quot;col&quot;: 1, &quot;row&quot;: 1}], &quot;edges&quot;: [{&quot;from&quot;: &quot;seed&quot;, &quot;to&quot;: &quot;fr&quot;}, {&quot;from&quot;: &quot;fr&quot;, &quot;to&quot;: &quot;ft&quot;}, {&quot;from&quot;: &quot;ft&quot;, &quot;to&quot;: &quot;s3&quot;}, {&quot;from&quot;: &quot;s3&quot;, &quot;to&quot;: &quot;ded&quot;}, {&quot;from&quot;: &quot;ded&quot;, &quot;to&quot;: &quot;ext&quot;}, {&quot;from&quot;: &quot;ext&quot;, &quot;to&quot;: &quot;seen&quot;}, {&quot;from&quot;: &quot;seen&quot;, &quot;to&quot;: &quot;fr&quot;, &quot;label&quot;: &quot;new URLs&quot;}], &quot;steps&quot;: [{&quot;nodes&quot;: [&quot;seed&quot;, &quot;fr&quot;, &quot;ft&quot;], &quot;edges&quot;: [0, 1], &quot;text&quot;: &quot;Frontier schedules URLs politely per host to avoid overloading target sites.&quot;}, {&quot;nodes&quot;: [&quot;ft&quot;, &quot;s3&quot;, &quot;ded&quot;], &quot;edges&quot;: [2, 3], &quot;text&quot;: &quot;Downloaded pages go to S3 and are deduplicated using hashes/SimHash.&quot;}, {&quot;nodes&quot;: [&quot;ded&quot;, &quot;ext&quot;, &quot;seen&quot;, &quot;fr&quot;], &quot;edges&quot;: [4, 5, 6], &quot;text&quot;: &quot;Extracted links pass a Bloom filter check before unseen URLs loop back into the frontier.&quot;}]}" data-ascii="Seed URLs → URL Frontier (priority + per-host queues)
+   → Fetchers (DNS cache, robots.txt cache, rate limit per host)
+   → Content store (S3) + parsed links
+   → Content dedupe (hash / SimHash) → Link extractor → URL filter
+   → &quot;Seen URL&quot; check (Bloom filter + DB) → back to Frontier"></div>
+<p><strong>Deep dives:</strong></p>
+<ul>
+<li><strong>Politeness:</strong> one queue per host, one worker per host at a time, delay between requests.
+</li>
+<li><strong>Priority:</strong> PageRank-like score, freshness needs.
+</li>
+<li><strong>Dedupe URLs:</strong> normalize URLs, Bloom filter for seen check.
+</li>
+<li><strong>Dedupe content:</strong> checksums or SimHash for near-duplicates.
+</li>
+<li><strong>Traps:</strong> limit depth and URL length, detect infinite calendars.
+</li>
+<li><strong>Scale:</strong> partition the frontier by host hash across machines.
+</li></ul>
+<hr>
+<h3 id="1911-payment-system-full-deep-dive">19.11 Payment System (full deep dive)<a class="heading-anchor" href="#1911-payment-system-full-deep-dive" aria-label="Link to section">#</a></h3>
+<p><strong>Functional:</strong> accept payments (cards, UPI, net banking, wallets) for orders, refunds (full/partial), wallet balance and transfers, payment status for merchants (API + webhooks), transaction history, payouts to merchants. <strong>Non-functional:</strong> <strong>no double charge and no lost money</strong> (correctness over availability), strong consistency for balances, full auditability, high availability for accepting payments, PCI DSS compliance, low latency for authorization (~1-3 s end to end is normal because banks are involved).</p>
+<h4 id="19111-the-payments-world-in-one-picture">19.11.1 The payments world in one picture<a class="heading-anchor" href="#19111-the-payments-world-in-one-picture" aria-label="Link to section">#</a></h4>
+<div class="diagram-mount" data-spec="{&quot;type&quot;: &quot;arch&quot;, &quot;title&quot;: &quot;Payment Rails: Card &amp; UPI Flow&quot;, &quot;nodeW&quot;: 176, &quot;nodes&quot;: [{&quot;id&quot;: &quot;c&quot;, &quot;label&quot;: &quot;Customer&quot;, &quot;role&quot;: &quot;client&quot;, &quot;col&quot;: 0, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;m&quot;, &quot;label&quot;: &quot;Merchant App&quot;, &quot;role&quot;: &quot;client&quot;, &quot;col&quot;: 1, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;ps&quot;, &quot;label&quot;: &quot;Payment Service&quot;, &quot;sub&quot;: &quot;Gateway / Aggregator&quot;, &quot;role&quot;: &quot;service&quot;, &quot;col&quot;: 2, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;psp1&quot;, &quot;label&quot;: &quot;PSP / Acquirer Bank&quot;, &quot;sub&quot;: &quot;Card rail&quot;, &quot;role&quot;: &quot;external&quot;, &quot;col&quot;: 3, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;net&quot;, &quot;label&quot;: &quot;Card Network&quot;, &quot;sub&quot;: &quot;Visa / Mastercard / RuPay&quot;, &quot;role&quot;: &quot;external&quot;, &quot;col&quot;: 4, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;iss&quot;, &quot;label&quot;: &quot;Issuer Bank&quot;, &quot;sub&quot;: &quot;Customer&#x27;s bank&quot;, &quot;role&quot;: &quot;db&quot;, &quot;col&quot;: 4, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;psp2&quot;, &quot;label&quot;: &quot;UPI PSP Bank&quot;, &quot;sub&quot;: &quot;UPI rail&quot;, &quot;role&quot;: &quot;external&quot;, &quot;col&quot;: 3, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;npci&quot;, &quot;label&quot;: &quot;NPCI&quot;, &quot;sub&quot;: &quot;Approves in UPI app&quot;, &quot;role&quot;: &quot;edge&quot;, &quot;col&quot;: 2, &quot;row&quot;: 1}], &quot;edges&quot;: [{&quot;from&quot;: &quot;c&quot;, &quot;to&quot;: &quot;m&quot;}, {&quot;from&quot;: &quot;m&quot;, &quot;to&quot;: &quot;ps&quot;}, {&quot;from&quot;: &quot;ps&quot;, &quot;to&quot;: &quot;psp1&quot;, &quot;label&quot;: &quot;Card&quot;}, {&quot;from&quot;: &quot;psp1&quot;, &quot;to&quot;: &quot;net&quot;}, {&quot;from&quot;: &quot;net&quot;, &quot;to&quot;: &quot;iss&quot;}, {&quot;from&quot;: &quot;ps&quot;, &quot;to&quot;: &quot;psp2&quot;, &quot;label&quot;: &quot;UPI&quot;}, {&quot;from&quot;: &quot;psp2&quot;, &quot;to&quot;: &quot;npci&quot;}, {&quot;from&quot;: &quot;npci&quot;, &quot;to&quot;: &quot;iss&quot;}], &quot;notes&quot;: [&quot;Actual money settlement (T+1 / T+2) and merchant payouts happen later in batch.&quot;], &quot;steps&quot;: [{&quot;nodes&quot;: [&quot;c&quot;, &quot;m&quot;, &quot;ps&quot;], &quot;edges&quot;: [0, 1], &quot;text&quot;: &quot;Customer pays in the merchant app, which calls your payment gateway/aggregator.&quot;}, {&quot;nodes&quot;: [&quot;ps&quot;, &quot;psp1&quot;, &quot;net&quot;, &quot;iss&quot;], &quot;edges&quot;: [2, 3, 4], &quot;text&quot;: &quot;Card flow routes through acquirer → card network → customer&#x27;s issuing bank.&quot;}, {&quot;nodes&quot;: [&quot;ps&quot;, &quot;psp2&quot;, &quot;npci&quot;, &quot;iss&quot;], &quot;edges&quot;: [5, 6, 7], &quot;text&quot;: &quot;UPI flow routes through the PSP bank → NPCI → customer&#x27;s bank after app approval.&quot;}]}" data-ascii="Customer → Merchant app → Your Payment Service (payment gateway / aggregator)
+                                │
+                                ├─▶ PSP / acquirer bank ─▶ Card network (Visa/Mastercard/RuPay) ─▶ Issuer bank (customer&#x27;s bank)
+                                └─▶ UPI: PSP bank ─▶ NPCI ─▶ customer&#x27;s bank (customer approves in their UPI app)
+Money movement later: settlement (T+1 / T+2) from acquirer to merchant account; payouts."></div>
+<ul>
+<li><strong>Authorization:</strong> issuer approves and blocks the amount.
+</li>
+<li><strong>Capture:</strong> merchant confirms the charge (immediately or later, e.g., when shipping).
+</li>
+<li><strong>Settlement:</strong> actual money moves between banks in batches; <strong>reconciliation</strong> verifies it.
+</li>
+<li><strong>Refund:</strong> money back after capture. <strong>Void:</strong> cancel before capture. <strong>Chargeback:</strong> customer disputes with their bank.
+</li></ul>
+<h4 id="19112-estimation">19.11.2 Estimation<a class="heading-anchor" href="#19112-estimation" aria-label="Link to section">#</a></h4>
+<ul>
+<li>10M payments/day → ~120/s average, peak ~1,000/s (sales, festivals). Not huge QPS; the challenge is <strong>correctness</strong> and <strong>external dependency failures</strong>.
+</li>
+<li>Ledger entries: ~4-6 per payment (customer, merchant, fees, taxes) → ~50M rows/day.
+</li></ul>
+<h4 id="19113-apis">19.11.3 APIs<a class="heading-anchor" href="#19113-apis" aria-label="Link to section">#</a></h4>
+<div class="schema-card"><div class="code-header"><span class="code-lang">HTTP / API Example</span><button class="copy-btn" type="button">Copy</button></div><pre><code>POST /v1/payments                     Idempotency-Key: &lt;uuid&gt;
+  { &quot;orderId&quot;: &quot;o-77&quot;, &quot;amount&quot;: 49900, &quot;currency&quot;: &quot;INR&quot;, &quot;method&quot;: &quot;UPI&quot;, &quot;customer&quot;: {...} }
+  → 201 { &quot;paymentId&quot;: &quot;pay_123&quot;, &quot;status&quot;: &quot;REQUIRES_ACTION&quot;, &quot;nextAction&quot;: { &quot;upiIntentUrl&quot;: &quot;...&quot; } }
+
+GET  /v1/payments/pay_123             → current status
+POST /v1/payments/pay_123/capture     Idempotency-Key: ...
+POST /v1/refunds                      Idempotency-Key: ...  { &quot;paymentId&quot;: &quot;pay_123&quot;, &quot;amount&quot;: 10000 }
+Webhooks to merchant: payment.succeeded, payment.failed, refund.processed (signed, retried)</code></pre></div>
+<h4 id="19114-payment-state-machine">19.11.4 Payment state machine<a class="heading-anchor" href="#19114-payment-state-machine" aria-label="Link to section">#</a></h4>
+<div class="diagram-mount" data-spec="{&quot;type&quot;: &quot;state&quot;, &quot;title&quot;: &quot;Payment Lifecycle State Machine&quot;, &quot;nodeW&quot;: 144, &quot;colGap&quot;: 34, &quot;rowGap&quot;: 46, &quot;nodes&quot;: [{&quot;id&quot;: &quot;cr&quot;, &quot;label&quot;: &quot;CREATED&quot;, &quot;role&quot;: &quot;state&quot;, &quot;col&quot;: 0, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;pr&quot;, &quot;label&quot;: &quot;PROCESSING&quot;, &quot;role&quot;: &quot;service&quot;, &quot;col&quot;: 1, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;ra&quot;, &quot;label&quot;: &quot;REQUIRES_ACTION&quot;, &quot;sub&quot;: &quot;OTP / UPI&quot;, &quot;role&quot;: &quot;queue&quot;, &quot;col&quot;: 2, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;au&quot;, &quot;label&quot;: &quot;AUTHORIZED&quot;, &quot;role&quot;: &quot;edge&quot;, &quot;col&quot;: 3, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;ca&quot;, &quot;label&quot;: &quot;CAPTURED&quot;, &quot;role&quot;: &quot;worker&quot;, &quot;col&quot;: 4, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;se&quot;, &quot;label&quot;: &quot;SETTLED&quot;, &quot;role&quot;: &quot;db&quot;, &quot;col&quot;: 5, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;fa&quot;, &quot;label&quot;: &quot;FAILED&quot;, &quot;role&quot;: &quot;cache&quot;, &quot;col&quot;: 1, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;vo&quot;, &quot;label&quot;: &quot;VOIDED&quot;, &quot;role&quot;: &quot;external&quot;, &quot;col&quot;: 3, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;re&quot;, &quot;label&quot;: &quot;REFUNDED&quot;, &quot;sub&quot;: &quot;Full / partial&quot;, &quot;role&quot;: &quot;storage&quot;, &quot;col&quot;: 4, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;un&quot;, &quot;label&quot;: &quot;UNKNOWN&quot;, &quot;sub&quot;: &quot;Timeout → poll/reconcile&quot;, &quot;role&quot;: &quot;queue&quot;, &quot;col&quot;: 0, &quot;row&quot;: 1}], &quot;edges&quot;: [{&quot;from&quot;: &quot;cr&quot;, &quot;to&quot;: &quot;pr&quot;}, {&quot;from&quot;: &quot;pr&quot;, &quot;to&quot;: &quot;ra&quot;}, {&quot;from&quot;: &quot;ra&quot;, &quot;to&quot;: &quot;au&quot;}, {&quot;from&quot;: &quot;au&quot;, &quot;to&quot;: &quot;ca&quot;}, {&quot;from&quot;: &quot;ca&quot;, &quot;to&quot;: &quot;se&quot;}, {&quot;from&quot;: &quot;pr&quot;, &quot;to&quot;: &quot;fa&quot;}, {&quot;from&quot;: &quot;ra&quot;, &quot;to&quot;: &quot;fa&quot;}, {&quot;from&quot;: &quot;au&quot;, &quot;to&quot;: &quot;vo&quot;}, {&quot;from&quot;: &quot;ca&quot;, &quot;to&quot;: &quot;re&quot;}, {&quot;from&quot;: &quot;pr&quot;, &quot;to&quot;: &quot;un&quot;, &quot;dashed&quot;: true, &quot;label&quot;: &quot;timeout&quot;}], &quot;steps&quot;: [{&quot;nodes&quot;: [&quot;cr&quot;, &quot;pr&quot;, &quot;ra&quot;], &quot;edges&quot;: [0, 1], &quot;text&quot;: &quot;Payment starts CREATED, moves to PROCESSING, and waits for OTP/UPI if required.&quot;}, {&quot;nodes&quot;: [&quot;au&quot;, &quot;ca&quot;, &quot;se&quot;], &quot;edges&quot;: [2, 3, 4], &quot;text&quot;: &quot;Happy path: AUTHORIZED → CAPTURED → SETTLED in the merchant bank account.&quot;}, {&quot;nodes&quot;: [&quot;fa&quot;, &quot;vo&quot;, &quot;re&quot;], &quot;edges&quot;: [5, 6, 7, 8], &quot;text&quot;: &quot;Failure exits: FAILED on decline, VOIDED before capture, REFUNDED after capture.&quot;}, {&quot;nodes&quot;: [&quot;un&quot;], &quot;edges&quot;: [9], &quot;text&quot;: &quot;Network timeouts enter UNKNOWN and must be resolved by polling, webhook, or reconciliation.&quot;}]}" data-ascii="CREATED → PROCESSING → REQUIRES_ACTION (OTP / UPI approval) → AUTHORIZED → CAPTURED → SETTLED
+             │                │                                 │            │
+             └──▶ FAILED ◀────┘                                 └─▶ VOIDED   └─▶ REFUNDED / PARTIALLY_REFUNDED
+UNKNOWN (timeout talking to the PSP) → resolved by status polling / webhook / reconciliation"></div>
+<ul>
+<li>State transitions are validated (e.g., cannot refund a FAILED payment) and stored with timestamps (audit trail).
+</li>
+<li>Use optimistic locking (<code>version</code> column) or conditional updates: <code>UPDATE payments SET status=&#x27;CAPTURED&#x27; WHERE id=? AND status=&#x27;AUTHORIZED&#x27;</code>.
+</li></ul>
+<h4 id="19115-data-model">19.11.5 Data model<a class="heading-anchor" href="#19115-data-model" aria-label="Link to section">#</a></h4>
+<div class="schema-card"><div class="code-header"><span class="code-lang">Schema / Data Layout</span><button class="copy-btn" type="button">Copy</button></div><pre><code>payments:        payment_id, merchant_id, order_id, amount, currency, method, status, psp, psp_reference,
+                 idempotency_key (UNIQUE per merchant), created_at, updated_at, version
+payment_events:  payment_id, from_status, to_status, reason, raw_psp_response_ref, created_at   (append-only)
+refunds:         refund_id, payment_id, amount, status, idempotency_key, ...
+ledger_entries:  entry_id, txn_id, account_id, direction (DEBIT/CREDIT), amount, currency, created_at   (append-only)
+accounts:        account_id, owner (customer/merchant/fees/psp_clearing), currency, balance (derived/cached), version
+idempotency:     merchant_id + key → request_hash, response, status, expires_at
+outbox:          event_id, aggregate_id, type, payload, published_at</code></pre></div>
+<p>Relational DB (PostgreSQL/MySQL) with ACID transactions, synchronous replication to a standby, point-in-time recovery.</p>
+<h4 id="19116-double-entry-ledger">19.11.6 Double-entry ledger<a class="heading-anchor" href="#19116-double-entry-ledger" aria-label="Link to section">#</a></h4>
+<p>Every money movement is recorded as balanced debits and credits; the sum of all entries for a transaction is zero.</p>
+<p>Customer pays ₹499 for an order; platform fee is ₹10:</p>
+<div class="table-wrap"><table><thead><tr><th>txn_id</th><th>account</th><th>debit</th><th>credit</th></tr></thead><tbody><tr><td>t1</td><td>psp_clearing (money coming from the bank)</td><td>499</td><td></td></tr><tr><td>t1</td><td>merchant_payable</td><td></td><td>489</td></tr><tr><td>t1</td><td>platform_fee_revenue</td><td></td><td>10</td></tr></tbody></table></div>
+<p>Refund of ₹100:</p>
+<div class="table-wrap"><table><thead><tr><th>txn_id</th><th>account</th><th>debit</th><th>credit</th></tr></thead><tbody><tr><td>t2</td><td>merchant_payable</td><td>100</td><td></td></tr><tr><td>t2</td><td>psp_clearing</td><td></td><td>100</td></tr></tbody></table></div>
+<ul>
+<li>Entries are <strong>append-only</strong>; mistakes are fixed with new reversing entries, never by editing rows.
+</li>
+<li>Balances = sum of entries (cached in <code>accounts.balance</code>, updated in the same transaction).
+</li>
+<li>Easy to audit and reconcile; invariants are checkable (&quot;every txn sums to zero&quot;).
+</li></ul>
+<h4 id="19117-idempotency-end-to-end">19.11.7 Idempotency end to end<a class="heading-anchor" href="#19117-idempotency-end-to-end" aria-label="Link to section">#</a></h4>
+<ol>
+<li>Merchant sends <code>Idempotency-Key</code>. Store <code>(merchant_id, key)</code> with a hash of the request <strong>before</strong> processing (unique constraint).
+</li>
+<li>Same key + same request → return the stored response. Same key + different request → <code>422</code> error.
+</li>
+<li>Same key while the first request is still processing → <code>409</code> (or wait).
+</li>
+<li>Pass our <code>payment_id</code> as the idempotency/reference ID to the PSP so <strong>their</strong> retries do not double-charge either.
+</li>
+<li>Webhook handlers dedupe by PSP event ID.
+</li></ol>
+<h4 id="19118-the-hardest-part-timeouts-and-unknown-states">19.11.8 The hardest part: timeouts and unknown states<a class="heading-anchor" href="#19118-the-hardest-part-timeouts-and-unknown-states" aria-label="Link to section">#</a></h4>
+<p>The PSP call times out. Did the customer get charged? <strong>You do not know.</strong></p>
+<ul>
+<li>Never blindly retry a charge with a new reference.
+</li>
+<li>Mark the payment <code>UNKNOWN</code>, then resolve it by:
+<ol>
+<li>Retrying with the <strong>same</strong> reference ID (PSP dedupes), or
+</li>
+<li>Calling the PSP&#x27;s <strong>status API</strong> with backoff, or
+</li>
+<li>Waiting for the PSP <strong>webhook</strong>, and finally
+</li>
+<li>The <strong>reconciliation</strong> job, which compares the PSP&#x27;s settlement file with your records.
+</li></ol>
+</li>
+<li>Show the user &quot;payment processing&quot; instead of &quot;failed&quot; while unknown.
+</li></ul>
+<h4 id="19119-architecture">19.11.9 Architecture<a class="heading-anchor" href="#19119-architecture" aria-label="Link to section">#</a></h4>
+<div class="diagram-mount" data-spec="{&quot;type&quot;: &quot;arch&quot;, &quot;title&quot;: &quot;Payment System (Full Deep Dive)&quot;, &quot;nodeW&quot;: 174, &quot;colGap&quot;: 64, &quot;rowGap&quot;: 54, &quot;nodes&quot;: [{&quot;id&quot;: &quot;m&quot;, &quot;label&quot;: &quot;Merchant / App&quot;, &quot;role&quot;: &quot;client&quot;, &quot;col&quot;: 0, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;gw&quot;, &quot;label&quot;: &quot;API Gateway&quot;, &quot;sub&quot;: &quot;Auth + rate limit&quot;, &quot;role&quot;: &quot;edge&quot;, &quot;col&quot;: 1, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;api&quot;, &quot;label&quot;: &quot;Payment API&quot;, &quot;sub&quot;: &quot;Idempotency check&quot;, &quot;role&quot;: &quot;service&quot;, &quot;col&quot;: 2, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;risk&quot;, &quot;label&quot;: &quot;Risk / Fraud Service&quot;, &quot;sub&quot;: &quot;Rules + ML score&quot;, &quot;role&quot;: &quot;worker&quot;, &quot;col&quot;: 3, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;v&quot;, &quot;label&quot;: &quot;Token Vault (PCI)&quot;, &quot;sub&quot;: &quot;Isolated card tokens&quot;, &quot;role&quot;: &quot;cache&quot;, &quot;col&quot;: 2, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;orch&quot;, &quot;label&quot;: &quot;Orchestrator&quot;, &quot;sub&quot;: &quot;State machine + smart routing&quot;, &quot;role&quot;: &quot;service&quot;, &quot;col&quot;: 3, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;psp&quot;, &quot;label&quot;: &quot;PSP Adapters&quot;, &quot;sub&quot;: &quot;Timeout, CB, failover&quot;, &quot;role&quot;: &quot;external&quot;, &quot;col&quot;: 4, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;wh&quot;, &quot;label&quot;: &quot;Webhook Service&quot;, &quot;sub&quot;: &quot;Signed + retried&quot;, &quot;role&quot;: &quot;worker&quot;, &quot;col&quot;: 0, &quot;row&quot;: 2}, {&quot;id&quot;: &quot;k&quot;, &quot;label&quot;: &quot;Outbox → Kafka&quot;, &quot;sub&quot;: &quot;payment.* events&quot;, &quot;role&quot;: &quot;queue&quot;, &quot;col&quot;: 1, &quot;row&quot;: 2}, {&quot;id&quot;: &quot;led&quot;, &quot;label&quot;: &quot;Ledger Service&quot;, &quot;sub&quot;: &quot;Double-entry, ACID&quot;, &quot;role&quot;: &quot;db&quot;, &quot;col&quot;: 2, &quot;row&quot;: 2}, {&quot;id&quot;: &quot;rec&quot;, &quot;label&quot;: &quot;Reconciliation &amp; Payouts&quot;, &quot;sub&quot;: &quot;Daily bank files vs ledger&quot;, &quot;role&quot;: &quot;storage&quot;, &quot;col&quot;: 3, &quot;row&quot;: 2}], &quot;edges&quot;: [{&quot;from&quot;: &quot;m&quot;, &quot;to&quot;: &quot;gw&quot;}, {&quot;from&quot;: &quot;gw&quot;, &quot;to&quot;: &quot;api&quot;}, {&quot;from&quot;: &quot;api&quot;, &quot;to&quot;: &quot;risk&quot;}, {&quot;from&quot;: &quot;risk&quot;, &quot;to&quot;: &quot;orch&quot;}, {&quot;from&quot;: &quot;orch&quot;, &quot;to&quot;: &quot;psp&quot;}, {&quot;from&quot;: &quot;orch&quot;, &quot;to&quot;: &quot;led&quot;}, {&quot;from&quot;: &quot;led&quot;, &quot;to&quot;: &quot;k&quot;}, {&quot;from&quot;: &quot;k&quot;, &quot;to&quot;: &quot;wh&quot;}, {&quot;from&quot;: &quot;api&quot;, &quot;to&quot;: &quot;v&quot;, &quot;dashed&quot;: true, &quot;label&quot;: &quot;token&quot;}, {&quot;from&quot;: &quot;led&quot;, &quot;to&quot;: &quot;rec&quot;, &quot;dashed&quot;: true}], &quot;steps&quot;: [{&quot;nodes&quot;: [&quot;m&quot;, &quot;gw&quot;, &quot;api&quot;, &quot;v&quot;], &quot;edges&quot;: [0, 1, 8], &quot;text&quot;: &quot;Requests pass auth and idempotency checks; raw card data stays isolated inside the PCI token vault.&quot;}, {&quot;nodes&quot;: [&quot;api&quot;, &quot;risk&quot;, &quot;orch&quot;, &quot;psp&quot;], &quot;edges&quot;: [2, 3, 4], &quot;text&quot;: &quot;Fraud scoring runs before the orchestrator smart-routes to healthy PSP adapters with failover.&quot;}, {&quot;nodes&quot;: [&quot;orch&quot;, &quot;led&quot;, &quot;k&quot;, &quot;wh&quot;], &quot;edges&quot;: [5, 6, 7], &quot;text&quot;: &quot;Double-entry ledger records money atomically and emits outbox events to Kafka for signed webhooks.&quot;}, {&quot;nodes&quot;: [&quot;rec&quot;, &quot;led&quot;], &quot;edges&quot;: [9], &quot;text&quot;: &quot;Daily reconciliation compares bank/PSP settlement files against the ledger to catch mismatches.&quot;}]}" data-ascii="Merchant/App → API Gateway (auth, rate limit) → Payment API
+   → Idempotency check (DB/Redis)                    
+   → Risk/Fraud service (rules + ML score: velocity, device, geo, amount)
+   → Payment orchestrator (state machine; chooses PSP by method, cost, health = smart routing)
+        → PSP adapters (timeouts, retries with same reference, circuit breakers, failover to backup PSP)
+   → Ledger service (double-entry, ACID)
+   → Outbox → Kafka: payment.* events → Webhook service (signed, retried) → merchants
+                                       → Notifications, analytics, order service
+Card data: Tokenization vault (PCI scope isolated) → tokens used everywhere else
+Batch: Reconciliation jobs (daily PSP/bank files vs ledger), Settlement &amp; payouts service"></div>
+<h4 id="191110-wallet-design-notes">19.11.10 Wallet design notes<a class="heading-anchor" href="#191110-wallet-design-notes" aria-label="Link to section">#</a></h4>
+<ul>
+<li>Balance updates in one DB transaction with ledger entries: <code>UPDATE accounts SET balance = balance - 500 WHERE id = A AND balance &gt;= 500</code> (check affected rows), plus ledger rows.
+</li>
+<li>Wallet-to-wallet transfer on the same DB shard: one transaction. Across shards: TCC or saga (see 7.5.4).
+</li>
+<li>Hot wallets (a merchant receiving thousands of payments/s): split into sub-accounts and aggregate, or batch credits.
+</li>
+<li>Regulatory limits (KYC tiers, max balance) checked before transactions.
+</li></ul>
+<h4 id="191111-reconciliation">19.11.11 Reconciliation<a class="heading-anchor" href="#191111-reconciliation" aria-label="Link to section">#</a></h4>
+<ul>
+<li>Daily (or more frequent) jobs compare three sources: <strong>internal ledger</strong>, <strong>PSP reports</strong>, and <strong>bank settlement statements</strong>.
+</li>
+<li>Mismatch types: missing on our side (webhook lost), missing on PSP side, amount mismatch, status mismatch (we say failed, bank says success).
+</li>
+<li>Auto-fix known patterns (mark as succeeded and notify the merchant), queue the rest for the finance ops team.
+</li>
+<li>This is the safety net that guarantees correctness even when distributed parts fail.
+</li></ul>
+<h4 id="191112-security-and-compliance">19.11.12 Security and compliance<a class="heading-anchor" href="#191112-security-and-compliance" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>PCI DSS:</strong> card numbers only in an isolated, audited vault; everything else uses tokens. Never store CVV.
+</li>
+<li>Encryption at rest and in transit, HSM/KMS for keys, strict access control and audit logs.
+</li>
+<li>3-D Secure / OTP for cards; UPI approval happens in the customer&#x27;s app.
+</li>
+<li>Fraud checks before authorization; velocity limits per card/device/user.
+</li></ul>
+<h4 id="191113-failure-handling-summary">19.11.13 Failure handling summary<a class="heading-anchor" href="#191113-failure-handling-summary" aria-label="Link to section">#</a></h4>
+<div class="table-wrap"><table><thead><tr><th>Failure</th><th>Handling</th></tr></thead><tbody><tr><td>Client retries the API</td><td>Idempotency key returns the original result</td></tr><tr><td>PSP timeout</td><td>UNKNOWN state, status polling, webhook, reconciliation; same reference on retry</td></tr><tr><td>PSP outage</td><td>Circuit breaker, route to backup PSP (smart routing)</td></tr><tr><td>Our service crashes mid-flow</td><td>State machine + outbox; resume from persisted state; idempotent steps</td></tr><tr><td>Webhook to merchant fails</td><td>Retries with backoff for days, DLQ, merchant can query status API</td></tr><tr><td>DB primary fails</td><td>Synchronous standby promoted; no committed transaction lost</td></tr><tr><td>Duplicate webhooks from PSP</td><td>Dedupe by PSP event ID</td></tr></tbody></table></div>
+<h4 id="191114-follow-up-questions">19.11.14 Follow-up questions<a class="heading-anchor" href="#191114-follow-up-questions" aria-label="Link to section">#</a></h4>
+<p><strong>Q1. How do you guarantee a customer is never charged twice?</strong> Idempotency keys at our API, unique constraints, a single state machine per payment, the same reference ID for any retry to the PSP, deduped webhooks, and reconciliation as a final check.</p>
+<p><strong>Q2. Why a double-entry ledger instead of a balance column?</strong> It gives an immutable audit trail, makes errors detectable (entries must balance), supports reconciliation, and allows recomputing balances. A balance column alone can drift without explanation.</p>
+<p><strong>Q3. Strong consistency or availability for payments?</strong> Consistency for money movement: reject or delay rather than risk wrong balances. Availability is improved with redundancy, multiple PSPs, and async processing around (not inside) the ledger.</p>
+<p><strong>Q4. How do you handle a refund when the merchant&#x27;s balance is insufficient?</strong> Policy decision: allow negative merchant balances recovered from future settlements, or reject and escalate. Either way, record ledger entries and notify.</p>
+<p><strong>Q5. How would you design UPI collect / intent flow?</strong> Create a payment in REQUIRES_ACTION, return the UPI intent/QR, the customer approves in their UPI app, NPCI/PSP sends a callback, we transition to SUCCEEDED/FAILED; poll the PSP status API if no callback arrives within the timeout; expire stale requests.</p>
+<hr>
+<h3 id="1912-distributed-key-value-store-dynamo-style">19.12 Distributed Key-Value Store (Dynamo-style)<a class="heading-anchor" href="#1912-distributed-key-value-store-dynamo-style" aria-label="Link to section">#</a></h3>
+<p><strong>Functional:</strong> <code>put(key, value)</code>, <code>get(key)</code>. <strong>Non-functional:</strong> horizontally scalable, highly available, tunable consistency.</p>
+<p><strong>Design:</strong></p>
+<ul>
+<li><strong>Partitioning:</strong> consistent hashing with virtual nodes.
+</li>
+<li><strong>Replication:</strong> each key stored on N successor nodes on the ring.
+</li>
+<li><strong>Consistency:</strong> quorum (W + R &gt; N for strong-ish reads), tunable per request.
+</li>
+<li><strong>Conflict resolution:</strong> vector clocks or last-write-wins.
+</li>
+<li><strong>Failure handling:</strong> sloppy quorum and <strong>hinted handoff</strong> (another node holds writes for a down node and forwards later); <strong>anti-entropy</strong> with Merkle trees to sync replicas; <strong>read repair</strong>.
+</li>
+<li><strong>Membership:</strong> gossip protocol.
+</li>
+<li><strong>Storage engine:</strong> LSM tree (memtable + SSTables + compaction), commit log, Bloom filters.
+</li></ul>
+<hr>
+          <footer class="chapter-footer">
+            <div class="complete-row">
+              <span>Finished revising this chapter? Track your progress across the guide.</span>
+              <button class="complete-btn" id="complete-chapter-btn" type="button">○ Mark chapter complete</button>
+            </div>
+            <div class="prev-next"><a class="pn-card prev" href="18-common-building-blocks.html"><span class="pn-label">← Previous</span><span class="pn-title">18. Common building blocks</span></a><a class="pn-card next" href="20-more-practice-problems.html"><span class="pn-label">Next →</span><span class="pn-title">20. More practice problems</span></a></div>
+          </footer>
+        </article>
+        <aside class="toc" aria-label="On this page"><div class="toc-title">On this page</div><a href="#191-url-shortener-tinyurl-bitly" class="">19.1 URL Shortener (TinyURL / bit.ly)</a>
+<a href="#192-chat-system-whatsapp-messenger" class="">19.2 Chat System (WhatsApp / Messenger)</a>
+<a href="#193-news-feed-twitter-instagram-facebook" class="">19.3 News Feed (Twitter / Instagram / Facebook)</a>
+<a href="#194-notification-service" class="">19.4 Notification Service</a>
+<a href="#195-rate-limiter-full-deep-dive" class="">19.5 Rate Limiter (full deep dive)</a>
+<a href="#1951-why-rate-limit" class="toc-h4">19.5.1 Why rate limit</a>
+<a href="#1952-related-terms-do-not-mix-them-up" class="toc-h4">19.5.2 Related terms (do not mix them up)</a>
+<a href="#1953-requirements" class="toc-h4">19.5.3 Requirements</a>
+<a href="#1954-estimation" class="toc-h4">19.5.4 Estimation</a>
+<a href="#1955-where-to-put-the-rate-limiter" class="toc-h4">19.5.5 Where to put the rate limiter</a>
+<a href="#1956-what-to-key-on" class="toc-h4">19.5.6 What to key on</a>
+<a href="#1957-algorithms-in-depth" class="toc-h4">19.5.7 Algorithms in depth</a>
+<a href="#1958-rules-configuration" class="toc-h4">19.5.8 Rules configuration</a>
+<a href="#1959-architecture" class="toc-h4">19.5.9 Architecture</a>
+<a href="#19510-making-it-fast-at-high-qps" class="toc-h4">19.5.10 Making it fast at high QPS</a>
+<a href="#19511-failure-handling" class="toc-h4">19.5.11 Failure handling</a>
+<a href="#19512-multi-region" class="toc-h4">19.5.12 Multi-region</a>
+<a href="#19513-response-to-the-client" class="toc-h4">19.5.13 Response to the client</a>
+<a href="#19514-monitoring-and-operations" class="toc-h4">19.5.14 Monitoring and operations</a>
+<a href="#19515-rate-limiter-follow-up-questions" class="toc-h4">19.5.15 Rate limiter follow-up questions</a>
+<a href="#196-video-streaming-youtube-netflix" class="">19.6 Video Streaming (YouTube / Netflix)</a>
+<a href="#197-ride-sharing-uber-ola" class="">19.7 Ride Sharing (Uber / Ola)</a>
+<a href="#198-ticket-booking-bookmyshow" class="">19.8 Ticket Booking (BookMyShow)</a>
+<a href="#199-typeahead-autocomplete" class="">19.9 Typeahead / Autocomplete</a>
+<a href="#1910-web-crawler" class="">19.10 Web Crawler</a>
+<a href="#1911-payment-system-full-deep-dive" class="">19.11 Payment System (full deep dive)</a>
+<a href="#19111-the-payments-world-in-one-picture" class="toc-h4">19.11.1 The payments world in one picture</a>
+<a href="#19112-estimation" class="toc-h4">19.11.2 Estimation</a>
+<a href="#19113-apis" class="toc-h4">19.11.3 APIs</a>
+<a href="#19114-payment-state-machine" class="toc-h4">19.11.4 Payment state machine</a>
+<a href="#19115-data-model" class="toc-h4">19.11.5 Data model</a>
+<a href="#19116-double-entry-ledger" class="toc-h4">19.11.6 Double-entry ledger</a>
+<a href="#19117-idempotency-end-to-end" class="toc-h4">19.11.7 Idempotency end to end</a>
+<a href="#19118-the-hardest-part-timeouts-and-unknown-states" class="toc-h4">19.11.8 The hardest part: timeouts and unknown states</a>
+<a href="#19119-architecture" class="toc-h4">19.11.9 Architecture</a>
+<a href="#191110-wallet-design-notes" class="toc-h4">19.11.10 Wallet design notes</a>
+<a href="#191111-reconciliation" class="toc-h4">19.11.11 Reconciliation</a>
+<a href="#191112-security-and-compliance" class="toc-h4">19.11.12 Security and compliance</a>
+<a href="#191113-failure-handling-summary" class="toc-h4">19.11.13 Failure handling summary</a>
+<a href="#191114-follow-up-questions" class="toc-h4">19.11.14 Follow-up questions</a>
+<a href="#1912-distributed-key-value-store-dynamo-style" class="">19.12 Distributed Key-Value Store (Dynamo-style)</a></aside>
+        
+    </main>
+  </div>
+
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/nav.js"></script>
+  <script src="../assets/diagrams.js"></script>
+</body>
+</html>

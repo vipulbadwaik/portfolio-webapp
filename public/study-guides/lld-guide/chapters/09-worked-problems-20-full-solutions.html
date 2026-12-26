@@ -1,0 +1,1816 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>9. Worked problems (20 full solutions) — LLD SDE-2 Study Guide</title>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <script>
+    (function(){
+      var t = localStorage.getItem('lld-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+</head>
+<body data-chapter="09-worked-problems-20-full-solutions">
+  <div class="reading-progress" id="reading-progress"></div>
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Toggle menu">☰</button>
+    <a class="topbar-brand" href="../index.html">
+      <span class="brand-badge">LLD</span>
+      <span>Low-Level Design Guide · SDE-2</span>
+    </a>
+    <div class="topbar-spacer"></div>
+    <button class="search-trigger js-open-search" type="button" aria-label="Search chapters and diagrams">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Search chapters &amp; diagrams...</span>
+      <kbd>/</kbd>
+    </button>
+    <button class="icon-btn" id="theme-toggle" type="button">🌙 Dark</button>
+  </header>
+
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+  <div class="shell">
+    <nav class="sidebar" id="sidebar" aria-label="Chapters"></nav>
+    <main class="main">
+      
+        <article class="article">
+          <div class="chapter-meta">
+            <span class="pill">Chapter 9 of 16</span>
+            <span class="pill pill-muted">Modeling &amp; Worked Problems</span>
+            <span class="pill pill-muted">⏱ 44 min read</span>
+            <span class="pill pill-success">⚡ 20 animated diagrams</span>
+          </div>
+          <h1>9. Worked problems with full solutions</h1>
+          <h3 id="91-parking-lot">9.1 Parking Lot<a class="heading-anchor" href="#91-parking-lot" aria-label="Link to section">#</a></h3>
+<div class="diagram-mount" data-spec="{&quot;type&quot;: &quot;arch&quot;, &quot;title&quot;: &quot;Parking Lot LLD Architecture&quot;, &quot;nodeW&quot;: 176, &quot;nodes&quot;: [{&quot;id&quot;: &quot;gate&quot;, &quot;label&quot;: &quot;Entry / Exit Gate&quot;, &quot;role&quot;: &quot;client&quot;, &quot;col&quot;: 0, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;lot&quot;, &quot;label&quot;: &quot;ParkingLot&quot;, &quot;sub&quot;: &quot;Floors &amp; spots manager&quot;, &quot;role&quot;: &quot;service&quot;, &quot;col&quot;: 1, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;alloc&quot;, &quot;label&quot;: &quot;SpotAllocator&quot;, &quot;sub&quot;: &quot;Strategy (Nearest / Best-fit)&quot;, &quot;role&quot;: &quot;worker&quot;, &quot;col&quot;: 2, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;spot&quot;, &quot;label&quot;: &quot;ParkingFloor / Spot&quot;, &quot;sub&quot;: &quot;Compact, Large, EV, Bike&quot;, &quot;role&quot;: &quot;db&quot;, &quot;col&quot;: 2, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;tkt&quot;, &quot;label&quot;: &quot;Ticket&quot;, &quot;sub&quot;: &quot;Vehicle + spot + entryTime&quot;, &quot;role&quot;: &quot;storage&quot;, &quot;col&quot;: 1, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;fee&quot;, &quot;label&quot;: &quot;PricingStrategy&quot;, &quot;sub&quot;: &quot;Hourly / Flat / Peak&quot;, &quot;role&quot;: &quot;worker&quot;, &quot;col&quot;: 0, &quot;row&quot;: 1}], &quot;edges&quot;: [{&quot;from&quot;: &quot;gate&quot;, &quot;to&quot;: &quot;lot&quot;}, {&quot;from&quot;: &quot;lot&quot;, &quot;to&quot;: &quot;alloc&quot;}, {&quot;from&quot;: &quot;alloc&quot;, &quot;to&quot;: &quot;spot&quot;}, {&quot;from&quot;: &quot;lot&quot;, &quot;to&quot;: &quot;tkt&quot;}, {&quot;from&quot;: &quot;gate&quot;, &quot;to&quot;: &quot;fee&quot;, &quot;label&quot;: &quot;on exit&quot;}, {&quot;from&quot;: &quot;fee&quot;, &quot;to&quot;: &quot;tkt&quot;, &quot;dashed&quot;: true}], &quot;steps&quot;: [{&quot;nodes&quot;: [&quot;gate&quot;, &quot;lot&quot;, &quot;alloc&quot;, &quot;spot&quot;], &quot;edges&quot;: [0, 1, 2], &quot;text&quot;: &quot;Entry gate delegates to ParkingLot, which uses SpotAllocator to atomically claim a spot.&quot;}, {&quot;nodes&quot;: [&quot;lot&quot;, &quot;tkt&quot;], &quot;edges&quot;: [3], &quot;text&quot;: &quot;ParkingLot issues a Ticket storing vehicle, assigned spot, and timestamp.&quot;}, {&quot;nodes&quot;: [&quot;gate&quot;, &quot;fee&quot;, &quot;tkt&quot;], &quot;edges&quot;: [4, 5], &quot;text&quot;: &quot;Exit gate computes fee via PricingStrategy, accepts payment, and frees the spot.&quot;}]}" data-ascii=""></div>
+<p><strong>Requirements (assumed):</strong> multiple floors, vehicle types (bike, car, truck), spot types matching vehicle types, ticket on entry, fee on exit based on duration and vehicle type, multiple gates in parallel.</p>
+<p><strong>Entities:</strong> <code>ParkingLot</code>, <code>Floor</code>, <code>ParkingSpot</code>, <code>Vehicle</code>, <code>Ticket</code>. <strong>Strategies:</strong> <code>SpotAllocationStrategy</code>, <code>PricingStrategy</code>.</p>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">enum</span> VehicleType { BIKE, CAR, TRUCK }
+
+<span class="tok-kw">class</span> Vehicle {
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> String plate;
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> VehicleType type;
+    Vehicle(String plate, VehicleType type) { <span class="tok-kw">this</span>.plate = plate; <span class="tok-kw">this</span>.type = type; }
+    String getPlate() { <span class="tok-kw">return</span> plate; }
+    VehicleType getType() { <span class="tok-kw">return</span> type; }
+}
+
+<span class="tok-kw">class</span> ParkingSpot {
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> String id;
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> VehicleType supportedType;
+    <span class="tok-kw">private</span> <span class="tok-kw">boolean</span> occupied;
+
+    ParkingSpot(String id, VehicleType t) { <span class="tok-kw">this</span>.id = id; <span class="tok-kw">this</span>.supportedType = t; }
+    String getId() { <span class="tok-kw">return</span> id; }
+    VehicleType getSupportedType() { <span class="tok-kw">return</span> supportedType; }
+    <span class="tok-kw">synchronized</span> <span class="tok-kw">boolean</span> isFree() { <span class="tok-kw">return</span> !occupied; }
+    <span class="tok-kw">synchronized</span> <span class="tok-kw">boolean</span> tryOccupy() {           <span class="tok-cm">// atomic claim</span>
+        <span class="tok-kw">if</span> (occupied) <span class="tok-kw">return</span> <span class="tok-kw">false</span>;
+        occupied = <span class="tok-kw">true</span>;
+        <span class="tok-kw">return</span> <span class="tok-kw">true</span>;
+    }
+    <span class="tok-kw">synchronized</span> <span class="tok-kw">void</span> free() { occupied = <span class="tok-kw">false</span>; }
+}
+
+<span class="tok-kw">class</span> Floor {
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> <span class="tok-kw">int</span> number;
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> List&lt;ParkingSpot&gt; spots;
+    Floor(<span class="tok-kw">int</span> number, List&lt;ParkingSpot&gt; spots) { <span class="tok-kw">this</span>.number = number; <span class="tok-kw">this</span>.spots = spots; }
+    List&lt;ParkingSpot&gt; getSpots() { <span class="tok-kw">return</span> spots; }
+}
+
+<span class="tok-kw">class</span> Ticket {
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> String id = UUID.randomUUID().toString();
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> Vehicle vehicle;
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> ParkingSpot spot;
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> Instant entryTime;
+    Ticket(Vehicle v, ParkingSpot s, Instant t) { vehicle = v; spot = s; entryTime = t; }
+    String getId() { <span class="tok-kw">return</span> id; }
+    Vehicle getVehicle() { <span class="tok-kw">return</span> vehicle; }
+    ParkingSpot getSpot() { <span class="tok-kw">return</span> spot; }
+    Instant getEntryTime() { <span class="tok-kw">return</span> entryTime; }
+}
+
+<span class="tok-cm">// Strategy 1: how to pick a spot</span>
+<span class="tok-kw">interface</span> SpotAllocationStrategy {
+    Optional&lt;ParkingSpot&gt; findSpot(List&lt;Floor&gt; floors, VehicleType type);
+}
+<span class="tok-kw">class</span> FirstAvailableStrategy <span class="tok-kw">implements</span> SpotAllocationStrategy {
+    <span class="tok-kw">public</span> Optional&lt;ParkingSpot&gt; findSpot(List&lt;Floor&gt; floors, VehicleType type) {
+        <span class="tok-kw">for</span> (Floor f : floors)
+            <span class="tok-kw">for</span> (ParkingSpot s : f.getSpots())
+                <span class="tok-kw">if</span> (s.getSupportedType() == type &amp;&amp; s.isFree()) <span class="tok-kw">return</span> Optional.of(s);
+        <span class="tok-kw">return</span> Optional.empty();
+    }
+}
+
+<span class="tok-cm">// Strategy 2: how to compute the fee</span>
+<span class="tok-kw">interface</span> PricingStrategy {
+    <span class="tok-kw">double</span> calculate(Ticket ticket, Instant exitTime);
+}
+<span class="tok-kw">class</span> HourlyPricing <span class="tok-kw">implements</span> PricingStrategy {
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> Map&lt;VehicleType, Double&gt; ratePerHour;
+    HourlyPricing(Map&lt;VehicleType, Double&gt; rates) { <span class="tok-kw">this</span>.ratePerHour = rates; }
+    <span class="tok-kw">public</span> <span class="tok-kw">double</span> calculate(Ticket t, Instant exit) {
+        <span class="tok-kw">long</span> minutes = Duration.between(t.getEntryTime(), exit).toMinutes();
+        <span class="tok-kw">long</span> hours = Math.max(<span class="tok-num">1</span>, (<span class="tok-kw">long</span>) Math.ceil(minutes / <span class="tok-num">60.0</span>));
+        <span class="tok-kw">return</span> hours * ratePerHour.get(t.getVehicle().getType());
+    }
+}
+
+<span class="tok-kw">class</span> NoSpotAvailableException <span class="tok-kw">extends</span> RuntimeException {
+    NoSpotAvailableException() { <span class="tok-kw">super</span>(<span class="tok-str">&quot;No spot available&quot;</span>); }
+}
+<span class="tok-kw">class</span> InvalidTicketException <span class="tok-kw">extends</span> RuntimeException {
+    InvalidTicketException() { <span class="tok-kw">super</span>(<span class="tok-str">&quot;Invalid ticket&quot;</span>); }
+}
+
+<span class="tok-kw">class</span> ParkingLot {
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> List&lt;Floor&gt; floors;
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> SpotAllocationStrategy allocator;
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> PricingStrategy pricing;
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> Map&lt;String, Ticket&gt; activeTickets = <span class="tok-kw">new</span> ConcurrentHashMap&lt;&gt;();
+
+    ParkingLot(List&lt;Floor&gt; floors, SpotAllocationStrategy a, PricingStrategy p) {
+        <span class="tok-kw">this</span>.floors = floors; <span class="tok-kw">this</span>.allocator = a; <span class="tok-kw">this</span>.pricing = p;
+    }
+
+    Ticket park(Vehicle v) {
+        <span class="tok-kw">while</span> (<span class="tok-kw">true</span>) {
+            ParkingSpot spot = allocator.findSpot(floors, v.getType())
+                    .orElseThrow(NoSpotAvailableException::<span class="tok-kw">new</span>);
+            <span class="tok-kw">if</span> (spot.tryOccupy()) {              <span class="tok-cm">// another thread may have taken it; retry if so</span>
+                Ticket t = <span class="tok-kw">new</span> Ticket(v, spot, Instant.now());
+                activeTickets.put(t.getId(), t);
+                <span class="tok-kw">return</span> t;
+            }
+        }
+    }
+
+    <span class="tok-kw">double</span> unpark(String ticketId) {
+        Ticket t = activeTickets.remove(ticketId);   <span class="tok-cm">// atomic: second call gets null</span>
+        <span class="tok-kw">if</span> (t == <span class="tok-kw">null</span>) <span class="tok-kw">throw</span> <span class="tok-kw">new</span> InvalidTicketException();
+        <span class="tok-kw">double</span> fee = pricing.calculate(t, Instant.now());
+        t.getSpot().free();
+        <span class="tok-kw">return</span> fee;
+    }
+}</code></pre></div>
+<p><strong>Why it is good:</strong></p>
+<ul>
+<li>Strategy for allocation and pricing: OCP.
+</li>
+<li><code>tryOccupy</code> is atomic, with retry: no double allocation.
+</li>
+<li><code>activeTickets.remove</code> is atomic: a ticket cannot be used twice.
+</li></ul>
+<p><strong>Extensions to discuss:</strong></p>
+<ul>
+<li>EV charging spots: add <code>SpotType</code> and a new allocator.
+</li>
+<li>Nearest-to-entry allocation: new strategy with a distance map.
+</li>
+<li>Display board: Observer on spot changes.
+</li>
+<li>Payment: <code>PaymentStrategy</code> and a <code>Payment</code> entity.
+</li>
+<li>Reservation: a spot state <code>RESERVED</code> with TTL.
+</li></ul>
+<p><strong>Follow-up Qs</strong></p>
+<ul>
+<li><em>The linear scan is slow with 100k spots.</em> Keep a <code>Map&lt;VehicleType, Queue&lt;ParkingSpot&gt;&gt;</code> of free spots per type. <code>poll()</code> gives O(1) allocation, <code>free()</code> re-adds.
+</li>
+<li><em>Two cars on the same spot?</em> <code>tryOccupy</code> atomicity plus retry.
+</li>
+<li><em>Lost ticket?</em> Look up by plate (<code>Map&lt;plate, Ticket&gt;</code>) and apply a penalty fee strategy.
+</li></ul>
+<hr>
+<h3 id="92-lru-cache">9.2 LRU Cache<a class="heading-anchor" href="#92-lru-cache" aria-label="Link to section">#</a></h3>
+<div class="diagram-mount" data-spec="{&quot;type&quot;: &quot;arch&quot;, &quot;title&quot;: &quot;LRU Cache: O(1) HashMap + Doubly Linked List&quot;, &quot;nodeW&quot;: 170, &quot;colGap&quot;: 38, &quot;nodes&quot;: [{&quot;id&quot;: &quot;map&quot;, &quot;label&quot;: &quot;HashMap&lt;K, Node&gt;&quot;, &quot;sub&quot;: &quot;O(1) key lookup&quot;, &quot;role&quot;: &quot;cache&quot;, &quot;col&quot;: 0, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;hd&quot;, &quot;label&quot;: &quot;HEAD (dummy)&quot;, &quot;role&quot;: &quot;edge&quot;, &quot;col&quot;: 1, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;mru&quot;, &quot;label&quot;: &quot;Most Recent Node&quot;, &quot;sub&quot;: &quot;moveToHead on hit&quot;, &quot;role&quot;: &quot;service&quot;, &quot;col&quot;: 2, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;lru&quot;, &quot;label&quot;: &quot;Least Recent Node&quot;, &quot;sub&quot;: &quot;evict when full&quot;, &quot;role&quot;: &quot;storage&quot;, &quot;col&quot;: 3, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;tl&quot;, &quot;label&quot;: &quot;TAIL (dummy)&quot;, &quot;role&quot;: &quot;edge&quot;, &quot;col&quot;: 4, &quot;row&quot;: 0}], &quot;edges&quot;: [{&quot;from&quot;: &quot;map&quot;, &quot;to&quot;: &quot;mru&quot;, &quot;dashed&quot;: true, &quot;label&quot;: &quot;pointer&quot;}, {&quot;from&quot;: &quot;hd&quot;, &quot;to&quot;: &quot;mru&quot;, &quot;bi&quot;: true}, {&quot;from&quot;: &quot;mru&quot;, &quot;to&quot;: &quot;lru&quot;, &quot;bi&quot;: true}, {&quot;from&quot;: &quot;lru&quot;, &quot;to&quot;: &quot;tl&quot;, &quot;bi&quot;: true}], &quot;steps&quot;: [{&quot;nodes&quot;: [&quot;map&quot;, &quot;mru&quot;], &quot;edges&quot;: [0], &quot;text&quot;: &quot;HashMap jumps straight to any node in O(1) without scanning the list.&quot;}, {&quot;nodes&quot;: [&quot;hd&quot;, &quot;mru&quot;], &quot;edges&quot;: [1], &quot;text&quot;: &quot;Every get/put moves the accessed node right after HEAD (most recently used).&quot;}, {&quot;nodes&quot;: [&quot;lru&quot;, &quot;tl&quot;], &quot;edges&quot;: [3], &quot;text&quot;: &quot;When capacity overflows, the node just before TAIL is evicted in O(1).&quot;}]}" data-ascii=""></div>
+<p><strong>Requirements:</strong> <code>get(key)</code> and <code>put(key, value)</code> in O(1), fixed capacity, evict least recently used.</p>
+<p><strong>Design:</strong> <code>HashMap&lt;K, Node&gt;</code> for lookup + doubly linked list ordered by recency (head = most recent, tail = least).</p>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">class</span> LRUCache&lt;K, V&gt; {
+    <span class="tok-kw">private</span> <span class="tok-kw">class</span> Node {
+        K key; V value; Node prev, next;
+        Node(K k, V v) { key = k; value = v; }
+    }
+
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> <span class="tok-kw">int</span> capacity;
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> Map&lt;K, Node&gt; map = <span class="tok-kw">new</span> HashMap&lt;&gt;();
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> Node head = <span class="tok-kw">new</span> Node(<span class="tok-kw">null</span>, <span class="tok-kw">null</span>);   <span class="tok-cm">// dummy sentinels</span>
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> Node tail = <span class="tok-kw">new</span> Node(<span class="tok-kw">null</span>, <span class="tok-kw">null</span>);
+
+    LRUCache(<span class="tok-kw">int</span> capacity) {
+        <span class="tok-kw">if</span> (capacity &lt;= <span class="tok-num">0</span>) <span class="tok-kw">throw</span> <span class="tok-kw">new</span> IllegalArgumentException();
+        <span class="tok-kw">this</span>.capacity = capacity;
+        head.next = tail; tail.prev = head;
+    }
+
+    <span class="tok-kw">public</span> <span class="tok-kw">synchronized</span> V get(K key) {
+        Node n = map.get(key);
+        <span class="tok-kw">if</span> (n == <span class="tok-kw">null</span>) <span class="tok-kw">return</span> <span class="tok-kw">null</span>;
+        remove(n);
+        addFront(n);
+        <span class="tok-kw">return</span> n.value;
+    }
+
+    <span class="tok-kw">public</span> <span class="tok-kw">synchronized</span> <span class="tok-kw">void</span> put(K key, V value) {
+        Node n = map.get(key);
+        <span class="tok-kw">if</span> (n != <span class="tok-kw">null</span>) {
+            n.value = value;
+            remove(n); addFront(n);
+            <span class="tok-kw">return</span>;
+        }
+        <span class="tok-kw">if</span> (map.size() == capacity) {
+            Node lru = tail.prev;
+            remove(lru);
+            map.remove(lru.key);
+        }
+        Node fresh = <span class="tok-kw">new</span> Node(key, value);
+        map.put(key, fresh);
+        addFront(fresh);
+    }
+
+    <span class="tok-kw">private</span> <span class="tok-kw">void</span> remove(Node n) { n.prev.next = n.next; n.next.prev = n.prev; }
+    <span class="tok-kw">private</span> <span class="tok-kw">void</span> addFront(Node n) {
+        n.next = head.next; n.prev = head;
+        head.next.prev = n; head.next = n;
+    }
+}</code></pre></div>
+<p><strong>Make eviction pluggable (extension):</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">interface</span> EvictionPolicy&lt;K&gt; {
+    <span class="tok-kw">void</span> onAccess(K key);
+    <span class="tok-kw">void</span> onInsert(K key);
+    K evict();
+    <span class="tok-kw">void</span> onRemove(K key);
+}
+<span class="tok-cm">// LRUPolicy, LFUPolicy, FIFOPolicy implement it; Cache&lt;K,V&gt; takes one by constructor.</span></code></pre></div>
+<p><strong>Follow-up Qs</strong></p>
+<ul>
+<li><em>Why a doubly linked list?</em> O(1) removal of an arbitrary node needs <code>prev</code>.
+</li>
+<li><em>Why sentinels?</em> No null checks for head and tail edge cases.
+</li>
+<li><em>Why is <code>get</code> a write?</em> It reorders the list, so a read lock is not enough.
+</li>
+<li><em>Fast concurrency?</em> Shard by <code>key.hashCode() % N</code>, one lock and one LRU per shard.
+</li>
+<li><em>TTL?</em> Store <code>expiresAt</code> per node. Check lazily on <code>get</code> and sweep in a background thread.
+</li>
+<li><em>Shortcut in Java:</em> <code>LinkedHashMap</code> with <code>accessOrder=true</code> and overriding <code>removeEldestEntry</code>. Mention it, but be ready to build it manually.
+</li></ul>
+<hr>
+<h3 id="93-elevator-system">9.3 Elevator System<a class="heading-anchor" href="#93-elevator-system" aria-label="Link to section">#</a></h3>
+<div class="diagram-mount" data-spec="{&quot;type&quot;: &quot;arch&quot;, &quot;title&quot;: &quot;Elevator System Dispatch Architecture&quot;, &quot;nodeW&quot;: 182, &quot;nodes&quot;: [{&quot;id&quot;: &quot;btn&quot;, &quot;label&quot;: &quot;Hall &amp; Car Panels&quot;, &quot;sub&quot;: &quot;External / internal requests&quot;, &quot;role&quot;: &quot;client&quot;, &quot;col&quot;: 0, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;ctrl&quot;, &quot;label&quot;: &quot;ElevatorController&quot;, &quot;sub&quot;: &quot;Queues &amp; step loop&quot;, &quot;role&quot;: &quot;service&quot;, &quot;col&quot;: 1, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;disp&quot;, &quot;label&quot;: &quot;DispatchStrategy&quot;, &quot;sub&quot;: &quot;Nearest / SCAN / LOOK&quot;, &quot;role&quot;: &quot;worker&quot;, &quot;col&quot;: 2, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;car&quot;, &quot;label&quot;: &quot;ElevatorCar&quot;, &quot;sub&quot;: &quot;floor, direction, UP/DOWN/IDLE&quot;, &quot;role&quot;: &quot;db&quot;, &quot;col&quot;: 2, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;door&quot;, &quot;label&quot;: &quot;Door &amp; Display&quot;, &quot;sub&quot;: &quot;Open/close + floor sensor&quot;, &quot;role&quot;: &quot;edge&quot;, &quot;col&quot;: 1, &quot;row&quot;: 1}], &quot;edges&quot;: [{&quot;from&quot;: &quot;btn&quot;, &quot;to&quot;: &quot;ctrl&quot;}, {&quot;from&quot;: &quot;ctrl&quot;, &quot;to&quot;: &quot;disp&quot;}, {&quot;from&quot;: &quot;disp&quot;, &quot;to&quot;: &quot;car&quot;, &quot;label&quot;: &quot;assign&quot;}, {&quot;from&quot;: &quot;ctrl&quot;, &quot;to&quot;: &quot;door&quot;}, {&quot;from&quot;: &quot;car&quot;, &quot;to&quot;: &quot;door&quot;, &quot;dashed&quot;: true, &quot;label&quot;: &quot;arrived&quot;}], &quot;steps&quot;: [{&quot;nodes&quot;: [&quot;btn&quot;, &quot;ctrl&quot;], &quot;edges&quot;: [0], &quot;text&quot;: &quot;Floor buttons and inside car buttons send requests to the controller.&quot;}, {&quot;nodes&quot;: [&quot;ctrl&quot;, &quot;disp&quot;, &quot;car&quot;], &quot;edges&quot;: [1, 2], &quot;text&quot;: &quot;DispatchStrategy picks the optimal car using SCAN/LOOK directional scheduling.&quot;}, {&quot;nodes&quot;: [&quot;car&quot;, &quot;door&quot;], &quot;edges&quot;: [3, 4], &quot;text&quot;: &quot;Car updates floor display and triggers doors upon reaching a queued stop.&quot;}]}" data-ascii=""></div>
+<p><strong>Requirements (assumed):</strong> N floors, M elevators, request from a floor (up/down) and from inside (destination), pick the best elevator, move and open doors.</p>
+<p><strong>Entities:</strong> <code>ElevatorSystem</code> (controller), <code>Elevator</code>, <code>Request</code>, <code>Direction</code>, <code>ElevatorState</code>. <strong>Patterns:</strong> Strategy (which elevator), State (idle, moving up, moving down).</p>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">enum</span> Direction { UP, DOWN, IDLE }
+
+<span class="tok-kw">class</span> Elevator {
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> <span class="tok-kw">int</span> id;
+    <span class="tok-kw">private</span> <span class="tok-kw">int</span> currentFloor = <span class="tok-num">0</span>;
+    <span class="tok-kw">private</span> Direction direction = Direction.IDLE;
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> TreeSet&lt;Integer&gt; upStops = <span class="tok-kw">new</span> TreeSet&lt;&gt;();
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> TreeSet&lt;Integer&gt; downStops = <span class="tok-kw">new</span> TreeSet&lt;&gt;(Comparator.reverseOrder());
+
+    Elevator(<span class="tok-kw">int</span> id) { <span class="tok-kw">this</span>.id = id; }
+
+    <span class="tok-kw">synchronized</span> <span class="tok-kw">void</span> addStop(<span class="tok-kw">int</span> floor) {
+        <span class="tok-kw">if</span> (floor == currentFloor) <span class="tok-kw">return</span>;
+        <span class="tok-kw">if</span> (floor &gt; currentFloor) upStops.add(floor); <span class="tok-kw">else</span> downStops.add(floor);
+        <span class="tok-kw">if</span> (direction == Direction.IDLE) direction = floor &gt; currentFloor ? Direction.UP : Direction.DOWN;
+    }
+
+    <span class="tok-cm">// one movement step (called by a scheduler thread)</span>
+    <span class="tok-kw">synchronized</span> <span class="tok-kw">void</span> step() {
+        <span class="tok-kw">if</span> (direction == Direction.UP) {
+            <span class="tok-kw">if</span> (upStops.isEmpty()) { direction = downStops.isEmpty() ? Direction.IDLE : Direction.DOWN; <span class="tok-kw">return</span>; }
+            currentFloor++;
+            <span class="tok-kw">if</span> (upStops.remove(currentFloor)) openDoor();
+        } <span class="tok-kw">else</span> <span class="tok-kw">if</span> (direction == Direction.DOWN) {
+            <span class="tok-kw">if</span> (downStops.isEmpty()) { direction = upStops.isEmpty() ? Direction.IDLE : Direction.UP; <span class="tok-kw">return</span>; }
+            currentFloor--;
+            <span class="tok-kw">if</span> (downStops.remove(currentFloor)) openDoor();
+        }
+    }
+    <span class="tok-kw">private</span> <span class="tok-kw">void</span> openDoor() { System.out.println(<span class="tok-str">&quot;Elevator &quot;</span> + id + <span class="tok-str">&quot; open at &quot;</span> + currentFloor); }
+
+    <span class="tok-kw">synchronized</span> <span class="tok-kw">int</span> getCurrentFloor() { <span class="tok-kw">return</span> currentFloor; }
+    <span class="tok-kw">synchronized</span> Direction getDirection() { <span class="tok-kw">return</span> direction; }
+}
+
+<span class="tok-kw">interface</span> ElevatorSelectionStrategy {
+    Elevator select(List&lt;Elevator&gt; elevators, <span class="tok-kw">int</span> floor, Direction requested);
+}
+<span class="tok-kw">class</span> NearestElevatorStrategy <span class="tok-kw">implements</span> ElevatorSelectionStrategy {
+    <span class="tok-kw">public</span> Elevator select(List&lt;Elevator&gt; elevators, <span class="tok-kw">int</span> floor, Direction requested) {
+        <span class="tok-kw">return</span> elevators.stream()
+            .min(Comparator.comparingInt(e -&gt; Math.abs(e.getCurrentFloor() - floor)))
+            .orElseThrow();
+    }
+}
+
+<span class="tok-kw">class</span> ElevatorSystem {
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> List&lt;Elevator&gt; elevators;
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> ElevatorSelectionStrategy strategy;
+    ElevatorSystem(List&lt;Elevator&gt; e, ElevatorSelectionStrategy s) { elevators = e; strategy = s; }
+
+    <span class="tok-kw">void</span> requestElevator(<span class="tok-kw">int</span> floor, Direction dir) {
+        Elevator e = strategy.select(elevators, floor, dir);
+        e.addStop(floor);
+    }
+    <span class="tok-kw">void</span> selectDestination(Elevator e, <span class="tok-kw">int</span> floor) { e.addStop(floor); }
+}</code></pre></div>
+<p><strong>Scheduling algorithm:</strong> this is the SCAN (&quot;elevator&quot;) algorithm. Serve all stops in the current direction, then reverse.</p>
+<p><strong>Improvements to discuss:</strong> a smarter strategy that prefers elevators already moving toward the floor in the same direction, overload (weight) checks, maintenance mode, a dedicated scheduler thread per elevator, door state machine.</p>
+<hr>
+<h3 id="94-vending-machine-full-solution">9.4 Vending Machine (full solution)<a class="heading-anchor" href="#94-vending-machine-full-solution" aria-label="Link to section">#</a></h3>
+<div class="diagram-mount" data-spec="{&quot;type&quot;: &quot;state&quot;, &quot;title&quot;: &quot;Vending Machine State Pattern&quot;, &quot;nodeW&quot;: 152, &quot;colGap&quot;: 98, &quot;rowGap&quot;: 62, &quot;nodes&quot;: [{&quot;id&quot;: &quot;idle&quot;, &quot;label&quot;: &quot;IDLE&quot;, &quot;sub&quot;: &quot;Waiting for money&quot;, &quot;role&quot;: &quot;state&quot;, &quot;col&quot;: 0, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;hm&quot;, &quot;label&quot;: &quot;HAS_MONEY&quot;, &quot;sub&quot;: &quot;Coin inserted&quot;, &quot;role&quot;: &quot;queue&quot;, &quot;col&quot;: 1, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;disp&quot;, &quot;label&quot;: &quot;DISPENSING&quot;, &quot;sub&quot;: &quot;Release item + change&quot;, &quot;role&quot;: &quot;worker&quot;, &quot;col&quot;: 2, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;oos&quot;, &quot;label&quot;: &quot;OUT_OF_STOCK&quot;, &quot;sub&quot;: &quot;No inventory&quot;, &quot;role&quot;: &quot;cache&quot;, &quot;col&quot;: 1, &quot;row&quot;: 1}], &quot;edges&quot;: [{&quot;from&quot;: &quot;idle&quot;, &quot;to&quot;: &quot;hm&quot;, &quot;label&quot;: &quot;insertCoin()&quot;}, {&quot;from&quot;: &quot;hm&quot;, &quot;to&quot;: &quot;disp&quot;, &quot;label&quot;: &quot;selectItem()&quot;}, {&quot;from&quot;: &quot;disp&quot;, &quot;to&quot;: &quot;idle&quot;, &quot;dashed&quot;: true, &quot;label&quot;: &quot;done&quot;}, {&quot;from&quot;: &quot;hm&quot;, &quot;to&quot;: &quot;idle&quot;, &quot;dashed&quot;: true, &quot;label&quot;: &quot;refund()&quot;}, {&quot;from&quot;: &quot;hm&quot;, &quot;to&quot;: &quot;oos&quot;, &quot;label&quot;: &quot;empty&quot;}], &quot;steps&quot;: [{&quot;nodes&quot;: [&quot;idle&quot;, &quot;hm&quot;], &quot;edges&quot;: [0], &quot;text&quot;: &quot;Inserting currency transitions the machine from IDLE to HAS_MONEY.&quot;}, {&quot;nodes&quot;: [&quot;hm&quot;, &quot;disp&quot;], &quot;edges&quot;: [1], &quot;text&quot;: &quot;Selecting an in-stock item with sufficient balance enters DISPENSING.&quot;}, {&quot;nodes&quot;: [&quot;disp&quot;, &quot;idle&quot;], &quot;edges&quot;: [2], &quot;text&quot;: &quot;Product and change are dispensed; state resets cleanly to IDLE.&quot;}, {&quot;nodes&quot;: [&quot;hm&quot;, &quot;oos&quot;], &quot;edges&quot;: [3, 4], &quot;text&quot;: &quot;Invalid operations are rejected inside each state class without giant switch blocks.&quot;}]}" data-ascii=""></div>
+<p><strong>Requirements:</strong> products in slots with price and quantity; user inserts coins/notes, selects a product, gets the product and change; cancel returns money; admin restocks. Handle out of stock, insufficient money, and inability to give exact change.</p>
+<p><strong>Patterns:</strong> State (Idle → HasMoney → Dispensing), Strategy (change-making), Singleton-free (inject the machine).</p>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">enum</span> Coin {
+    ONE(<span class="tok-num">1</span>), TWO(<span class="tok-num">2</span>), FIVE(<span class="tok-num">5</span>), TEN(<span class="tok-num">10</span>), TWENTY(<span class="tok-num">20</span>), FIFTY(<span class="tok-num">50</span>), HUNDRED(<span class="tok-num">100</span>);
+    <span class="tok-kw">final</span> <span class="tok-kw">int</span> value; Coin(<span class="tok-kw">int</span> v) { value = v; }
+}
+
+<span class="tok-kw">record</span> Product(String code, String name, <span class="tok-kw">int</span> price) {}
+
+<span class="tok-kw">class</span> Slot {
+    <span class="tok-kw">final</span> Product product; <span class="tok-kw">int</span> quantity;
+    Slot(Product p, <span class="tok-kw">int</span> q) { product = p; quantity = q; }
+}
+
+<span class="tok-kw">class</span> Inventory {
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> Map&lt;String, Slot&gt; slots = <span class="tok-kw">new</span> HashMap&lt;&gt;();
+    <span class="tok-kw">void</span> add(Product p, <span class="tok-kw">int</span> qty) { slots.merge(p.code(), <span class="tok-kw">new</span> Slot(p, qty), (a, b) -&gt; { a.quantity += b.quantity; <span class="tok-kw">return</span> a; }); }
+    Slot get(String code) {
+        Slot s = slots.get(code);
+        <span class="tok-kw">if</span> (s == <span class="tok-kw">null</span>) <span class="tok-kw">throw</span> <span class="tok-kw">new</span> IllegalArgumentException(<span class="tok-str">&quot;Unknown product &quot;</span> + code);
+        <span class="tok-kw">return</span> s;
+    }
+}
+
+<span class="tok-cm">// Strategy: how to make change from the machine&#x27;s coin stock</span>
+<span class="tok-kw">interface</span> ChangeStrategy {
+    Optional&lt;Map&lt;Coin, Integer&gt;&gt; makeChange(<span class="tok-kw">int</span> amount, Map&lt;Coin, Integer&gt; stock);
+}
+<span class="tok-kw">class</span> GreedyChangeStrategy <span class="tok-kw">implements</span> ChangeStrategy {
+    <span class="tok-kw">public</span> Optional&lt;Map&lt;Coin, Integer&gt;&gt; makeChange(<span class="tok-kw">int</span> amount, Map&lt;Coin, Integer&gt; stock) {
+        Map&lt;Coin, Integer&gt; result = <span class="tok-kw">new</span> EnumMap&lt;&gt;(Coin.<span class="tok-kw">class</span>);
+        Coin[] coins = Coin.values();
+        <span class="tok-kw">for</span> (<span class="tok-kw">int</span> i = coins.length - <span class="tok-num">1</span>; i &gt;= <span class="tok-num">0</span> &amp;&amp; amount &gt; <span class="tok-num">0</span>; i--) {
+            Coin c = coins[i];
+            <span class="tok-kw">int</span> use = Math.min(amount / c.value, stock.getOrDefault(c, <span class="tok-num">0</span>));
+            <span class="tok-kw">if</span> (use &gt; <span class="tok-num">0</span>) { result.put(c, use); amount -= use * c.value; }
+        }
+        <span class="tok-kw">return</span> amount == <span class="tok-num">0</span> ? Optional.of(result) : Optional.empty();
+    }
+}
+<span class="tok-cm">// Note: greedy is optimal for canonical coin systems like 1,2,5,10...; for arbitrary denominations use DP.</span>
+
+<span class="tok-kw">interface</span> VendingState {
+    <span class="tok-kw">default</span> <span class="tok-kw">void</span> insert(VendingMachine m, Coin c)      { <span class="tok-kw">throw</span> <span class="tok-kw">new</span> IllegalStateException(<span class="tok-str">&quot;Cannot insert now&quot;</span>); }
+    <span class="tok-kw">default</span> <span class="tok-kw">void</span> select(VendingMachine m, String code) { <span class="tok-kw">throw</span> <span class="tok-kw">new</span> IllegalStateException(<span class="tok-str">&quot;Cannot select now&quot;</span>); }
+    <span class="tok-kw">default</span> Map&lt;Coin, Integer&gt; cancel(VendingMachine m) { <span class="tok-kw">throw</span> <span class="tok-kw">new</span> IllegalStateException(<span class="tok-str">&quot;Nothing to cancel&quot;</span>); }
+}
+
+<span class="tok-kw">class</span> IdleState <span class="tok-kw">implements</span> VendingState {
+    <span class="tok-kw">public</span> <span class="tok-kw">void</span> insert(VendingMachine m, Coin c) { m.acceptCoin(c); m.setState(<span class="tok-kw">new</span> HasMoneyState()); }
+}
+
+<span class="tok-kw">class</span> HasMoneyState <span class="tok-kw">implements</span> VendingState {
+    <span class="tok-kw">public</span> <span class="tok-kw">void</span> insert(VendingMachine m, Coin c) { m.acceptCoin(c); }
+    <span class="tok-kw">public</span> <span class="tok-kw">void</span> select(VendingMachine m, String code) { m.setState(<span class="tok-kw">new</span> DispensingState()); m.dispense(code); }
+    <span class="tok-kw">public</span> Map&lt;Coin, Integer&gt; cancel(VendingMachine m) { <span class="tok-kw">return</span> m.refundAll(); }
+}
+
+<span class="tok-kw">class</span> DispensingState <span class="tok-kw">implements</span> VendingState { }   <span class="tok-cm">// all actions rejected while dispensing</span>
+
+<span class="tok-kw">class</span> VendingMachine {
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> Inventory inventory = <span class="tok-kw">new</span> Inventory();
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> Map&lt;Coin, Integer&gt; coinStock = <span class="tok-kw">new</span> EnumMap&lt;&gt;(Coin.<span class="tok-kw">class</span>);
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> List&lt;Coin&gt; inserted = <span class="tok-kw">new</span> ArrayList&lt;&gt;();
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> ChangeStrategy changeStrategy;
+    <span class="tok-kw">private</span> VendingState state = <span class="tok-kw">new</span> IdleState();
+    <span class="tok-kw">private</span> <span class="tok-kw">int</span> balance;
+
+    VendingMachine(ChangeStrategy cs) { <span class="tok-kw">this</span>.changeStrategy = cs; }
+
+    <span class="tok-cm">// ---- public API (synchronized: one customer at a time on a physical machine) ----</span>
+    <span class="tok-kw">public</span> <span class="tok-kw">synchronized</span> <span class="tok-kw">void</span> insertCoin(Coin c) { state.insert(<span class="tok-kw">this</span>, c); }
+    <span class="tok-kw">public</span> <span class="tok-kw">synchronized</span> <span class="tok-kw">void</span> selectProduct(String code) { state.select(<span class="tok-kw">this</span>, code); }
+    <span class="tok-kw">public</span> <span class="tok-kw">synchronized</span> Map&lt;Coin, Integer&gt; cancel() { <span class="tok-kw">return</span> state.cancel(<span class="tok-kw">this</span>); }
+    <span class="tok-kw">public</span> <span class="tok-kw">synchronized</span> <span class="tok-kw">void</span> restock(Product p, <span class="tok-kw">int</span> qty) { inventory.add(p, qty); }
+    <span class="tok-kw">public</span> <span class="tok-kw">synchronized</span> <span class="tok-kw">void</span> loadCoins(Coin c, <span class="tok-kw">int</span> n) { coinStock.merge(c, n, Integer::sum); }
+
+    <span class="tok-cm">// ---- used by states ----</span>
+    <span class="tok-kw">void</span> setState(VendingState s) { state = s; }
+    <span class="tok-kw">void</span> acceptCoin(Coin c) { inserted.add(c); balance += c.value; coinStock.merge(c, <span class="tok-num">1</span>, Integer::sum); }
+
+    <span class="tok-kw">void</span> dispense(String code) {
+        <span class="tok-kw">try</span> {
+            Slot slot = inventory.get(code);
+            <span class="tok-kw">if</span> (slot.quantity == <span class="tok-num">0</span>) <span class="tok-kw">throw</span> <span class="tok-kw">new</span> IllegalStateException(<span class="tok-str">&quot;Out of stock: &quot;</span> + code);
+            <span class="tok-kw">int</span> price = slot.product.price();
+            <span class="tok-kw">if</span> (balance &lt; price) <span class="tok-kw">throw</span> <span class="tok-kw">new</span> IllegalStateException(<span class="tok-str">&quot;Insert &quot;</span> + (price - balance) + <span class="tok-str">&quot; more&quot;</span>);
+            Map&lt;Coin, Integer&gt; change = changeStrategy.makeChange(balance - price, coinStock)
+                    .orElseThrow(() -&gt; <span class="tok-kw">new</span> IllegalStateException(<span class="tok-str">&quot;Cannot give exact change&quot;</span>));
+            change.forEach((c, n) -&gt; coinStock.merge(c, -n, Integer::sum));
+            slot.quantity--;
+            System.out.println(<span class="tok-str">&quot;Dispensed &quot;</span> + slot.product.name() + <span class="tok-str">&quot;, change &quot;</span> + change);
+            reset();
+        } <span class="tok-kw">catch</span> (RuntimeException e) {
+            state = balance &gt; <span class="tok-num">0</span> ? <span class="tok-kw">new</span> HasMoneyState() : <span class="tok-kw">new</span> IdleState();   <span class="tok-cm">// user can choose again or cancel</span>
+            <span class="tok-kw">throw</span> e;
+        }
+    }
+
+    Map&lt;Coin, Integer&gt; refundAll() {
+        Map&lt;Coin, Integer&gt; refund = <span class="tok-kw">new</span> EnumMap&lt;&gt;(Coin.<span class="tok-kw">class</span>);
+        <span class="tok-kw">for</span> (Coin c : inserted) { refund.merge(c, <span class="tok-num">1</span>, Integer::sum); coinStock.merge(c, -<span class="tok-num">1</span>, Integer::sum); }
+        reset();
+        <span class="tok-kw">return</span> refund;
+    }
+
+    <span class="tok-kw">private</span> <span class="tok-kw">void</span> reset() { inserted.clear(); balance = <span class="tok-num">0</span>; state = <span class="tok-kw">new</span> IdleState(); }
+}</code></pre></div>
+<p><strong>Discussion points</strong></p>
+<ul>
+<li>State pattern removes <code>if (state == ...)</code> checks; illegal actions throw clear errors.
+</li>
+<li>Refund returns the <strong>exact coins inserted</strong>, which is always possible.
+</li>
+<li>Extensions: card/UPI payment (<code>PaymentMethod</code> strategy), admin mode state, per-slot pricing changes, telemetry (Observer on low stock).
+</li>
+<li>Concurrency: a physical machine serves one user; <code>synchronized</code> public methods are enough.
+</li></ul>
+<hr>
+<h3 id="95-bookmyshow-movie-ticket-booking">9.5 BookMyShow (Movie Ticket Booking)<a class="heading-anchor" href="#95-bookmyshow-movie-ticket-booking" aria-label="Link to section">#</a></h3>
+<div class="diagram-mount" data-spec="{&quot;type&quot;: &quot;arch&quot;, &quot;title&quot;: &quot;BookMyShow Seat Hold &amp; Booking Flow&quot;, &quot;nodeW&quot;: 182, &quot;nodes&quot;: [{&quot;id&quot;: &quot;u&quot;, &quot;label&quot;: &quot;User&quot;, &quot;role&quot;: &quot;client&quot;, &quot;col&quot;: 0, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;bs&quot;, &quot;label&quot;: &quot;BookingService&quot;, &quot;sub&quot;: &quot;Hold → Pay → Confirm&quot;, &quot;role&quot;: &quot;service&quot;, &quot;col&quot;: 1, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;lock&quot;, &quot;label&quot;: &quot;SeatLockManager&quot;, &quot;sub&quot;: &quot;TTL holds (e.g. 5–10m)&quot;, &quot;role&quot;: &quot;cache&quot;, &quot;col&quot;: 2, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;seat&quot;, &quot;label&quot;: &quot;ShowSeat&quot;, &quot;sub&quot;: &quot;AVAILABLE / HELD / BOOKED&quot;, &quot;role&quot;: &quot;db&quot;, &quot;col&quot;: 2, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;pay&quot;, &quot;label&quot;: &quot;PaymentService&quot;, &quot;sub&quot;: &quot;Confirm or release hold&quot;, &quot;role&quot;: &quot;external&quot;, &quot;col&quot;: 1, &quot;row&quot;: 1}], &quot;edges&quot;: [{&quot;from&quot;: &quot;u&quot;, &quot;to&quot;: &quot;bs&quot;}, {&quot;from&quot;: &quot;bs&quot;, &quot;to&quot;: &quot;lock&quot;, &quot;label&quot;: &quot;lockSeats&quot;}, {&quot;from&quot;: &quot;lock&quot;, &quot;to&quot;: &quot;seat&quot;}, {&quot;from&quot;: &quot;bs&quot;, &quot;to&quot;: &quot;pay&quot;}, {&quot;from&quot;: &quot;pay&quot;, &quot;to&quot;: &quot;seat&quot;, &quot;label&quot;: &quot;BOOKED&quot;}], &quot;steps&quot;: [{&quot;nodes&quot;: [&quot;u&quot;, &quot;bs&quot;, &quot;lock&quot;, &quot;seat&quot;], &quot;edges&quot;: [0, 1, 2], &quot;text&quot;: &quot;Selected seats are atomically placed in HELD state with an expiring TTL lock.&quot;}, {&quot;nodes&quot;: [&quot;bs&quot;, &quot;pay&quot;, &quot;seat&quot;], &quot;edges&quot;: [3, 4], &quot;text&quot;: &quot;On payment success, seats flip permanently to BOOKED; on timeout/failure, locks expire back to AVAILABLE.&quot;}]}" data-ascii=""></div>
+<p><strong>Requirements:</strong> cities, theatres, screens, shows, seats. Search shows. Select seats, hold them for a few minutes, pay, confirm. Concurrent users must not double-book.</p>
+<p><strong>Entities:</strong> <code>Movie</code>, <code>Theatre</code>, <code>Screen</code>, <code>Show</code>, <code>Seat</code>, <code>ShowSeat</code>, <code>Booking</code>, <code>User</code>, <code>Payment</code>.</p>
+<p>Important modeling point: a physical <code>Seat</code> is the same for all shows. Per-show availability lives in <code>ShowSeat</code> (seat + show + status).</p>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">enum</span> SeatStatus { AVAILABLE, HELD, BOOKED }
+
+<span class="tok-kw">class</span> ShowSeat {
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> String seatId;
+    <span class="tok-kw">private</span> SeatStatus status = SeatStatus.AVAILABLE;
+    <span class="tok-kw">private</span> String heldBy;
+    <span class="tok-kw">private</span> Instant holdExpiry;
+
+    ShowSeat(String seatId) { <span class="tok-kw">this</span>.seatId = seatId; }
+
+    <span class="tok-kw">synchronized</span> <span class="tok-kw">boolean</span> tryHold(String userId, Duration ttl) {
+        Instant now = Instant.now();
+        <span class="tok-kw">boolean</span> holdExpired = status == SeatStatus.HELD &amp;&amp; now.isAfter(holdExpiry);
+        <span class="tok-kw">if</span> (status == SeatStatus.AVAILABLE || holdExpired) {
+            status = SeatStatus.HELD;
+            heldBy = userId;
+            holdExpiry = now.plus(ttl);
+            <span class="tok-kw">return</span> <span class="tok-kw">true</span>;
+        }
+        <span class="tok-kw">return</span> <span class="tok-kw">false</span>;
+    }
+
+    <span class="tok-kw">synchronized</span> <span class="tok-kw">boolean</span> confirm(String userId) {
+        <span class="tok-kw">if</span> (status == SeatStatus.HELD &amp;&amp; userId.equals(heldBy) &amp;&amp; Instant.now().isBefore(holdExpiry)) {
+            status = SeatStatus.BOOKED;
+            <span class="tok-kw">return</span> <span class="tok-kw">true</span>;
+        }
+        <span class="tok-kw">return</span> <span class="tok-kw">false</span>;
+    }
+
+    <span class="tok-kw">synchronized</span> <span class="tok-kw">void</span> release(String userId) {
+        <span class="tok-kw">if</span> (status == SeatStatus.HELD &amp;&amp; userId.equals(heldBy)) {
+            status = SeatStatus.AVAILABLE; heldBy = <span class="tok-kw">null</span>;
+        }
+    }
+    String getSeatId() { <span class="tok-kw">return</span> seatId; }
+}
+
+<span class="tok-kw">class</span> BookingService {
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> Map&lt;String, ShowSeat&gt; seatsById;     <span class="tok-cm">// for one show</span>
+    <span class="tok-kw">private</span> <span class="tok-kw">static</span> <span class="tok-kw">final</span> Duration HOLD_TTL = Duration.ofMinutes(<span class="tok-num">5</span>);
+
+    BookingService(Map&lt;String, ShowSeat&gt; seats) { <span class="tok-kw">this</span>.seatsById = seats; }
+
+    <span class="tok-cm">// all-or-nothing hold of multiple seats</span>
+    <span class="tok-kw">boolean</span> holdSeats(String userId, List&lt;String&gt; seatIds) {
+        List&lt;ShowSeat&gt; held = <span class="tok-kw">new</span> ArrayList&lt;&gt;();
+        <span class="tok-cm">// sort ids to get a consistent order (helps avoid deadlock if locks are nested)</span>
+        List&lt;String&gt; ordered = seatIds.stream().sorted().toList();
+        <span class="tok-kw">for</span> (String id : ordered) {
+            ShowSeat s = seatsById.get(id);
+            <span class="tok-kw">if</span> (s != <span class="tok-kw">null</span> &amp;&amp; s.tryHold(userId, HOLD_TTL)) held.add(s);
+            <span class="tok-kw">else</span> {
+                held.forEach(h -&gt; h.release(userId));   <span class="tok-cm">// rollback</span>
+                <span class="tok-kw">return</span> <span class="tok-kw">false</span>;
+            }
+        }
+        <span class="tok-kw">return</span> <span class="tok-kw">true</span>;
+    }
+
+    <span class="tok-kw">boolean</span> confirm(String userId, List&lt;String&gt; seatIds, PaymentGateway pg, <span class="tok-kw">double</span> amount) {
+        <span class="tok-kw">if</span> (!pg.charge(userId, amount)) { seatIds.forEach(id -&gt; seatsById.get(id).release(userId)); <span class="tok-kw">return</span> <span class="tok-kw">false</span>; }
+        <span class="tok-kw">for</span> (String id : seatIds) {
+            <span class="tok-kw">if</span> (!seatsById.get(id).confirm(userId)) {
+                pg.refund(userId, amount);     <span class="tok-cm">// hold expired during payment</span>
+                <span class="tok-kw">return</span> <span class="tok-kw">false</span>;
+            }
+        }
+        <span class="tok-kw">return</span> <span class="tok-kw">true</span>;
+    }
+}
+<span class="tok-kw">interface</span> PaymentGateway { <span class="tok-kw">boolean</span> charge(String user, <span class="tok-kw">double</span> amt); <span class="tok-kw">void</span> refund(String user, <span class="tok-kw">double</span> amt); }</code></pre></div>
+<p><strong>Key points:</strong></p>
+<ul>
+<li>Lock per <code>ShowSeat</code>, not a global lock. Different seats and shows proceed in parallel.
+</li>
+<li>Hold with TTL. Expired holds are treated as available lazily (inside <code>tryHold</code>), so no background job is required for correctness. Add one for cleanliness if needed.
+</li>
+<li>Multi-seat holds are all-or-nothing with rollback.
+</li>
+<li>Payment succeeds but the hold expired: refund. Discuss it as an edge case.
+</li></ul>
+<p><strong>Follow-ups:</strong></p>
+<ul>
+<li><em>Database version:</em> <code>UPDATE show_seat SET status=&#x27;HELD&#x27;, held_by=?, expiry=? WHERE id=? AND (status=&#x27;AVAILABLE&#x27; OR expiry &lt; now())</code>. Check the affected row count.
+</li>
+<li><em>Search by city and movie:</em> indexes <code>Map&lt;city, List&lt;Theatre&gt;&gt;</code>, <code>Map&lt;movieId, List&lt;Show&gt;&gt;</code>.
+</li>
+<li><em>Pricing:</em> Strategy by seat type or time of day.
+</li>
+<li><em>Notifications:</em> Observer on booking confirmed.
+</li></ul>
+<hr>
+<h3 id="96-splitwise">9.6 Splitwise<a class="heading-anchor" href="#96-splitwise" aria-label="Link to section">#</a></h3>
+<div class="diagram-mount" data-spec="{&quot;type&quot;: &quot;arch&quot;, &quot;title&quot;: &quot;Splitwise Expense &amp; Strategy Model&quot;, &quot;nodeW&quot;: 178, &quot;nodes&quot;: [{&quot;id&quot;: &quot;es&quot;, &quot;label&quot;: &quot;ExpenseService&quot;, &quot;sub&quot;: &quot;Creates &amp; validates&quot;, &quot;role&quot;: &quot;service&quot;, &quot;col&quot;: 0, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;st&quot;, &quot;label&quot;: &quot;SplitStrategy&quot;, &quot;sub&quot;: &quot;Equal · Exact · Percent&quot;, &quot;role&quot;: &quot;worker&quot;, &quot;col&quot;: 1, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;exp&quot;, &quot;label&quot;: &quot;Expense + Splits&quot;, &quot;sub&quot;: &quot;paidBy, group, shares&quot;, &quot;role&quot;: &quot;storage&quot;, &quot;col&quot;: 2, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;bs&quot;, &quot;label&quot;: &quot;BalanceSheet&quot;, &quot;sub&quot;: &quot;Net owe map per pair&quot;, &quot;role&quot;: &quot;db&quot;, &quot;col&quot;: 1, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;sim&quot;, &quot;label&quot;: &quot;Simplify Debt&quot;, &quot;sub&quot;: &quot;Min-cash-flow greedy&quot;, &quot;role&quot;: &quot;edge&quot;, &quot;col&quot;: 2, &quot;row&quot;: 1}], &quot;edges&quot;: [{&quot;from&quot;: &quot;es&quot;, &quot;to&quot;: &quot;st&quot;}, {&quot;from&quot;: &quot;st&quot;, &quot;to&quot;: &quot;exp&quot;}, {&quot;from&quot;: &quot;es&quot;, &quot;to&quot;: &quot;bs&quot;, &quot;label&quot;: &quot;update nets&quot;}, {&quot;from&quot;: &quot;bs&quot;, &quot;to&quot;: &quot;sim&quot;}], &quot;steps&quot;: [{&quot;nodes&quot;: [&quot;es&quot;, &quot;st&quot;, &quot;exp&quot;], &quot;edges&quot;: [0, 1], &quot;text&quot;: &quot;SplitStrategy computes and validates each member&#x27;s share (Equal, Exact, or Percent).&quot;}, {&quot;nodes&quot;: [&quot;es&quot;, &quot;bs&quot;, &quot;sim&quot;], &quot;edges&quot;: [2, 3], &quot;text&quot;: &quot;Pairwise balances update instantly; debt simplification minimizes total settlement transfers.&quot;}]}" data-ascii=""></div>
+<p><strong>Requirements:</strong> users, groups, add expenses with split types (equal, exact, percentage), track who owes whom, show balances, settle up.</p>
+<p><strong>Entities:</strong> <code>User</code>, <code>Expense</code>, <code>Split</code>, <code>Group</code>, <code>BalanceSheet</code>. <strong>Patterns:</strong> Strategy (split type), optionally Factory.</p>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">class</span> User { <span class="tok-kw">final</span> String id; <span class="tok-kw">final</span> String name; User(String id, String name) { <span class="tok-kw">this</span>.id = id; <span class="tok-kw">this</span>.name = name; } }
+
+<span class="tok-kw">class</span> Split {
+    <span class="tok-kw">final</span> User user; <span class="tok-kw">double</span> amount;
+    Split(User u, <span class="tok-kw">double</span> a) { user = u; amount = a; }
+}
+
+<span class="tok-kw">interface</span> SplitStrategy {
+    List&lt;Split&gt; split(<span class="tok-kw">double</span> total, List&lt;User&gt; users, List&lt;Double&gt; values);
+}
+<span class="tok-kw">class</span> EqualSplit <span class="tok-kw">implements</span> SplitStrategy {
+    <span class="tok-kw">public</span> List&lt;Split&gt; split(<span class="tok-kw">double</span> total, List&lt;User&gt; users, List&lt;Double&gt; values) {
+        <span class="tok-kw">double</span> each = total / users.size();
+        <span class="tok-kw">return</span> users.stream().map(u -&gt; <span class="tok-kw">new</span> Split(u, each)).toList();
+    }
+}
+<span class="tok-kw">class</span> ExactSplit <span class="tok-kw">implements</span> SplitStrategy {
+    <span class="tok-kw">public</span> List&lt;Split&gt; split(<span class="tok-kw">double</span> total, List&lt;User&gt; users, List&lt;Double&gt; values) {
+        <span class="tok-kw">double</span> sum = values.stream().mapToDouble(Double::doubleValue).sum();
+        <span class="tok-kw">if</span> (Math.abs(sum - total) &gt; <span class="tok-num">0.01</span>) <span class="tok-kw">throw</span> <span class="tok-kw">new</span> IllegalArgumentException(<span class="tok-str">&quot;Amounts must sum to total&quot;</span>);
+        List&lt;Split&gt; out = <span class="tok-kw">new</span> ArrayList&lt;&gt;();
+        <span class="tok-kw">for</span> (<span class="tok-kw">int</span> i = <span class="tok-num">0</span>; i &lt; users.size(); i++) out.add(<span class="tok-kw">new</span> Split(users.get(i), values.get(i)));
+        <span class="tok-kw">return</span> out;
+    }
+}
+<span class="tok-kw">class</span> PercentSplit <span class="tok-kw">implements</span> SplitStrategy {
+    <span class="tok-kw">public</span> List&lt;Split&gt; split(<span class="tok-kw">double</span> total, List&lt;User&gt; users, List&lt;Double&gt; values) {
+        <span class="tok-kw">double</span> pct = values.stream().mapToDouble(Double::doubleValue).sum();
+        <span class="tok-kw">if</span> (Math.abs(pct - <span class="tok-num">100</span>) &gt; <span class="tok-num">0.01</span>) <span class="tok-kw">throw</span> <span class="tok-kw">new</span> IllegalArgumentException(<span class="tok-str">&quot;Percentages must sum to 100&quot;</span>);
+        List&lt;Split&gt; out = <span class="tok-kw">new</span> ArrayList&lt;&gt;();
+        <span class="tok-kw">for</span> (<span class="tok-kw">int</span> i = <span class="tok-num">0</span>; i &lt; users.size(); i++) out.add(<span class="tok-kw">new</span> Split(users.get(i), total * values.get(i) / <span class="tok-num">100</span>));
+        <span class="tok-kw">return</span> out;
+    }
+}
+
+<span class="tok-kw">class</span> ExpenseService {
+    <span class="tok-cm">// balances.get(a).get(b) = amount a owes b (positive)</span>
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> Map&lt;String, Map&lt;String, Double&gt;&gt; balances = <span class="tok-kw">new</span> HashMap&lt;&gt;();
+
+    <span class="tok-kw">synchronized</span> <span class="tok-kw">void</span> addExpense(User paidBy, <span class="tok-kw">double</span> total, List&lt;User&gt; users,
+                                 SplitStrategy strategy, List&lt;Double&gt; values) {
+        <span class="tok-kw">for</span> (Split s : strategy.split(total, users, values)) {
+            <span class="tok-kw">if</span> (s.user.id.equals(paidBy.id)) <span class="tok-kw">continue</span>;
+            addDebt(s.user.id, paidBy.id, s.amount);
+        }
+    }
+
+    <span class="tok-kw">private</span> <span class="tok-kw">void</span> addDebt(String debtor, String creditor, <span class="tok-kw">double</span> amt) {
+        <span class="tok-cm">// net against reverse debt</span>
+        <span class="tok-kw">double</span> reverse = balances.getOrDefault(creditor, Map.of()).getOrDefault(debtor, <span class="tok-num">0.0</span>);
+        <span class="tok-kw">if</span> (reverse &gt;= amt) {
+            balances.get(creditor).put(debtor, reverse - amt);
+        } <span class="tok-kw">else</span> {
+            <span class="tok-kw">if</span> (reverse &gt; <span class="tok-num">0</span>) balances.get(creditor).put(debtor, <span class="tok-num">0.0</span>);
+            balances.computeIfAbsent(debtor, k -&gt; <span class="tok-kw">new</span> HashMap&lt;&gt;()).merge(creditor, amt - reverse, Double::sum);
+        }
+    }
+
+    <span class="tok-kw">void</span> showBalances() {
+        balances.forEach((a, m) -&gt; m.forEach((b, amt) -&gt; {
+            <span class="tok-kw">if</span> (amt &gt; <span class="tok-num">0.005</span>) System.out.printf(<span class="tok-str">&quot;%s owes %s: %.2f%n&quot;</span>, a, b, amt);
+        }));
+    }
+}</code></pre></div>
+<p><strong>Notes:</strong></p>
+<ul>
+<li>Money: use <code>BigDecimal</code> or integer paise in production code. Say so even if you use <code>double</code> in the interview.
+</li>
+<li>Rounding in equal split: 100 / 3. Give the remainder paise to the first user so splits sum to the total.
+</li>
+<li><strong>Simplify debts (advanced follow-up):</strong> compute each user&#x27;s net balance (<code>+</code> credit, <code>-</code> debt). Put creditors in a max-heap and debtors in another. Repeatedly match the largest debtor with the largest creditor, settle <code>min(|d|, c)</code>, push back the remainder. This minimizes the number of transactions in the common case.
+</li></ul>
+<hr>
+<h3 id="97-rate-limiter">9.7 Rate Limiter<a class="heading-anchor" href="#97-rate-limiter" aria-label="Link to section">#</a></h3>
+<div class="diagram-mount" data-spec="{&quot;type&quot;: &quot;arch&quot;, &quot;title&quot;: &quot;In-Process Rate Limiter Strategy&quot;, &quot;nodeW&quot;: 182, &quot;nodes&quot;: [{&quot;id&quot;: &quot;req&quot;, &quot;label&quot;: &quot;allowRequest(userId)&quot;, &quot;role&quot;: &quot;client&quot;, &quot;col&quot;: 0, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;rl&quot;, &quot;label&quot;: &quot;RateLimiter Interface&quot;, &quot;sub&quot;: &quot;Per-key ConcurrentHashMap&quot;, &quot;role&quot;: &quot;edge&quot;, &quot;col&quot;: 1, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;tb&quot;, &quot;label&quot;: &quot;Token Bucket&quot;, &quot;sub&quot;: &quot;Burst + smooth refill&quot;, &quot;role&quot;: &quot;service&quot;, &quot;col&quot;: 2, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;sw&quot;, &quot;label&quot;: &quot;Sliding Window Log&quot;, &quot;sub&quot;: &quot;Exact timestamp deque&quot;, &quot;role&quot;: &quot;worker&quot;, &quot;col&quot;: 2, &quot;row&quot;: 1}], &quot;edges&quot;: [{&quot;from&quot;: &quot;req&quot;, &quot;to&quot;: &quot;rl&quot;}, {&quot;from&quot;: &quot;rl&quot;, &quot;to&quot;: &quot;tb&quot;}, {&quot;from&quot;: &quot;rl&quot;, &quot;to&quot;: &quot;sw&quot;}], &quot;steps&quot;: [{&quot;nodes&quot;: [&quot;req&quot;, &quot;rl&quot;], &quot;edges&quot;: [0], &quot;text&quot;: &quot;Each user key maps to its own thread-safe limiter bucket.&quot;}, {&quot;nodes&quot;: [&quot;tb&quot;, &quot;sw&quot;], &quot;edges&quot;: [1, 2], &quot;text&quot;: &quot;Token Bucket allows short bursts efficiently; Sliding Window enforces exact rolling counts.&quot;}]}" data-ascii=""></div>
+<p><strong>Requirements:</strong> <code>allowRequest(userId)</code> returns true or false. Limit N requests per window per user. Must be thread safe. Algorithm should be swappable.</p>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">interface</span> RateLimiter { <span class="tok-kw">boolean</span> allowRequest(String key); }</code></pre></div>
+<p><strong>Token bucket</strong> (allows bursts, smooth refill):</p>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">class</span> TokenBucketLimiter <span class="tok-kw">implements</span> RateLimiter {
+    <span class="tok-kw">private</span> <span class="tok-kw">static</span> <span class="tok-kw">class</span> Bucket { <span class="tok-kw">double</span> tokens; <span class="tok-kw">long</span> lastRefillNanos; }
+
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> <span class="tok-kw">int</span> capacity;
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> <span class="tok-kw">double</span> refillPerSecond;
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> ConcurrentHashMap&lt;String, Bucket&gt; buckets = <span class="tok-kw">new</span> ConcurrentHashMap&lt;&gt;();
+
+    TokenBucketLimiter(<span class="tok-kw">int</span> capacity, <span class="tok-kw">double</span> refillPerSecond) {
+        <span class="tok-kw">this</span>.capacity = capacity; <span class="tok-kw">this</span>.refillPerSecond = refillPerSecond;
+    }
+
+    <span class="tok-kw">public</span> <span class="tok-kw">boolean</span> allowRequest(String key) {
+        Bucket b = buckets.computeIfAbsent(key, k -&gt; {
+            Bucket nb = <span class="tok-kw">new</span> Bucket(); nb.tokens = capacity; nb.lastRefillNanos = System.nanoTime(); <span class="tok-kw">return</span> nb;
+        });
+        <span class="tok-kw">synchronized</span> (b) {                              <span class="tok-cm">// per-user lock</span>
+            <span class="tok-kw">long</span> now = System.nanoTime();
+            <span class="tok-kw">double</span> refill = (now - b.lastRefillNanos) / 1e9 * refillPerSecond;
+            b.tokens = Math.min(capacity, b.tokens + refill);
+            b.lastRefillNanos = now;
+            <span class="tok-kw">if</span> (b.tokens &gt;= <span class="tok-num">1</span>) { b.tokens -= <span class="tok-num">1</span>; <span class="tok-kw">return</span> <span class="tok-kw">true</span>; }
+            <span class="tok-kw">return</span> <span class="tok-kw">false</span>;
+        }
+    }
+}</code></pre></div>
+<p><strong>Sliding window log</strong> (exact, more memory):</p>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">class</span> SlidingWindowLimiter <span class="tok-kw">implements</span> RateLimiter {
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> <span class="tok-kw">int</span> limit; <span class="tok-kw">private</span> <span class="tok-kw">final</span> <span class="tok-kw">long</span> windowMillis;
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> ConcurrentHashMap&lt;String, Deque&lt;Long&gt;&gt; logs = <span class="tok-kw">new</span> ConcurrentHashMap&lt;&gt;();
+    SlidingWindowLimiter(<span class="tok-kw">int</span> limit, <span class="tok-kw">long</span> windowMillis) { <span class="tok-kw">this</span>.limit = limit; <span class="tok-kw">this</span>.windowMillis = windowMillis; }
+
+    <span class="tok-kw">public</span> <span class="tok-kw">boolean</span> allowRequest(String key) {
+        Deque&lt;Long&gt; q = logs.computeIfAbsent(key, k -&gt; <span class="tok-kw">new</span> ArrayDeque&lt;&gt;());
+        <span class="tok-kw">long</span> now = System.currentTimeMillis();
+        <span class="tok-kw">synchronized</span> (q) {
+            <span class="tok-kw">while</span> (!q.isEmpty() &amp;&amp; now - q.peekFirst() &gt;= windowMillis) q.pollFirst();
+            <span class="tok-kw">if</span> (q.size() &lt; limit) { q.addLast(now); <span class="tok-kw">return</span> <span class="tok-kw">true</span>; }
+            <span class="tok-kw">return</span> <span class="tok-kw">false</span>;
+        }
+    }
+}</code></pre></div>
+<p><strong>Comparison:</strong></p>
+<div class="table-wrap"><table><thead><tr><th>Algorithm</th><th>Pros</th><th>Cons</th></tr></thead><tbody><tr><td>Fixed window counter</td><td>Simplest, O(1)</td><td>Burst of 2x at window boundary</td></tr><tr><td>Sliding window log</td><td>Exact</td><td>O(N) memory per user</td></tr><tr><td>Sliding window counter</td><td>Good approximation, low memory</td><td>Approximate</td></tr><tr><td>Token bucket</td><td>Allows bursts, O(1)</td><td>Two parameters to tune</td></tr><tr><td>Leaky bucket</td><td>Smooth constant output</td><td>No bursts allowed</td></tr></tbody></table></div>
+<p><strong>Follow-ups:</strong></p>
+<ul>
+<li><em>Distributed?</em> Keep state in Redis with an atomic Lua script (or <code>INCR</code> + <code>EXPIRE</code>).
+</li>
+<li><em>Memory leak from idle users?</em> Evict idle buckets with a scheduled cleanup or a cache with expiry.
+</li>
+<li><em>Different limits per tier?</em> Strategy or config lookup by user plan.
+</li></ul>
+<hr>
+<h3 id="98-tic-tac-toe-generalized-n-x-n">9.8 Tic-Tac-Toe (generalized N x N)<a class="heading-anchor" href="#98-tic-tac-toe-generalized-n-x-n" aria-label="Link to section">#</a></h3>
+<div class="diagram-mount" data-spec="{&quot;type&quot;: &quot;arch&quot;, &quot;title&quot;: &quot;O(1) Win-Check Tic-Tac-Toe Design&quot;, &quot;nodeW&quot;: 182, &quot;nodes&quot;: [{&quot;id&quot;: &quot;g&quot;, &quot;label&quot;: &quot;Game Loop&quot;, &quot;sub&quot;: &quot;Turns, draw &amp; winner&quot;, &quot;role&quot;: &quot;service&quot;, &quot;col&quot;: 0, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;b&quot;, &quot;label&quot;: &quot;Board (N × N)&quot;, &quot;sub&quot;: &quot;Validates empty cell&quot;, &quot;role&quot;: &quot;db&quot;, &quot;col&quot;: 1, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;c&quot;, &quot;label&quot;: &quot;O(1) Counters&quot;, &quot;sub&quot;: &quot;rows[], cols[], diag, antiDiag&quot;, &quot;role&quot;: &quot;cache&quot;, &quot;col&quot;: 2, &quot;row&quot;: 0}], &quot;edges&quot;: [{&quot;from&quot;: &quot;g&quot;, &quot;to&quot;: &quot;b&quot;, &quot;label&quot;: &quot;place(r,c,sym)&quot;}, {&quot;from&quot;: &quot;b&quot;, &quot;to&quot;: &quot;c&quot;, &quot;label&quot;: &quot;+1 / -1&quot;}, {&quot;from&quot;: &quot;c&quot;, &quot;to&quot;: &quot;g&quot;, &quot;dashed&quot;: true, &quot;label&quot;: &quot;|count| == N → win&quot;}], &quot;steps&quot;: [{&quot;nodes&quot;: [&quot;g&quot;, &quot;b&quot;], &quot;edges&quot;: [0], &quot;text&quot;: &quot;Game alternates players and validates cell bounds &amp; emptiness.&quot;}, {&quot;nodes&quot;: [&quot;b&quot;, &quot;c&quot;, &quot;g&quot;], &quot;edges&quot;: [1, 2], &quot;text&quot;: &quot;Per-player row/col/diagonal counters detect a win in O(1) without scanning the N×N board.&quot;}]}" data-ascii=""></div>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">enum</span> Mark { X, O }
+
+<span class="tok-kw">class</span> Player {
+    <span class="tok-kw">final</span> String name; <span class="tok-kw">final</span> Mark mark;
+    Player(String name, Mark mark) { <span class="tok-kw">this</span>.name = name; <span class="tok-kw">this</span>.mark = mark; }
+}
+
+<span class="tok-kw">class</span> Board {
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> <span class="tok-kw">int</span> n;
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> Mark[][] cells;
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> <span class="tok-kw">int</span>[] rows, cols;      <span class="tok-cm">// running sums: +1 for X, -1 for O</span>
+    <span class="tok-kw">private</span> <span class="tok-kw">int</span> diag, anti, moves;
+
+    Board(<span class="tok-kw">int</span> n) { <span class="tok-kw">this</span>.n = n; cells = <span class="tok-kw">new</span> Mark[n][n]; rows = <span class="tok-kw">new</span> <span class="tok-kw">int</span>[n]; cols = <span class="tok-kw">new</span> <span class="tok-kw">int</span>[n]; }
+
+    <span class="tok-kw">boolean</span> place(<span class="tok-kw">int</span> r, <span class="tok-kw">int</span> c, Mark m) {
+        <span class="tok-kw">if</span> (r &lt; <span class="tok-num">0</span> || c &lt; <span class="tok-num">0</span> || r &gt;= n || c &gt;= n || cells[r][c] != <span class="tok-kw">null</span>) <span class="tok-kw">return</span> <span class="tok-kw">false</span>;
+        cells[r][c] = m;
+        <span class="tok-kw">int</span> d = (m == Mark.X) ? <span class="tok-num">1</span> : -<span class="tok-num">1</span>;
+        rows[r] += d; cols[c] += d;
+        <span class="tok-kw">if</span> (r == c) diag += d;
+        <span class="tok-kw">if</span> (r + c == n - <span class="tok-num">1</span>) anti += d;
+        moves++;
+        <span class="tok-kw">return</span> <span class="tok-kw">true</span>;
+    }
+
+    <span class="tok-cm">// O(1) win check after the last move</span>
+    <span class="tok-kw">boolean</span> hasWon(<span class="tok-kw">int</span> r, <span class="tok-kw">int</span> c) {
+        <span class="tok-kw">return</span> Math.abs(rows[r]) == n || Math.abs(cols[c]) == n
+            || Math.abs(diag) == n || Math.abs(anti) == n;
+    }
+    <span class="tok-kw">boolean</span> isFull() { <span class="tok-kw">return</span> moves == n * n; }
+}
+
+<span class="tok-kw">class</span> Game {
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> Board board; <span class="tok-kw">private</span> <span class="tok-kw">final</span> Player[] players; <span class="tok-kw">private</span> <span class="tok-kw">int</span> turn = <span class="tok-num">0</span>;
+    <span class="tok-kw">private</span> <span class="tok-kw">boolean</span> over; <span class="tok-kw">private</span> Player winner;
+
+    Game(<span class="tok-kw">int</span> n, Player p1, Player p2) { board = <span class="tok-kw">new</span> Board(n); players = <span class="tok-kw">new</span> Player[]{p1, p2}; }
+
+    <span class="tok-kw">boolean</span> move(<span class="tok-kw">int</span> r, <span class="tok-kw">int</span> c) {
+        <span class="tok-kw">if</span> (over) <span class="tok-kw">throw</span> <span class="tok-kw">new</span> IllegalStateException(<span class="tok-str">&quot;Game over&quot;</span>);
+        Player p = players[turn];
+        <span class="tok-kw">if</span> (!board.place(r, c, p.mark)) <span class="tok-kw">return</span> <span class="tok-kw">false</span>;       <span class="tok-cm">// invalid move; same player retries</span>
+        <span class="tok-kw">if</span> (board.hasWon(r, c)) { over = <span class="tok-kw">true</span>; winner = p; }
+        <span class="tok-kw">else</span> <span class="tok-kw">if</span> (board.isFull()) over = <span class="tok-kw">true</span>;                <span class="tok-cm">// draw</span>
+        <span class="tok-kw">else</span> turn = <span class="tok-num">1</span> - turn;
+        <span class="tok-kw">return</span> <span class="tok-kw">true</span>;
+    }
+    Optional&lt;Player&gt; getWinner() { <span class="tok-kw">return</span> Optional.ofNullable(winner); }
+}</code></pre></div>
+<p><strong>Highlights:</strong> O(1) win detection with row, column, and diagonal counters. Extensions: AI player (Strategy), undo (Command), N players, game history, replay.</p>
+<h3 id="99-atm-full-solution">9.9 ATM (full solution)<a class="heading-anchor" href="#99-atm-full-solution" aria-label="Link to section">#</a></h3>
+<div class="diagram-mount" data-spec="{&quot;type&quot;: &quot;state&quot;, &quot;title&quot;: &quot;ATM Machine Lifecycle State Machine&quot;, &quot;nodeW&quot;: 148, &quot;colGap&quot;: 96, &quot;rowGap&quot;: 60, &quot;nodes&quot;: [{&quot;id&quot;: &quot;id&quot;, &quot;label&quot;: &quot;IDLE&quot;, &quot;role&quot;: &quot;state&quot;, &quot;col&quot;: 0, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;hc&quot;, &quot;label&quot;: &quot;HAS_CARD&quot;, &quot;role&quot;: &quot;queue&quot;, &quot;col&quot;: 1, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;au&quot;, &quot;label&quot;: &quot;AUTHENTICATED&quot;, &quot;role&quot;: &quot;edge&quot;, &quot;col&quot;: 2, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;tx&quot;, &quot;label&quot;: &quot;DISPENSING&quot;, &quot;sub&quot;: &quot;CoR cash notes&quot;, &quot;role&quot;: &quot;worker&quot;, &quot;col&quot;: 3, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;ej&quot;, &quot;label&quot;: &quot;EJECT_CARD&quot;, &quot;role&quot;: &quot;storage&quot;, &quot;col&quot;: 2, &quot;row&quot;: 1}], &quot;edges&quot;: [{&quot;from&quot;: &quot;id&quot;, &quot;to&quot;: &quot;hc&quot;, &quot;label&quot;: &quot;insertCard&quot;}, {&quot;from&quot;: &quot;hc&quot;, &quot;to&quot;: &quot;au&quot;, &quot;label&quot;: &quot;verifyPin&quot;}, {&quot;from&quot;: &quot;au&quot;, &quot;to&quot;: &quot;tx&quot;, &quot;label&quot;: &quot;withdraw&quot;}, {&quot;from&quot;: &quot;tx&quot;, &quot;to&quot;: &quot;ej&quot;}, {&quot;from&quot;: &quot;hc&quot;, &quot;to&quot;: &quot;ej&quot;, &quot;dashed&quot;: true, &quot;label&quot;: &quot;bad PIN&quot;}, {&quot;from&quot;: &quot;ej&quot;, &quot;to&quot;: &quot;id&quot;, &quot;dashed&quot;: true}], &quot;steps&quot;: [{&quot;nodes&quot;: [&quot;id&quot;, &quot;hc&quot;, &quot;au&quot;], &quot;edges&quot;: [0, 1], &quot;text&quot;: &quot;Card insertion and PIN verification guard access to account operations.&quot;}, {&quot;nodes&quot;: [&quot;au&quot;, &quot;tx&quot;], &quot;edges&quot;: [2], &quot;text&quot;: &quot;Cash withdrawal uses Chain of Responsibility (₹2000 → ₹500 → ₹100) handlers.&quot;}, {&quot;nodes&quot;: [&quot;tx&quot;, &quot;ej&quot;, &quot;id&quot;], &quot;edges&quot;: [3, 5], &quot;text&quot;: &quot;Card is ejected cleanly and ATM returns to IDLE.&quot;}]}" data-ascii=""></div>
+<p><strong>Requirements:</strong> insert card, enter PIN (3 attempts then block card), check balance, withdraw cash (limited by balance, daily limit, and cash available in the ATM in 2000/500/200/100 notes), deposit, eject card.</p>
+<p><strong>Patterns:</strong> State (Idle, CardInserted, Authenticated), Chain of Responsibility (note dispensing), Adapter/interface for the bank backend.</p>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">interface</span> BankService {                                    <span class="tok-cm">// adapter over the bank&#x27;s core system</span>
+    <span class="tok-kw">boolean</span> verifyPin(String cardNo, String pin);
+    <span class="tok-kw">long</span> balance(String accountId);
+    <span class="tok-kw">boolean</span> debit(String accountId, <span class="tok-kw">long</span> amount, String txnId);   <span class="tok-cm">// idempotent by txnId</span>
+    <span class="tok-kw">void</span> credit(String accountId, <span class="tok-kw">long</span> amount, String txnId);
+    String accountFor(String cardNo);
+}
+
+<span class="tok-kw">record</span> Card(String number, String holder) {}
+
+<span class="tok-cm">// ---- Chain of Responsibility for cash ----</span>
+<span class="tok-kw">abstract</span> <span class="tok-kw">class</span> NoteDispenser {
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> <span class="tok-kw">int</span> denomination; <span class="tok-kw">private</span> <span class="tok-kw">int</span> count; <span class="tok-kw">private</span> NoteDispenser next;
+    NoteDispenser(<span class="tok-kw">int</span> denomination, <span class="tok-kw">int</span> count) { <span class="tok-kw">this</span>.denomination = denomination; <span class="tok-kw">this</span>.count = count; }
+    NoteDispenser then(NoteDispenser n) { <span class="tok-kw">this</span>.next = n; <span class="tok-kw">return</span> n; }
+
+    <span class="tok-cm">// plan first (do not change counts until the full amount is possible)</span>
+    <span class="tok-kw">boolean</span> canDispense(<span class="tok-kw">int</span> amount) {
+        <span class="tok-kw">int</span> use = Math.min(amount / denomination, count);
+        <span class="tok-kw">int</span> rest = amount - use * denomination;
+        <span class="tok-kw">if</span> (rest == <span class="tok-num">0</span>) <span class="tok-kw">return</span> <span class="tok-kw">true</span>;
+        <span class="tok-kw">return</span> next != <span class="tok-kw">null</span> &amp;&amp; next.canDispense(rest);
+    }
+    <span class="tok-kw">void</span> dispense(<span class="tok-kw">int</span> amount, Map&lt;Integer, Integer&gt; out) {
+        <span class="tok-kw">int</span> use = Math.min(amount / denomination, count);
+        <span class="tok-kw">if</span> (use &gt; <span class="tok-num">0</span>) { count -= use; out.put(denomination, use); }
+        <span class="tok-kw">int</span> rest = amount - use * denomination;
+        <span class="tok-kw">if</span> (rest &gt; <span class="tok-num">0</span>) next.dispense(rest, out);
+    }
+}
+<span class="tok-kw">class</span> Notes2000 <span class="tok-kw">extends</span> NoteDispenser { Notes2000(<span class="tok-kw">int</span> c) { <span class="tok-kw">super</span>(<span class="tok-num">2000</span>, c); } }
+<span class="tok-kw">class</span> Notes500  <span class="tok-kw">extends</span> NoteDispenser { Notes500(<span class="tok-kw">int</span> c)  { <span class="tok-kw">super</span>(<span class="tok-num">500</span>, c); } }
+<span class="tok-kw">class</span> Notes200  <span class="tok-kw">extends</span> NoteDispenser { Notes200(<span class="tok-kw">int</span> c)  { <span class="tok-kw">super</span>(<span class="tok-num">200</span>, c); } }
+<span class="tok-kw">class</span> Notes100  <span class="tok-kw">extends</span> NoteDispenser { Notes100(<span class="tok-kw">int</span> c)  { <span class="tok-kw">super</span>(<span class="tok-num">100</span>, c); } }
+
+<span class="tok-cm">// ---- State ----</span>
+<span class="tok-kw">interface</span> AtmState {
+    <span class="tok-kw">default</span> <span class="tok-kw">void</span> insertCard(Atm atm, Card c) { <span class="tok-kw">throw</span> <span class="tok-kw">new</span> IllegalStateException(<span class="tok-str">&quot;Card already inserted&quot;</span>); }
+    <span class="tok-kw">default</span> <span class="tok-kw">void</span> enterPin(Atm atm, String pin) { <span class="tok-kw">throw</span> <span class="tok-kw">new</span> IllegalStateException(<span class="tok-str">&quot;Insert card first&quot;</span>); }
+    <span class="tok-kw">default</span> <span class="tok-kw">long</span> balance(Atm atm) { <span class="tok-kw">throw</span> <span class="tok-kw">new</span> IllegalStateException(<span class="tok-str">&quot;Not authenticated&quot;</span>); }
+    <span class="tok-kw">default</span> Map&lt;Integer, Integer&gt; withdraw(Atm atm, <span class="tok-kw">int</span> amount) { <span class="tok-kw">throw</span> <span class="tok-kw">new</span> IllegalStateException(<span class="tok-str">&quot;Not authenticated&quot;</span>); }
+    <span class="tok-kw">default</span> <span class="tok-kw">void</span> eject(Atm atm) { atm.reset(); }
+}
+<span class="tok-kw">class</span> IdleAtm <span class="tok-kw">implements</span> AtmState {
+    <span class="tok-kw">public</span> <span class="tok-kw">void</span> insertCard(Atm atm, Card c) {
+        <span class="tok-kw">if</span> (atm.isBlocked(c.number())) <span class="tok-kw">throw</span> <span class="tok-kw">new</span> IllegalStateException(<span class="tok-str">&quot;Card blocked&quot;</span>);
+        atm.setCard(c); atm.setState(<span class="tok-kw">new</span> CardInsertedAtm());
+    }
+    <span class="tok-kw">public</span> <span class="tok-kw">void</span> eject(Atm atm) { <span class="tok-cm">/* nothing */</span> }
+}
+<span class="tok-kw">class</span> CardInsertedAtm <span class="tok-kw">implements</span> AtmState {
+    <span class="tok-kw">private</span> <span class="tok-kw">int</span> attempts = <span class="tok-num">0</span>;
+    <span class="tok-kw">public</span> <span class="tok-kw">void</span> enterPin(Atm atm, String pin) {
+        <span class="tok-kw">if</span> (atm.bank().verifyPin(atm.card().number(), pin)) { atm.setState(<span class="tok-kw">new</span> AuthenticatedAtm()); <span class="tok-kw">return</span>; }
+        <span class="tok-kw">if</span> (++attempts &gt;= <span class="tok-num">3</span>) { atm.block(atm.card().number()); atm.reset(); <span class="tok-kw">throw</span> <span class="tok-kw">new</span> IllegalStateException(<span class="tok-str">&quot;Card blocked&quot;</span>); }
+        <span class="tok-kw">throw</span> <span class="tok-kw">new</span> IllegalArgumentException(<span class="tok-str">&quot;Wrong PIN, attempts left: &quot;</span> + (<span class="tok-num">3</span> - attempts));
+    }
+}
+<span class="tok-kw">class</span> AuthenticatedAtm <span class="tok-kw">implements</span> AtmState {
+    <span class="tok-kw">public</span> <span class="tok-kw">long</span> balance(Atm atm) { <span class="tok-kw">return</span> atm.bank().balance(atm.account()); }
+    <span class="tok-kw">public</span> Map&lt;Integer, Integer&gt; withdraw(Atm atm, <span class="tok-kw">int</span> amount) { <span class="tok-kw">return</span> atm.doWithdraw(amount); }
+}
+
+<span class="tok-kw">class</span> Atm {
+    <span class="tok-kw">private</span> <span class="tok-kw">static</span> <span class="tok-kw">final</span> <span class="tok-kw">long</span> DAILY_LIMIT = 25_000;
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> BankService bank;
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> NoteDispenser chain;
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> Set&lt;String&gt; blockedCards = <span class="tok-kw">new</span> HashSet&lt;&gt;();
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> Map&lt;String, Long&gt; withdrawnToday = <span class="tok-kw">new</span> HashMap&lt;&gt;();   <span class="tok-cm">// per account (in reality from bank)</span>
+    <span class="tok-kw">private</span> AtmState state = <span class="tok-kw">new</span> IdleAtm();
+    <span class="tok-kw">private</span> Card card;
+
+    Atm(BankService bank, NoteDispenser chain) { <span class="tok-kw">this</span>.bank = bank; <span class="tok-kw">this</span>.chain = chain; }
+
+    <span class="tok-kw">public</span> <span class="tok-kw">synchronized</span> <span class="tok-kw">void</span> insertCard(Card c) { state.insertCard(<span class="tok-kw">this</span>, c); }
+    <span class="tok-kw">public</span> <span class="tok-kw">synchronized</span> <span class="tok-kw">void</span> enterPin(String pin) { state.enterPin(<span class="tok-kw">this</span>, pin); }
+    <span class="tok-kw">public</span> <span class="tok-kw">synchronized</span> <span class="tok-kw">long</span> checkBalance() { <span class="tok-kw">return</span> state.balance(<span class="tok-kw">this</span>); }
+    <span class="tok-kw">public</span> <span class="tok-kw">synchronized</span> Map&lt;Integer, Integer&gt; withdraw(<span class="tok-kw">int</span> amount) { <span class="tok-kw">return</span> state.withdraw(<span class="tok-kw">this</span>, amount); }
+    <span class="tok-kw">public</span> <span class="tok-kw">synchronized</span> <span class="tok-kw">void</span> ejectCard() { state.eject(<span class="tok-kw">this</span>); }
+
+    Map&lt;Integer, Integer&gt; doWithdraw(<span class="tok-kw">int</span> amount) {
+        <span class="tok-kw">if</span> (amount &lt;= <span class="tok-num">0</span> || amount % <span class="tok-num">100</span> != <span class="tok-num">0</span>) <span class="tok-kw">throw</span> <span class="tok-kw">new</span> IllegalArgumentException(<span class="tok-str">&quot;Amount must be a multiple of 100&quot;</span>);
+        <span class="tok-kw">long</span> today = withdrawnToday.getOrDefault(account(), 0L);
+        <span class="tok-kw">if</span> (today + amount &gt; DAILY_LIMIT) <span class="tok-kw">throw</span> <span class="tok-kw">new</span> IllegalStateException(<span class="tok-str">&quot;Daily limit exceeded&quot;</span>);
+        <span class="tok-kw">if</span> (!chain.canDispense(amount)) <span class="tok-kw">throw</span> <span class="tok-kw">new</span> IllegalStateException(<span class="tok-str">&quot;ATM cannot dispense this amount&quot;</span>);
+        String txnId = UUID.randomUUID().toString();
+        <span class="tok-kw">if</span> (!bank.debit(account(), amount, txnId)) <span class="tok-kw">throw</span> <span class="tok-kw">new</span> IllegalStateException(<span class="tok-str">&quot;Insufficient balance&quot;</span>);
+        Map&lt;Integer, Integer&gt; notes = <span class="tok-kw">new</span> TreeMap&lt;&gt;(Comparator.reverseOrder());
+        chain.dispense(amount, notes);           <span class="tok-cm">// if hardware fails here: reverse with bank.credit(..., txnId)</span>
+        withdrawnToday.merge(account(), (<span class="tok-kw">long</span>) amount, Long::sum);
+        <span class="tok-kw">return</span> notes;
+    }
+
+    <span class="tok-cm">// helpers used by states</span>
+    BankService bank() { <span class="tok-kw">return</span> bank; }
+    Card card() { <span class="tok-kw">return</span> card; }
+    String account() { <span class="tok-kw">return</span> bank.accountFor(card.number()); }
+    <span class="tok-kw">void</span> setCard(Card c) { card = c; }
+    <span class="tok-kw">void</span> setState(AtmState s) { state = s; }
+    <span class="tok-kw">boolean</span> isBlocked(String cardNo) { <span class="tok-kw">return</span> blockedCards.contains(cardNo); }
+    <span class="tok-kw">void</span> block(String cardNo) { blockedCards.add(cardNo); }
+    <span class="tok-kw">void</span> reset() { card = <span class="tok-kw">null</span>; state = <span class="tok-kw">new</span> IdleAtm(); }
+}
+<span class="tok-cm">// Setup: NoteDispenser chain = new Notes2000(50); chain.then(new Notes500(100)).then(new Notes200(100)).then(new Notes100(200));</span></code></pre></div>
+<p><strong>Discussion points</strong></p>
+<ul>
+<li><code>canDispense</code> checks the whole amount before changing note counts (no half-dispensed state).
+</li>
+<li><strong>Money safety:</strong> debit with an idempotent transaction ID; if the hardware fails after debit, issue a reversal. In real ATMs, reconciliation handles disputes.
+</li>
+<li>Greedy note selection can fail when a smaller note combination exists (e.g., 600 with only 500s and 200s: greedy takes 500 then cannot make 100, while 3×200 works). Mention a backtracking/DP planner as an improvement.
+</li>
+<li>Extensions: mini statement, PIN change, deposit with note counting, multiple languages.
+</li></ul>
+<hr>
+<h3 id="910-snake-and-ladder-full-solution">9.10 Snake and Ladder (full solution)<a class="heading-anchor" href="#910-snake-and-ladder-full-solution" aria-label="Link to section">#</a></h3>
+<div class="diagram-mount" data-spec="{&quot;type&quot;: &quot;arch&quot;, &quot;title&quot;: &quot;Snake &amp; Ladder Core Components&quot;, &quot;nodeW&quot;: 176, &quot;nodes&quot;: [{&quot;id&quot;: &quot;g&quot;, &quot;label&quot;: &quot;Game&quot;, &quot;sub&quot;: &quot;Deque turn queue&quot;, &quot;role&quot;: &quot;service&quot;, &quot;col&quot;: 0, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;d&quot;, &quot;label&quot;: &quot;Dice&quot;, &quot;sub&quot;: &quot;1..6 (configurable count)&quot;, &quot;role&quot;: &quot;worker&quot;, &quot;col&quot;: 1, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;b&quot;, &quot;label&quot;: &quot;Board&quot;, &quot;sub&quot;: &quot;Size + jump map&quot;, &quot;role&quot;: &quot;db&quot;, &quot;col&quot;: 2, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;j&quot;, &quot;label&quot;: &quot;Jump (Snake/Ladder)&quot;, &quot;sub&quot;: &quot;start → end position&quot;, &quot;role&quot;: &quot;queue&quot;, &quot;col&quot;: 2, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;p&quot;, &quot;label&quot;: &quot;Player&quot;, &quot;sub&quot;: &quot;id, currentPos&quot;, &quot;role&quot;: &quot;client&quot;, &quot;col&quot;: 0, &quot;row&quot;: 1}], &quot;edges&quot;: [{&quot;from&quot;: &quot;g&quot;, &quot;to&quot;: &quot;d&quot;, &quot;label&quot;: &quot;roll()&quot;}, {&quot;from&quot;: &quot;g&quot;, &quot;to&quot;: &quot;p&quot;, &quot;label&quot;: &quot;move&quot;}, {&quot;from&quot;: &quot;p&quot;, &quot;to&quot;: &quot;b&quot;, &quot;label&quot;: &quot;check cell&quot;}, {&quot;from&quot;: &quot;b&quot;, &quot;to&quot;: &quot;j&quot;, &quot;dashed&quot;: true, &quot;label&quot;: &quot;jump if any&quot;}], &quot;steps&quot;: [{&quot;nodes&quot;: [&quot;g&quot;, &quot;d&quot;, &quot;p&quot;], &quot;edges&quot;: [0, 1], &quot;text&quot;: &quot;Each turn pops the next player from a deque, rolls the dice, and computes the tentative cell.&quot;}, {&quot;nodes&quot;: [&quot;p&quot;, &quot;b&quot;, &quot;j&quot;], &quot;edges&quot;: [2, 3], &quot;text&quot;: &quot;If the cell matches a snake head or ladder base, the player jumps immediately to its target.&quot;}]}" data-ascii=""></div>
+<p><strong>Requirements:</strong> N×N board (default 100 cells), snakes and ladders configured at start, 2+ players, one or more dice, players take turns; landing on a snake head moves down, on a ladder bottom moves up; exact roll needed to land on 100 (overshoot = stay). First to reach the end wins (optionally continue for rankings).</p>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">interface</span> Dice { <span class="tok-kw">int</span> roll(); }
+<span class="tok-kw">class</span> RandomDice <span class="tok-kw">implements</span> Dice {
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> <span class="tok-kw">int</span> count; <span class="tok-kw">private</span> <span class="tok-kw">final</span> Random rnd;
+    RandomDice(<span class="tok-kw">int</span> count, Random rnd) { <span class="tok-kw">this</span>.count = count; <span class="tok-kw">this</span>.rnd = rnd; }
+    <span class="tok-kw">public</span> <span class="tok-kw">int</span> roll() { <span class="tok-kw">int</span> s = <span class="tok-num">0</span>; <span class="tok-kw">for</span> (<span class="tok-kw">int</span> i = <span class="tok-num">0</span>; i &lt; count; i++) s += <span class="tok-num">1</span> + rnd.nextInt(<span class="tok-num">6</span>); <span class="tok-kw">return</span> s; }
+}
+<span class="tok-kw">class</span> FixedDice <span class="tok-kw">implements</span> Dice {                                <span class="tok-cm">// for tests</span>
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> Iterator&lt;Integer&gt; it; FixedDice(List&lt;Integer&gt; rolls) { it = rolls.iterator(); }
+    <span class="tok-kw">public</span> <span class="tok-kw">int</span> roll() { <span class="tok-kw">return</span> it.next(); }
+}
+
+<span class="tok-kw">record</span> Jump(<span class="tok-kw">int</span> from, <span class="tok-kw">int</span> to) {}    <span class="tok-cm">// snake if to &lt; from, ladder if to &gt; from</span>
+
+<span class="tok-kw">class</span> Board {
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> <span class="tok-kw">int</span> size;
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> Map&lt;Integer, Integer&gt; jumps = <span class="tok-kw">new</span> HashMap&lt;&gt;();
+    Board(<span class="tok-kw">int</span> size, List&lt;Jump&gt; snakesAndLadders) {
+        <span class="tok-kw">this</span>.size = size;
+        <span class="tok-kw">for</span> (Jump j : snakesAndLadders) {
+            <span class="tok-kw">if</span> (j.from() &lt;= <span class="tok-num">1</span> || j.from() &gt;= size || j.to() &lt; <span class="tok-num">1</span> || j.to() &gt; size || j.from() == j.to())
+                <span class="tok-kw">throw</span> <span class="tok-kw">new</span> IllegalArgumentException(<span class="tok-str">&quot;Invalid jump &quot;</span> + j);
+            <span class="tok-kw">if</span> (jumps.containsKey(j.from())) <span class="tok-kw">throw</span> <span class="tok-kw">new</span> IllegalArgumentException(<span class="tok-str">&quot;Two jumps start at &quot;</span> + j.from());
+            jumps.put(j.from(), j.to());
+        }
+        <span class="tok-cm">// optional: detect cycles (a ladder ending on a snake head that leads back) by following chains</span>
+    }
+    <span class="tok-kw">int</span> size() { <span class="tok-kw">return</span> size; }
+    <span class="tok-kw">int</span> resolve(<span class="tok-kw">int</span> pos) {                         <span class="tok-cm">// follow chained jumps (ladder top on a snake head)</span>
+        Set&lt;Integer&gt; seen = <span class="tok-kw">new</span> HashSet&lt;&gt;();
+        <span class="tok-kw">while</span> (jumps.containsKey(pos)) {
+            <span class="tok-kw">if</span> (!seen.add(pos)) <span class="tok-kw">throw</span> <span class="tok-kw">new</span> IllegalStateException(<span class="tok-str">&quot;Cycle at &quot;</span> + pos);
+            pos = jumps.get(pos);
+        }
+        <span class="tok-kw">return</span> pos;
+    }
+}
+
+<span class="tok-kw">class</span> Player {
+    <span class="tok-kw">final</span> String name; <span class="tok-kw">int</span> position = <span class="tok-num">1</span>;          <span class="tok-cm">// start at cell 1 (some variants start at 0)</span>
+    Player(String name) { <span class="tok-kw">this</span>.name = name; }
+}
+
+<span class="tok-kw">class</span> Game {
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> Board board; <span class="tok-kw">private</span> <span class="tok-kw">final</span> Dice dice;
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> Deque&lt;Player&gt; turnQueue;
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> List&lt;Player&gt; winners = <span class="tok-kw">new</span> ArrayList&lt;&gt;();
+
+    Game(Board board, Dice dice, List&lt;Player&gt; players) {
+        <span class="tok-kw">if</span> (players.size() &lt; <span class="tok-num">2</span>) <span class="tok-kw">throw</span> <span class="tok-kw">new</span> IllegalArgumentException(<span class="tok-str">&quot;Need at least 2 players&quot;</span>);
+        <span class="tok-kw">this</span>.board = board; <span class="tok-kw">this</span>.dice = dice; <span class="tok-kw">this</span>.turnQueue = <span class="tok-kw">new</span> ArrayDeque&lt;&gt;(players);
+    }
+
+    <span class="tok-cm">/** Plays one turn; returns the player who just moved. */</span>
+    Player playTurn() {
+        Player p = turnQueue.pollFirst();
+        <span class="tok-kw">int</span> roll = dice.roll();
+        <span class="tok-kw">int</span> target = p.position + roll;
+        <span class="tok-kw">if</span> (target &lt;= board.size()) {
+            <span class="tok-kw">int</span> end = board.resolve(target);
+            System.out.printf(<span class="tok-str">&quot;%s rolled %d: %d -&gt; %d%n&quot;</span>, p.name, roll, p.position, end);
+            p.position = end;
+        } <span class="tok-kw">else</span> {
+            System.out.printf(<span class="tok-str">&quot;%s rolled %d: stays at %d%n&quot;</span>, p.name, roll, p.position);
+        }
+        <span class="tok-kw">if</span> (p.position == board.size()) winners.add(p);
+        <span class="tok-kw">else</span> turnQueue.addLast(p);
+        <span class="tok-kw">return</span> p;
+    }
+
+    Player playUntilWinner() {
+        <span class="tok-kw">while</span> (winners.isEmpty()) playTurn();
+        <span class="tok-kw">return</span> winners.get(<span class="tok-num">0</span>);
+    }
+}</code></pre></div>
+<p><strong>Discussion points</strong></p>
+<ul>
+<li><code>Dice</code> interface allows fixed dice for deterministic tests and variants (two dice, crooked dice).
+</li>
+<li><code>ArrayDeque</code> makes turn rotation O(1); finished players are removed.
+</li>
+<li>Extensions: rolling a 6 gives another turn (re-add at front), three 6s cancel the turn, multiple winners/ranking (keep playing until one player is left), power-ups (new <code>Cell</code> types via a <code>CellEffect</code> strategy).
+</li></ul>
+<hr>
+<h3 id="911-logger-framework-full-solution">9.11 Logger framework (full solution)<a class="heading-anchor" href="#911-logger-framework-full-solution" aria-label="Link to section">#</a></h3>
+<div class="diagram-mount" data-spec="{&quot;type&quot;: &quot;arch&quot;, &quot;title&quot;: &quot;Logger Framework (Chain + Sink Strategy)&quot;, &quot;nodeW&quot;: 176, &quot;nodes&quot;: [{&quot;id&quot;: &quot;app&quot;, &quot;label&quot;: &quot;Application Code&quot;, &quot;sub&quot;: &quot;logger.info(&#x27;...&#x27;)&quot;, &quot;role&quot;: &quot;client&quot;, &quot;col&quot;: 0, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;dbg&quot;, &quot;label&quot;: &quot;DEBUG Handler&quot;, &quot;role&quot;: &quot;edge&quot;, &quot;col&quot;: 1, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;inf&quot;, &quot;label&quot;: &quot;INFO Handler&quot;, &quot;role&quot;: &quot;service&quot;, &quot;col&quot;: 2, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;err&quot;, &quot;label&quot;: &quot;ERROR Handler&quot;, &quot;role&quot;: &quot;cache&quot;, &quot;col&quot;: 3, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;snk&quot;, &quot;label&quot;: &quot;LogAppender / Sink&quot;, &quot;sub&quot;: &quot;Console · File · DB&quot;, &quot;role&quot;: &quot;storage&quot;, &quot;col&quot;: 2, &quot;row&quot;: 1}], &quot;edges&quot;: [{&quot;from&quot;: &quot;app&quot;, &quot;to&quot;: &quot;dbg&quot;}, {&quot;from&quot;: &quot;dbg&quot;, &quot;to&quot;: &quot;inf&quot;, &quot;label&quot;: &quot;next&quot;}, {&quot;from&quot;: &quot;inf&quot;, &quot;to&quot;: &quot;err&quot;, &quot;label&quot;: &quot;next&quot;}, {&quot;from&quot;: &quot;dbg&quot;, &quot;to&quot;: &quot;snk&quot;, &quot;dashed&quot;: true}, {&quot;from&quot;: &quot;inf&quot;, &quot;to&quot;: &quot;snk&quot;}, {&quot;from&quot;: &quot;err&quot;, &quot;to&quot;: &quot;snk&quot;}], &quot;steps&quot;: [{&quot;nodes&quot;: [&quot;app&quot;, &quot;dbg&quot;, &quot;inf&quot;, &quot;err&quot;], &quot;edges&quot;: [0, 1, 2], &quot;text&quot;: &quot;Log messages walk a Chain of Responsibility filtered by severity threshold.&quot;}, {&quot;nodes&quot;: [&quot;inf&quot;, &quot;err&quot;, &quot;snk&quot;], &quot;edges&quot;: [4, 5], &quot;text&quot;: &quot;Matching levels format and dispatch to one or more pluggable appenders (Console/File/DB).&quot;}]}" data-ascii=""></div>
+<p><strong>Requirements:</strong> log levels (DEBUG &lt; INFO &lt; WARN &lt; ERROR), a minimum level per logger, multiple destinations (console, file), configurable format, thread-safe, optional async logging so app threads do not block on I/O.</p>
+<p><strong>Patterns:</strong> Strategy (appenders and formatters), Chain of Responsibility or filtering by level, Singleton-like registry (<code>LoggerFactory</code>), Producer-consumer for async.</p>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">enum</span> Level { DEBUG, INFO, WARN, ERROR }
+
+<span class="tok-kw">record</span> LogEvent(Instant time, Level level, String logger, String thread, String message, Throwable error) {}
+
+<span class="tok-kw">interface</span> Formatter { String format(LogEvent e); }
+<span class="tok-kw">class</span> SimpleFormatter <span class="tok-kw">implements</span> Formatter {
+    <span class="tok-kw">private</span> <span class="tok-kw">static</span> <span class="tok-kw">final</span> DateTimeFormatter TS = DateTimeFormatter.ISO_INSTANT;   <span class="tok-cm">// immutable, thread-safe</span>
+    <span class="tok-kw">public</span> String format(LogEvent e) {
+        String base = String.format(<span class="tok-str">&quot;%s [%s] %-5s %s - %s&quot;</span>, TS.format(e.time()), e.thread(), e.level(), e.logger(), e.message());
+        <span class="tok-kw">return</span> e.error() == <span class="tok-kw">null</span> ? base : base + <span class="tok-str">&quot; | &quot;</span> + e.error();
+    }
+}
+
+<span class="tok-kw">interface</span> Appender { <span class="tok-kw">void</span> append(LogEvent e); <span class="tok-kw">default</span> <span class="tok-kw">void</span> close() {} }
+
+<span class="tok-kw">class</span> ConsoleAppender <span class="tok-kw">implements</span> Appender {
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> Formatter f; ConsoleAppender(Formatter f) { <span class="tok-kw">this</span>.f = f; }
+    <span class="tok-kw">public</span> <span class="tok-kw">synchronized</span> <span class="tok-kw">void</span> append(LogEvent e) { System.out.println(f.format(e)); }
+}
+
+<span class="tok-kw">class</span> FileAppender <span class="tok-kw">implements</span> Appender {
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> Formatter f; <span class="tok-kw">private</span> <span class="tok-kw">final</span> BufferedWriter w;
+    FileAppender(Path path, Formatter f) <span class="tok-kw">throws</span> IOException {
+        <span class="tok-kw">this</span>.f = f; <span class="tok-kw">this</span>.w = Files.newBufferedWriter(path, StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+    }
+    <span class="tok-kw">public</span> <span class="tok-kw">synchronized</span> <span class="tok-kw">void</span> append(LogEvent e) {
+        <span class="tok-kw">try</span> { w.write(f.format(e)); w.newLine(); w.flush(); } <span class="tok-kw">catch</span> (IOException ex) { ex.printStackTrace(); }
+    }
+    <span class="tok-kw">public</span> <span class="tok-kw">synchronized</span> <span class="tok-kw">void</span> close() { <span class="tok-kw">try</span> { w.close(); } <span class="tok-kw">catch</span> (IOException ignored) {} }
+}
+
+<span class="tok-cm">// Decorator: makes any appender asynchronous (producer-consumer)</span>
+<span class="tok-kw">class</span> AsyncAppender <span class="tok-kw">implements</span> Appender {
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> Appender delegate;
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> BlockingQueue&lt;LogEvent&gt; queue;
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> Thread worker;
+    <span class="tok-kw">private</span> <span class="tok-kw">volatile</span> <span class="tok-kw">boolean</span> running = <span class="tok-kw">true</span>;
+
+    AsyncAppender(Appender delegate, <span class="tok-kw">int</span> capacity) {
+        <span class="tok-kw">this</span>.delegate = delegate; <span class="tok-kw">this</span>.queue = <span class="tok-kw">new</span> ArrayBlockingQueue&lt;&gt;(capacity);
+        <span class="tok-kw">this</span>.worker = <span class="tok-kw">new</span> Thread(<span class="tok-kw">this</span>::drain, <span class="tok-str">&quot;async-logger&quot;</span>); worker.setDaemon(<span class="tok-kw">true</span>); worker.start();
+    }
+    <span class="tok-kw">public</span> <span class="tok-kw">void</span> append(LogEvent e) {
+        <span class="tok-kw">if</span> (!queue.offer(e)) { <span class="tok-cm">/* queue full: drop DEBUG/INFO, or block for ERROR */</span> 
+            <span class="tok-kw">if</span> (e.level() == Level.ERROR) { <span class="tok-kw">try</span> { queue.put(e); } <span class="tok-kw">catch</span> (InterruptedException ie) { Thread.currentThread().interrupt(); } }
+        }
+    }
+    <span class="tok-kw">private</span> <span class="tok-kw">void</span> drain() {
+        <span class="tok-kw">try</span> {
+            <span class="tok-kw">while</span> (running || !queue.isEmpty()) {
+                LogEvent e = queue.poll(<span class="tok-num">100</span>, TimeUnit.MILLISECONDS);
+                <span class="tok-kw">if</span> (e != <span class="tok-kw">null</span>) delegate.append(e);
+            }
+        } <span class="tok-kw">catch</span> (InterruptedException ie) { Thread.currentThread().interrupt(); }
+    }
+    <span class="tok-kw">public</span> <span class="tok-kw">void</span> close() { running = <span class="tok-kw">false</span>; <span class="tok-kw">try</span> { worker.join(<span class="tok-num">2000</span>); } <span class="tok-kw">catch</span> (InterruptedException ignored) {} delegate.close(); }
+}
+
+<span class="tok-kw">class</span> Logger {
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> String name; <span class="tok-kw">private</span> <span class="tok-kw">volatile</span> Level minLevel; <span class="tok-kw">private</span> <span class="tok-kw">final</span> List&lt;Appender&gt; appenders;
+    Logger(String name, Level minLevel, List&lt;Appender&gt; appenders) {
+        <span class="tok-kw">this</span>.name = name; <span class="tok-kw">this</span>.minLevel = minLevel; <span class="tok-kw">this</span>.appenders = <span class="tok-kw">new</span> CopyOnWriteArrayList&lt;&gt;(appenders);
+    }
+    <span class="tok-kw">void</span> setLevel(Level l) { minLevel = l; }
+    <span class="tok-kw">boolean</span> isEnabled(Level l) { <span class="tok-kw">return</span> l.compareTo(minLevel) &gt;= <span class="tok-num">0</span>; }
+    <span class="tok-kw">void</span> log(Level l, String msg, Throwable t) {
+        <span class="tok-kw">if</span> (!isEnabled(l)) <span class="tok-kw">return</span>;                                  <span class="tok-cm">// cheap check first</span>
+        LogEvent e = <span class="tok-kw">new</span> LogEvent(Instant.now(), l, name, Thread.currentThread().getName(), msg, t);
+        <span class="tok-kw">for</span> (Appender a : appenders) a.append(e);
+    }
+    <span class="tok-kw">void</span> debug(String m) { log(Level.DEBUG, m, <span class="tok-kw">null</span>); }
+    <span class="tok-kw">void</span> info(String m)  { log(Level.INFO, m, <span class="tok-kw">null</span>); }
+    <span class="tok-kw">void</span> warn(String m)  { log(Level.WARN, m, <span class="tok-kw">null</span>); }
+    <span class="tok-kw">void</span> error(String m, Throwable t) { log(Level.ERROR, m, t); }
+}
+
+<span class="tok-kw">final</span> <span class="tok-kw">class</span> LoggerFactory {
+    <span class="tok-kw">private</span> <span class="tok-kw">static</span> <span class="tok-kw">final</span> Map&lt;String, Logger&gt; LOGGERS = <span class="tok-kw">new</span> ConcurrentHashMap&lt;&gt;();
+    <span class="tok-kw">private</span> <span class="tok-kw">static</span> <span class="tok-kw">volatile</span> List&lt;Appender&gt; defaultAppenders = List.of(<span class="tok-kw">new</span> ConsoleAppender(<span class="tok-kw">new</span> SimpleFormatter()));
+    <span class="tok-kw">private</span> <span class="tok-kw">static</span> <span class="tok-kw">volatile</span> Level defaultLevel = Level.INFO;
+    <span class="tok-kw">private</span> LoggerFactory() {}
+    <span class="tok-kw">static</span> Logger getLogger(String name) {
+        <span class="tok-kw">return</span> LOGGERS.computeIfAbsent(name, n -&gt; <span class="tok-kw">new</span> Logger(n, defaultLevel, defaultAppenders));
+    }
+    <span class="tok-kw">static</span> <span class="tok-kw">void</span> configure(Level level, List&lt;Appender&gt; appenders) { defaultLevel = level; defaultAppenders = List.copyOf(appenders); }
+}</code></pre></div>
+<p><strong>Discussion points</strong></p>
+<ul>
+<li>Level check before building the event avoids wasted work (<code>if (log.isEnabled(DEBUG))</code> for expensive messages).
+</li>
+<li>Async appender protects request latency from slow disks; policy when the queue is full (drop low levels, never drop ERROR).
+</li>
+<li>Thread safety: appenders synchronize their own writes; logger list is a <code>CopyOnWriteArrayList</code>.
+</li>
+<li>Extensions: log rotation (size/time-based <code>RollingFileAppender</code>), JSON formatter, MDC/request IDs via <code>ThreadLocal</code>, hierarchical loggers (<code>com.app.service</code> inherits from <code>com.app</code>).
+</li></ul>
+<hr>
+<h3 id="912-in-memory-pubsub-kafka-like-system">9.12 In-memory Pub/Sub (Kafka-like) system<a class="heading-anchor" href="#912-in-memory-pubsub-kafka-like-system" aria-label="Link to section">#</a></h3>
+<div class="diagram-mount" data-spec="{&quot;type&quot;: &quot;arch&quot;, &quot;title&quot;: &quot;In-Memory Pub/Sub Broker Architecture&quot;, &quot;nodeW&quot;: 182, &quot;nodes&quot;: [{&quot;id&quot;: &quot;pub&quot;, &quot;label&quot;: &quot;Publishers&quot;, &quot;sub&quot;: &quot;publish(topic, msg)&quot;, &quot;role&quot;: &quot;client&quot;, &quot;col&quot;: 0, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;br&quot;, &quot;label&quot;: &quot;Topic / Broker&quot;, &quot;sub&quot;: &quot;Append-only message list&quot;, &quot;role&quot;: &quot;queue&quot;, &quot;col&quot;: 1, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;off&quot;, &quot;label&quot;: &quot;Subscriber Offset&quot;, &quot;sub&quot;: &quot;AtomicInteger per sub&quot;, &quot;role&quot;: &quot;cache&quot;, &quot;col&quot;: 2, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;w&quot;, &quot;label&quot;: &quot;Subscriber Workers&quot;, &quot;sub&quot;: &quot;Independent async threads&quot;, &quot;role&quot;: &quot;worker&quot;, &quot;col&quot;: 2, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;sub&quot;, &quot;label&quot;: &quot;Consumers&quot;, &quot;sub&quot;: &quot;onMessage(msg)&quot;, &quot;role&quot;: &quot;service&quot;, &quot;col&quot;: 1, &quot;row&quot;: 1}], &quot;edges&quot;: [{&quot;from&quot;: &quot;pub&quot;, &quot;to&quot;: &quot;br&quot;}, {&quot;from&quot;: &quot;br&quot;, &quot;to&quot;: &quot;off&quot;}, {&quot;from&quot;: &quot;off&quot;, &quot;to&quot;: &quot;w&quot;}, {&quot;from&quot;: &quot;w&quot;, &quot;to&quot;: &quot;sub&quot;}], &quot;steps&quot;: [{&quot;nodes&quot;: [&quot;pub&quot;, &quot;br&quot;], &quot;edges&quot;: [0], &quot;text&quot;: &quot;Publishers append immutable messages to a topic log without blocking on slow readers.&quot;}, {&quot;nodes&quot;: [&quot;br&quot;, &quot;off&quot;, &quot;w&quot;, &quot;sub&quot;], &quot;edges&quot;: [1, 2, 3], &quot;text&quot;: &quot;Each subscriber tracks its own offset so replay and independent consumption speed both work.&quot;}]}" data-ascii=""></div>
+<p><strong>Requirements:</strong> create topics, publish messages, multiple subscribers per topic; each subscriber receives every message in order; subscribers consume at their own pace; a subscriber can reset its offset (replay); thread-safe.</p>
+<p><strong>Design:</strong> each topic keeps an append-only list of messages; each subscriber has its own offset and worker thread, so a slow subscriber does not block others (pull model like Kafka).</p>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">record</span> Message(<span class="tok-kw">long</span> offset, String key, String payload, Instant ts) {}
+
+<span class="tok-kw">interface</span> Subscriber { String id(); <span class="tok-kw">void</span> onMessage(Message m) <span class="tok-kw">throws</span> Exception; }
+
+<span class="tok-kw">class</span> Topic {
+    <span class="tok-kw">final</span> String name;
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> List&lt;Message&gt; log = <span class="tok-kw">new</span> ArrayList&lt;&gt;();
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> ReentrantReadWriteLock rw = <span class="tok-kw">new</span> ReentrantReadWriteLock();
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> Object newData = <span class="tok-kw">new</span> Object();
+    Topic(String name) { <span class="tok-kw">this</span>.name = name; }
+
+    <span class="tok-kw">long</span> append(String key, String payload) {
+        rw.writeLock().lock();
+        <span class="tok-kw">long</span> offset;
+        <span class="tok-kw">try</span> { offset = log.size(); log.add(<span class="tok-kw">new</span> Message(offset, key, payload, Instant.now())); }
+        <span class="tok-kw">finally</span> { rw.writeLock().unlock(); }
+        <span class="tok-kw">synchronized</span> (newData) { newData.notifyAll(); }         <span class="tok-cm">// wake waiting subscribers</span>
+        <span class="tok-kw">return</span> offset;
+    }
+    Optional&lt;Message&gt; read(<span class="tok-kw">long</span> offset) {
+        rw.readLock().lock();
+        <span class="tok-kw">try</span> { <span class="tok-kw">return</span> offset &lt; log.size() ? Optional.of(log.get((<span class="tok-kw">int</span>) offset)) : Optional.empty(); }
+        <span class="tok-kw">finally</span> { rw.readLock().unlock(); }
+    }
+    <span class="tok-kw">void</span> awaitData(<span class="tok-kw">long</span> offset, <span class="tok-kw">long</span> timeoutMs) <span class="tok-kw">throws</span> InterruptedException {
+        <span class="tok-kw">synchronized</span> (newData) { <span class="tok-kw">if</span> (read(offset).isEmpty()) newData.wait(timeoutMs); }
+    }
+}
+
+<span class="tok-kw">class</span> SubscriptionWorker <span class="tok-kw">implements</span> Runnable {
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> Topic topic; <span class="tok-kw">private</span> <span class="tok-kw">final</span> Subscriber sub;
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> AtomicLong offset = <span class="tok-kw">new</span> AtomicLong(<span class="tok-num">0</span>);
+    <span class="tok-kw">private</span> <span class="tok-kw">volatile</span> <span class="tok-kw">boolean</span> running = <span class="tok-kw">true</span>;
+    SubscriptionWorker(Topic t, Subscriber s) { topic = t; sub = s; }
+
+    <span class="tok-kw">public</span> <span class="tok-kw">void</span> run() {
+        <span class="tok-kw">while</span> (running) {
+            <span class="tok-kw">try</span> {
+                <span class="tok-kw">long</span> off = offset.get();
+                Optional&lt;Message&gt; m = topic.read(off);
+                <span class="tok-kw">if</span> (m.isEmpty()) { topic.awaitData(off, <span class="tok-num">500</span>); <span class="tok-kw">continue</span>; }
+                deliverWithRetry(m.get());
+                offset.compareAndSet(off, off + <span class="tok-num">1</span>);                 <span class="tok-cm">// advance only after success (at-least-once)</span>
+            } <span class="tok-kw">catch</span> (InterruptedException e) { Thread.currentThread().interrupt(); <span class="tok-kw">return</span>; }
+        }
+    }
+    <span class="tok-kw">private</span> <span class="tok-kw">void</span> deliverWithRetry(Message m) <span class="tok-kw">throws</span> InterruptedException {
+        <span class="tok-kw">for</span> (<span class="tok-kw">int</span> attempt = <span class="tok-num">1</span>; ; attempt++) {
+            <span class="tok-kw">try</span> { sub.onMessage(m); <span class="tok-kw">return</span>; }
+            <span class="tok-kw">catch</span> (Exception e) {
+                <span class="tok-kw">if</span> (attempt &gt;= <span class="tok-num">3</span>) { System.err.println(<span class="tok-str">&quot;DLQ: &quot;</span> + m + <span class="tok-str">&quot; for &quot;</span> + sub.id()); <span class="tok-kw">return</span>; }   <span class="tok-cm">// dead-letter</span>
+                Thread.sleep(100L * (<span class="tok-num">1</span> &lt;&lt; attempt));                <span class="tok-cm">// backoff</span>
+            }
+        }
+    }
+    <span class="tok-kw">void</span> resetOffset(<span class="tok-kw">long</span> newOffset) { offset.set(newOffset); }
+    <span class="tok-kw">void</span> stop() { running = <span class="tok-kw">false</span>; }
+}
+
+<span class="tok-kw">class</span> Broker {
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> Map&lt;String, Topic&gt; topics = <span class="tok-kw">new</span> ConcurrentHashMap&lt;&gt;();
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> Map&lt;String, SubscriptionWorker&gt; workers = <span class="tok-kw">new</span> ConcurrentHashMap&lt;&gt;();
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> ExecutorService pool = Executors.newCachedThreadPool();
+
+    <span class="tok-kw">void</span> createTopic(String name) { topics.putIfAbsent(name, <span class="tok-kw">new</span> Topic(name)); }
+    <span class="tok-kw">long</span> publish(String topic, String key, String payload) { <span class="tok-kw">return</span> topic(topic).append(key, payload); }
+
+    <span class="tok-kw">void</span> subscribe(String topic, Subscriber s) {
+        String id = topic + <span class="tok-str">&quot;:&quot;</span> + s.id();
+        SubscriptionWorker w = <span class="tok-kw">new</span> SubscriptionWorker(topic(topic), s);
+        <span class="tok-kw">if</span> (workers.putIfAbsent(id, w) != <span class="tok-kw">null</span>) <span class="tok-kw">throw</span> <span class="tok-kw">new</span> IllegalStateException(<span class="tok-str">&quot;Already subscribed&quot;</span>);
+        pool.submit(w);
+    }
+    <span class="tok-kw">void</span> resetOffset(String topic, String subId, <span class="tok-kw">long</span> offset) {
+        SubscriptionWorker w = workers.get(topic + <span class="tok-str">&quot;:&quot;</span> + subId);
+        <span class="tok-kw">if</span> (w == <span class="tok-kw">null</span>) <span class="tok-kw">throw</span> <span class="tok-kw">new</span> IllegalArgumentException(<span class="tok-str">&quot;No such subscription&quot;</span>);
+        w.resetOffset(offset);
+    }
+    <span class="tok-kw">void</span> unsubscribe(String topic, String subId) {
+        SubscriptionWorker w = workers.remove(topic + <span class="tok-str">&quot;:&quot;</span> + subId);
+        <span class="tok-kw">if</span> (w != <span class="tok-kw">null</span>) w.stop();
+    }
+    <span class="tok-kw">private</span> Topic topic(String name) {
+        Topic t = topics.get(name);
+        <span class="tok-kw">if</span> (t == <span class="tok-kw">null</span>) <span class="tok-kw">throw</span> <span class="tok-kw">new</span> IllegalArgumentException(<span class="tok-str">&quot;Unknown topic &quot;</span> + name);
+        <span class="tok-kw">return</span> t;
+    }
+}</code></pre></div>
+<p><strong>Discussion points</strong></p>
+<ul>
+<li>Pull model with per-subscriber offsets: slow subscribers do not slow others; replay by resetting the offset.
+</li>
+<li>At-least-once: the offset advances after successful processing; subscribers should be idempotent.
+</li>
+<li>Extensions: partitions (hash key → partition for parallelism with per-key order), consumer groups (each partition owned by one consumer in a group), retention (drop old messages), persistence (append to a file per partition).
+</li>
+<li>Simpler variant if asked &quot;push-based Observer&quot;: topic holds a list of subscribers and an executor per subscriber.
+</li></ul>
+<hr>
+<h3 id="913-meeting-room-scheduler-calendar-booking">9.13 Meeting room scheduler (calendar booking)<a class="heading-anchor" href="#913-meeting-room-scheduler-calendar-booking" aria-label="Link to section">#</a></h3>
+<div class="diagram-mount" data-spec="{&quot;type&quot;: &quot;arch&quot;, &quot;title&quot;: &quot;Meeting Room Interval Overlap Design&quot;, &quot;nodeW&quot;: 182, &quot;nodes&quot;: [{&quot;id&quot;: &quot;u&quot;, &quot;label&quot;: &quot;Organizer&quot;, &quot;sub&quot;: &quot;book(start, end, cap)&quot;, &quot;role&quot;: &quot;client&quot;, &quot;col&quot;: 0, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;sch&quot;, &quot;label&quot;: &quot;RoomScheduler&quot;, &quot;sub&quot;: &quot;Find free room&quot;, &quot;role&quot;: &quot;service&quot;, &quot;col&quot;: 1, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;cal&quot;, &quot;label&quot;: &quot;Room Calendar&quot;, &quot;sub&quot;: &quot;TreeMap / sorted intervals&quot;, &quot;role&quot;: &quot;db&quot;, &quot;col&quot;: 2, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;ntf&quot;, &quot;label&quot;: &quot;Notifier&quot;, &quot;sub&quot;: &quot;Invites &amp; cancellations&quot;, &quot;role&quot;: &quot;queue&quot;, &quot;col&quot;: 2, &quot;row&quot;: 1}], &quot;edges&quot;: [{&quot;from&quot;: &quot;u&quot;, &quot;to&quot;: &quot;sch&quot;}, {&quot;from&quot;: &quot;sch&quot;, &quot;to&quot;: &quot;cal&quot;, &quot;label&quot;: &quot;O(log N) check&quot;}, {&quot;from&quot;: &quot;sch&quot;, &quot;to&quot;: &quot;ntf&quot;, &quot;dashed&quot;: true, &quot;label&quot;: &quot;notify&quot;}], &quot;steps&quot;: [{&quot;nodes&quot;: [&quot;u&quot;, &quot;sch&quot;, &quot;cal&quot;], &quot;edges&quot;: [0, 1], &quot;text&quot;: &quot;Sorted TreeMap checks floor/ceiling meetings in O(log N) to guarantee zero overlap.&quot;}, {&quot;nodes&quot;: [&quot;sch&quot;, &quot;ntf&quot;], &quot;edges&quot;: [2], &quot;text&quot;: &quot;Confirmed bookings send invites asynchronously to attendees.&quot;}]}" data-ascii=""></div>
+<p><strong>Requirements:</strong> N rooms with capacity; book a room for a time interval; no overlapping bookings for the same room; find any free room for an interval and attendee count; cancel bookings; list a room&#x27;s bookings for a day. Concurrent requests.</p>
+<p><strong>Key algorithm:</strong> interval overlap. Two intervals <code>[s1, e1)</code> and <code>[s2, e2)</code> overlap if <code>s1 &lt; e2 &amp;&amp; s2 &lt; e1</code>. Store each room&#x27;s bookings in a <code>TreeMap&lt;start, Booking&gt;</code> so checking overlap is O(log n): look at the booking that starts just before and just after the new start.</p>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">record</span> Interval(LocalDateTime start, LocalDateTime end) {
+    Interval {
+        <span class="tok-kw">if</span> (!start.isBefore(end)) <span class="tok-kw">throw</span> <span class="tok-kw">new</span> IllegalArgumentException(<span class="tok-str">&quot;start must be before end&quot;</span>);
+    }
+    <span class="tok-kw">boolean</span> overlaps(Interval o) { <span class="tok-kw">return</span> start.isBefore(o.end) &amp;&amp; o.start.isBefore(end); }
+}
+
+<span class="tok-kw">record</span> Booking(String id, String roomId, String organizer, Interval interval, <span class="tok-kw">int</span> attendees) {}
+
+<span class="tok-kw">class</span> Room {
+    <span class="tok-kw">final</span> String id; <span class="tok-kw">final</span> <span class="tok-kw">int</span> capacity;
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> TreeMap&lt;LocalDateTime, Booking&gt; bookings = <span class="tok-kw">new</span> TreeMap&lt;&gt;();
+    Room(String id, <span class="tok-kw">int</span> capacity) { <span class="tok-kw">this</span>.id = id; <span class="tok-kw">this</span>.capacity = capacity; }
+
+    <span class="tok-kw">synchronized</span> <span class="tok-kw">boolean</span> isFree(Interval in) {
+        Map.Entry&lt;LocalDateTime, Booking&gt; before = bookings.floorEntry(in.start());
+        <span class="tok-kw">if</span> (before != <span class="tok-kw">null</span> &amp;&amp; before.getValue().interval().overlaps(in)) <span class="tok-kw">return</span> <span class="tok-kw">false</span>;
+        Map.Entry&lt;LocalDateTime, Booking&gt; after = bookings.ceilingEntry(in.start());
+        <span class="tok-kw">return</span> after == <span class="tok-kw">null</span> || !after.getValue().interval().overlaps(in);
+    }
+    <span class="tok-kw">synchronized</span> Optional&lt;Booking&gt; tryBook(String organizer, Interval in, <span class="tok-kw">int</span> attendees) {
+        <span class="tok-kw">if</span> (attendees &gt; capacity || !isFree(in)) <span class="tok-kw">return</span> Optional.empty();
+        Booking b = <span class="tok-kw">new</span> Booking(UUID.randomUUID().toString(), id, organizer, in, attendees);
+        bookings.put(in.start(), b);
+        <span class="tok-kw">return</span> Optional.of(b);
+    }
+    <span class="tok-kw">synchronized</span> <span class="tok-kw">boolean</span> cancel(String bookingId) {
+        <span class="tok-kw">return</span> bookings.values().removeIf(b -&gt; b.id().equals(bookingId));
+    }
+    <span class="tok-kw">synchronized</span> List&lt;Booking&gt; bookingsBetween(LocalDateTime from, LocalDateTime to) {
+        <span class="tok-kw">return</span> <span class="tok-kw">new</span> ArrayList&lt;&gt;(bookings.subMap(from, <span class="tok-kw">true</span>, to, <span class="tok-kw">false</span>).values());
+    }
+}
+
+<span class="tok-kw">interface</span> RoomSelectionStrategy { List&lt;Room&gt; order(List&lt;Room&gt; rooms, <span class="tok-kw">int</span> attendees); }
+<span class="tok-kw">class</span> SmallestFitStrategy <span class="tok-kw">implements</span> RoomSelectionStrategy {      <span class="tok-cm">// keep big rooms for big meetings</span>
+    <span class="tok-kw">public</span> List&lt;Room&gt; order(List&lt;Room&gt; rooms, <span class="tok-kw">int</span> attendees) {
+        <span class="tok-kw">return</span> rooms.stream().filter(r -&gt; r.capacity &gt;= attendees)
+                .sorted(Comparator.comparingInt(r -&gt; r.capacity)).toList();
+    }
+}
+
+<span class="tok-kw">class</span> MeetingScheduler {
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> Map&lt;String, Room&gt; rooms = <span class="tok-kw">new</span> ConcurrentHashMap&lt;&gt;();
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> Map&lt;String, String&gt; bookingToRoom = <span class="tok-kw">new</span> ConcurrentHashMap&lt;&gt;();
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> RoomSelectionStrategy strategy;
+    MeetingScheduler(RoomSelectionStrategy s) { strategy = s; }
+
+    <span class="tok-kw">void</span> addRoom(Room r) { rooms.put(r.id, r); }
+
+    Booking book(String organizer, Interval in, <span class="tok-kw">int</span> attendees) {
+        <span class="tok-kw">for</span> (Room r : strategy.order(<span class="tok-kw">new</span> ArrayList&lt;&gt;(rooms.values()), attendees)) {
+            Optional&lt;Booking&gt; b = r.tryBook(organizer, in, attendees);       <span class="tok-cm">// atomic per room</span>
+            <span class="tok-kw">if</span> (b.isPresent()) { bookingToRoom.put(b.get().id(), r.id); <span class="tok-kw">return</span> b.get(); }
+        }
+        <span class="tok-kw">throw</span> <span class="tok-kw">new</span> IllegalStateException(<span class="tok-str">&quot;No room available&quot;</span>);
+    }
+    Booking bookRoom(String roomId, String organizer, Interval in, <span class="tok-kw">int</span> attendees) {
+        Room r = Optional.ofNullable(rooms.get(roomId)).orElseThrow(() -&gt; <span class="tok-kw">new</span> IllegalArgumentException(<span class="tok-str">&quot;No room &quot;</span> + roomId));
+        Booking b = r.tryBook(organizer, in, attendees).orElseThrow(() -&gt; <span class="tok-kw">new</span> IllegalStateException(<span class="tok-str">&quot;Room busy&quot;</span>));
+        bookingToRoom.put(b.id(), roomId);
+        <span class="tok-kw">return</span> b;
+    }
+    <span class="tok-kw">boolean</span> cancel(String bookingId) {
+        String roomId = bookingToRoom.remove(bookingId);
+        <span class="tok-kw">return</span> roomId != <span class="tok-kw">null</span> &amp;&amp; rooms.get(roomId).cancel(bookingId);
+    }
+}</code></pre></div>
+<p><strong>Discussion points</strong></p>
+<ul>
+<li>Lock per room (not global), so different rooms book in parallel; check and insert in one synchronized method (no check-then-act race).
+</li>
+<li><code>TreeMap</code> neighbors give O(log n) overlap checks; listing a day uses <code>subMap</code>.
+</li>
+<li>Extensions: recurring meetings (expand occurrences and book all-or-nothing), notifications (Observer), equipment requirements (filter strategy), time zones (store <code>Instant</code> and convert for display).
+</li>
+<li>Related LeetCode-style question: &quot;minimum rooms needed for a list of meetings&quot; (sort starts and ends, or a min-heap of end times).
+</li></ul>
+<hr>
+<h3 id="914-library-management-system">9.14 Library management system<a class="heading-anchor" href="#914-library-management-system" aria-label="Link to section">#</a></h3>
+<div class="diagram-mount" data-spec="{&quot;type&quot;: &quot;arch&quot;, &quot;title&quot;: &quot;Library Management Domain Model&quot;, &quot;nodeW&quot;: 176, &quot;nodes&quot;: [{&quot;id&quot;: &quot;mem&quot;, &quot;label&quot;: &quot;Member / Librarian&quot;, &quot;role&quot;: &quot;client&quot;, &quot;col&quot;: 0, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;svc&quot;, &quot;label&quot;: &quot;LibraryService&quot;, &quot;sub&quot;: &quot;Issue, return, reserve&quot;, &quot;role&quot;: &quot;service&quot;, &quot;col&quot;: 1, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;cat&quot;, &quot;label&quot;: &quot;Catalog / BookItem&quot;, &quot;sub&quot;: &quot;Barcode + physical copy&quot;, &quot;role&quot;: &quot;db&quot;, &quot;col&quot;: 2, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;loan&quot;, &quot;label&quot;: &quot;Loan &amp; Fine&quot;, &quot;sub&quot;: &quot;Due date + overdue calc&quot;, &quot;role&quot;: &quot;storage&quot;, &quot;col&quot;: 2, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;res&quot;, &quot;label&quot;: &quot;Reservation Queue&quot;, &quot;sub&quot;: &quot;Notify on return&quot;, &quot;role&quot;: &quot;queue&quot;, &quot;col&quot;: 1, &quot;row&quot;: 1}], &quot;edges&quot;: [{&quot;from&quot;: &quot;mem&quot;, &quot;to&quot;: &quot;svc&quot;}, {&quot;from&quot;: &quot;svc&quot;, &quot;to&quot;: &quot;cat&quot;}, {&quot;from&quot;: &quot;svc&quot;, &quot;to&quot;: &quot;loan&quot;}, {&quot;from&quot;: &quot;svc&quot;, &quot;to&quot;: &quot;res&quot;, &quot;dashed&quot;: true}], &quot;steps&quot;: [{&quot;nodes&quot;: [&quot;mem&quot;, &quot;svc&quot;, &quot;cat&quot;], &quot;edges&quot;: [0, 1], &quot;text&quot;: &quot;Book holds catalog metadata; BookItem tracks each physical barcode copy.&quot;}, {&quot;nodes&quot;: [&quot;svc&quot;, &quot;loan&quot;, &quot;res&quot;], &quot;edges&quot;: [2, 3], &quot;text&quot;: &quot;Loans track due dates and fines; returns trigger waiting reservation notifications.&quot;}]}" data-ascii=""></div>
+<p><strong>Requirements:</strong> catalog of books (title, author, ISBN) with multiple physical copies; members borrow (max 5 books, 14 days), return, renew, reserve when no copy is available (FIFO); fines for late return; search by title/author.</p>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">enum</span> CopyStatus { AVAILABLE, LOANED, RESERVED, LOST }
+
+<span class="tok-kw">record</span> Book(String isbn, String title, String author) {}
+
+<span class="tok-kw">class</span> BookCopy {
+    <span class="tok-kw">final</span> String barcode; <span class="tok-kw">final</span> Book book; CopyStatus status = CopyStatus.AVAILABLE;
+    BookCopy(String barcode, Book book) { <span class="tok-kw">this</span>.barcode = barcode; <span class="tok-kw">this</span>.book = book; }
+}
+
+<span class="tok-kw">class</span> Member {
+    <span class="tok-kw">final</span> String id; <span class="tok-kw">final</span> String name; <span class="tok-kw">final</span> Set&lt;String&gt; activeLoans = <span class="tok-kw">new</span> HashSet&lt;&gt;();
+    <span class="tok-kw">long</span> fineDue;   <span class="tok-cm">// in paise</span>
+    Member(String id, String name) { <span class="tok-kw">this</span>.id = id; <span class="tok-kw">this</span>.name = name; }
+}
+
+<span class="tok-kw">record</span> Loan(String id, String memberId, String barcode, LocalDate borrowedOn, LocalDate dueOn) {}
+
+<span class="tok-kw">interface</span> FinePolicy { <span class="tok-kw">long</span> fine(Loan loan, LocalDate returnedOn); }
+<span class="tok-kw">class</span> PerDayFine <span class="tok-kw">implements</span> FinePolicy {
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> <span class="tok-kw">long</span> perDay; PerDayFine(<span class="tok-kw">long</span> perDay) { <span class="tok-kw">this</span>.perDay = perDay; }
+    <span class="tok-kw">public</span> <span class="tok-kw">long</span> fine(Loan l, LocalDate returned) {
+        <span class="tok-kw">long</span> late = ChronoUnit.DAYS.between(l.dueOn(), returned);
+        <span class="tok-kw">return</span> Math.max(<span class="tok-num">0</span>, late) * perDay;
+    }
+}
+
+<span class="tok-kw">interface</span> ReservationListener { <span class="tok-kw">void</span> copyAvailable(String memberId, Book book); }   <span class="tok-cm">// Observer (e.g., notify by email)</span>
+
+<span class="tok-kw">class</span> Library {
+    <span class="tok-kw">private</span> <span class="tok-kw">static</span> <span class="tok-kw">final</span> <span class="tok-kw">int</span> MAX_LOANS = <span class="tok-num">5</span>, LOAN_DAYS = <span class="tok-num">14</span>;
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> Map&lt;String, Book&gt; books = <span class="tok-kw">new</span> HashMap&lt;&gt;();
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> Map&lt;String, List&lt;BookCopy&gt;&gt; copiesByIsbn = <span class="tok-kw">new</span> HashMap&lt;&gt;();
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> Map&lt;String, BookCopy&gt; copies = <span class="tok-kw">new</span> HashMap&lt;&gt;();
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> Map&lt;String, Member&gt; members = <span class="tok-kw">new</span> HashMap&lt;&gt;();
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> Map&lt;String, Loan&gt; loansByBarcode = <span class="tok-kw">new</span> HashMap&lt;&gt;();
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> Map&lt;String, Deque&lt;String&gt;&gt; reservations = <span class="tok-kw">new</span> HashMap&lt;&gt;();  <span class="tok-cm">// isbn → member queue</span>
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> FinePolicy finePolicy; <span class="tok-kw">private</span> <span class="tok-kw">final</span> Clock clock;
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> List&lt;ReservationListener&gt; listeners = <span class="tok-kw">new</span> ArrayList&lt;&gt;();
+
+    Library(FinePolicy fp, Clock clock) { <span class="tok-kw">this</span>.finePolicy = fp; <span class="tok-kw">this</span>.clock = clock; }
+
+    <span class="tok-kw">synchronized</span> <span class="tok-kw">void</span> addBook(Book b, List&lt;String&gt; barcodes) {
+        books.putIfAbsent(b.isbn(), b);
+        <span class="tok-kw">for</span> (String bc : barcodes) {
+            BookCopy c = <span class="tok-kw">new</span> BookCopy(bc, b);
+            copies.put(bc, c);
+            copiesByIsbn.computeIfAbsent(b.isbn(), k -&gt; <span class="tok-kw">new</span> ArrayList&lt;&gt;()).add(c);
+        }
+    }
+    <span class="tok-kw">synchronized</span> <span class="tok-kw">void</span> addMember(Member m) { members.put(m.id, m); }
+    <span class="tok-kw">void</span> onReservationAvailable(ReservationListener l) { listeners.add(l); }
+
+    <span class="tok-kw">synchronized</span> Loan borrow(String memberId, String isbn) {
+        Member m = member(memberId);
+        <span class="tok-kw">if</span> (m.fineDue &gt; <span class="tok-num">0</span>) <span class="tok-kw">throw</span> <span class="tok-kw">new</span> IllegalStateException(<span class="tok-str">&quot;Pay outstanding fines first&quot;</span>);
+        <span class="tok-kw">if</span> (m.activeLoans.size() &gt;= MAX_LOANS) <span class="tok-kw">throw</span> <span class="tok-kw">new</span> IllegalStateException(<span class="tok-str">&quot;Loan limit reached&quot;</span>);
+        BookCopy copy = copiesByIsbn.getOrDefault(isbn, List.of()).stream()
+                .filter(c -&gt; c.status == CopyStatus.AVAILABLE
+                        || (c.status == CopyStatus.RESERVED &amp;&amp; memberId.equals(reservations.getOrDefault(isbn, <span class="tok-kw">new</span> ArrayDeque&lt;&gt;()).peekFirst())))
+                .findFirst()
+                .orElseThrow(() -&gt; <span class="tok-kw">new</span> IllegalStateException(<span class="tok-str">&quot;No copy available; please reserve&quot;</span>));
+        <span class="tok-kw">if</span> (copy.status == CopyStatus.RESERVED) reservations.get(isbn).pollFirst();
+        copy.status = CopyStatus.LOANED;
+        LocalDate today = LocalDate.now(clock);
+        Loan loan = <span class="tok-kw">new</span> Loan(UUID.randomUUID().toString(), memberId, copy.barcode, today, today.plusDays(LOAN_DAYS));
+        loansByBarcode.put(copy.barcode, loan);
+        m.activeLoans.add(copy.barcode);
+        <span class="tok-kw">return</span> loan;
+    }
+
+    <span class="tok-kw">synchronized</span> <span class="tok-kw">long</span> returnCopy(String barcode) {
+        Loan loan = Optional.ofNullable(loansByBarcode.remove(barcode)).orElseThrow(() -&gt; <span class="tok-kw">new</span> IllegalArgumentException(<span class="tok-str">&quot;Not on loan&quot;</span>));
+        Member m = member(loan.memberId());
+        m.activeLoans.remove(barcode);
+        <span class="tok-kw">long</span> fine = finePolicy.fine(loan, LocalDate.now(clock));
+        m.fineDue += fine;
+        BookCopy copy = copies.get(barcode);
+        Deque&lt;String&gt; queue = reservations.getOrDefault(copy.book.isbn(), <span class="tok-kw">new</span> ArrayDeque&lt;&gt;());
+        <span class="tok-kw">if</span> (!queue.isEmpty()) {
+            copy.status = CopyStatus.RESERVED;                         <span class="tok-cm">// hold for the first in queue</span>
+            listeners.forEach(l -&gt; l.copyAvailable(queue.peekFirst(), copy.book));
+        } <span class="tok-kw">else</span> copy.status = CopyStatus.AVAILABLE;
+        <span class="tok-kw">return</span> fine;
+    }
+
+    <span class="tok-kw">synchronized</span> <span class="tok-kw">void</span> reserve(String memberId, String isbn) {
+        member(memberId);
+        <span class="tok-kw">if</span> (!books.containsKey(isbn)) <span class="tok-kw">throw</span> <span class="tok-kw">new</span> IllegalArgumentException(<span class="tok-str">&quot;Unknown book&quot;</span>);
+        Deque&lt;String&gt; q = reservations.computeIfAbsent(isbn, k -&gt; <span class="tok-kw">new</span> ArrayDeque&lt;&gt;());
+        <span class="tok-kw">if</span> (q.contains(memberId)) <span class="tok-kw">throw</span> <span class="tok-kw">new</span> IllegalStateException(<span class="tok-str">&quot;Already reserved&quot;</span>);
+        q.addLast(memberId);
+    }
+
+    <span class="tok-kw">synchronized</span> List&lt;Book&gt; search(String text) {
+        String t = text.toLowerCase();
+        <span class="tok-kw">return</span> books.values().stream()
+                .filter(b -&gt; b.title().toLowerCase().contains(t) || b.author().toLowerCase().contains(t)).toList();
+    }
+
+    <span class="tok-kw">private</span> Member member(String id) {
+        <span class="tok-kw">return</span> Optional.ofNullable(members.get(id)).orElseThrow(() -&gt; <span class="tok-kw">new</span> IllegalArgumentException(<span class="tok-str">&quot;Unknown member&quot;</span>));
+    }
+}</code></pre></div>
+<p><strong>Discussion points</strong></p>
+<ul>
+<li><strong>Book vs BookCopy</strong> distinction (one title, many physical copies) is the key modeling point interviewers look for.
+</li>
+<li><code>FinePolicy</code> strategy (per day, capped, membership-based), injected <code>Clock</code> for testable dates.
+</li>
+<li>Reservations: FIFO queue per title; a returned copy is held for the first member in the queue (Observer notifies them). Add a hold expiry to release it if not collected.
+</li>
+<li>Search: simple filter here; mention an inverted index for large catalogs.
+</li>
+<li>Extensions: renewals (only if no reservation), different member types (Strategy for limits), lost-book handling.
+</li></ul>
+<hr>
+<h3 id="915-notification-service-lld">9.15 Notification service (LLD)<a class="heading-anchor" href="#915-notification-service-lld" aria-label="Link to section">#</a></h3>
+<div class="diagram-mount" data-spec="{&quot;type&quot;: &quot;arch&quot;, &quot;title&quot;: &quot;Notification Service (LLD Factory + Strategy)&quot;, &quot;nodeW&quot;: 176, &quot;nodes&quot;: [{&quot;id&quot;: &quot;req&quot;, &quot;label&quot;: &quot;NotificationRequest&quot;, &quot;sub&quot;: &quot;userId, channel, msg&quot;, &quot;role&quot;: &quot;client&quot;, &quot;col&quot;: 0, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;svc&quot;, &quot;label&quot;: &quot;NotificationService&quot;, &quot;sub&quot;: &quot;Prefs + retry wrapper&quot;, &quot;role&quot;: &quot;service&quot;, &quot;col&quot;: 1, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;fac&quot;, &quot;label&quot;: &quot;ChannelFactory&quot;, &quot;sub&quot;: &quot;Lookup by ChannelType&quot;, &quot;role&quot;: &quot;worker&quot;, &quot;col&quot;: 2, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;ch&quot;, &quot;label&quot;: &quot;Channel Senders&quot;, &quot;sub&quot;: &quot;Email · SMS · Push&quot;, &quot;role&quot;: &quot;external&quot;, &quot;col&quot;: 3, &quot;row&quot;: 0}], &quot;edges&quot;: [{&quot;from&quot;: &quot;req&quot;, &quot;to&quot;: &quot;svc&quot;}, {&quot;from&quot;: &quot;svc&quot;, &quot;to&quot;: &quot;fac&quot;}, {&quot;from&quot;: &quot;fac&quot;, &quot;to&quot;: &quot;ch&quot;}], &quot;steps&quot;: [{&quot;nodes&quot;: [&quot;req&quot;, &quot;svc&quot;], &quot;edges&quot;: [0], &quot;text&quot;: &quot;Service checks user preferences and coordinates delivery attempts.&quot;}, {&quot;nodes&quot;: [&quot;svc&quot;, &quot;fac&quot;, &quot;ch&quot;], &quot;edges&quot;: [1, 2], &quot;text&quot;: &quot;ChannelFactory resolves the right Email/SMS/Push sender strategy cleanly.&quot;}]}" data-ascii=""></div>
+<p><strong>Requirements:</strong> send notifications via email, SMS, push; templates with placeholders; user preferences (opted-out channels); retry on failure with fallback channel; rate limit per user; easy to add channels.</p>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">enum</span> Channel { EMAIL, SMS, PUSH }
+
+<span class="tok-kw">record</span> User(String id, String email, String phone, String deviceToken) {}
+<span class="tok-kw">record</span> Notification(String id, String userId, String templateId, Map&lt;String, String&gt; params, List&lt;Channel&gt; channels) {}
+
+<span class="tok-kw">interface</span> ChannelSender {                                 <span class="tok-cm">// Strategy per channel</span>
+    Channel channel();
+    <span class="tok-kw">void</span> send(User user, String content) <span class="tok-kw">throws</span> SendException;
+}
+<span class="tok-kw">class</span> SendException <span class="tok-kw">extends</span> Exception { SendException(String m) { <span class="tok-kw">super</span>(m); } }
+
+<span class="tok-kw">class</span> EmailSender <span class="tok-kw">implements</span> ChannelSender {
+    <span class="tok-kw">public</span> Channel channel() { <span class="tok-kw">return</span> Channel.EMAIL; }
+    <span class="tok-kw">public</span> <span class="tok-kw">void</span> send(User u, String content) <span class="tok-kw">throws</span> SendException {
+        <span class="tok-kw">if</span> (u.email() == <span class="tok-kw">null</span>) <span class="tok-kw">throw</span> <span class="tok-kw">new</span> SendException(<span class="tok-str">&quot;no email&quot;</span>);
+        System.out.println(<span class="tok-str">&quot;EMAIL to &quot;</span> + u.email() + <span class="tok-str">&quot;: &quot;</span> + content);
+    }
+}
+<span class="tok-kw">class</span> SmsSender <span class="tok-kw">implements</span> ChannelSender {
+    <span class="tok-kw">public</span> Channel channel() { <span class="tok-kw">return</span> Channel.SMS; }
+    <span class="tok-kw">public</span> <span class="tok-kw">void</span> send(User u, String content) <span class="tok-kw">throws</span> SendException {
+        <span class="tok-kw">if</span> (u.phone() == <span class="tok-kw">null</span>) <span class="tok-kw">throw</span> <span class="tok-kw">new</span> SendException(<span class="tok-str">&quot;no phone&quot;</span>);
+        System.out.println(<span class="tok-str">&quot;SMS to &quot;</span> + u.phone() + <span class="tok-str">&quot;: &quot;</span> + content);
+    }
+}
+
+<span class="tok-cm">// Decorator: retries with exponential backoff around any sender</span>
+<span class="tok-kw">class</span> RetryingSender <span class="tok-kw">implements</span> ChannelSender {
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> ChannelSender inner; <span class="tok-kw">private</span> <span class="tok-kw">final</span> <span class="tok-kw">int</span> maxAttempts;
+    RetryingSender(ChannelSender inner, <span class="tok-kw">int</span> maxAttempts) { <span class="tok-kw">this</span>.inner = inner; <span class="tok-kw">this</span>.maxAttempts = maxAttempts; }
+    <span class="tok-kw">public</span> Channel channel() { <span class="tok-kw">return</span> inner.channel(); }
+    <span class="tok-kw">public</span> <span class="tok-kw">void</span> send(User u, String c) <span class="tok-kw">throws</span> SendException {
+        <span class="tok-kw">for</span> (<span class="tok-kw">int</span> attempt = <span class="tok-num">1</span>; ; attempt++) {
+            <span class="tok-kw">try</span> { inner.send(u, c); <span class="tok-kw">return</span>; }
+            <span class="tok-kw">catch</span> (SendException e) {
+                <span class="tok-kw">if</span> (attempt == maxAttempts) <span class="tok-kw">throw</span> e;
+                <span class="tok-kw">try</span> { Thread.sleep(50L &lt;&lt; attempt); } <span class="tok-kw">catch</span> (InterruptedException ie) { Thread.currentThread().interrupt(); <span class="tok-kw">throw</span> e; }
+            }
+        }
+    }
+}
+
+<span class="tok-kw">class</span> TemplateEngine {
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> Map&lt;String, String&gt; templates = <span class="tok-kw">new</span> ConcurrentHashMap&lt;&gt;();
+    <span class="tok-kw">void</span> register(String id, String body) { templates.put(id, body); }
+    String render(String id, Map&lt;String, String&gt; params) {
+        String body = Optional.ofNullable(templates.get(id)).orElseThrow(() -&gt; <span class="tok-kw">new</span> IllegalArgumentException(<span class="tok-str">&quot;No template &quot;</span> + id));
+        <span class="tok-kw">for</span> (<span class="tok-kw">var</span> e : params.entrySet()) body = body.replace(<span class="tok-str">&quot;{{&quot;</span> + e.getKey() + <span class="tok-str">&quot;}}&quot;</span>, e.getValue());
+        <span class="tok-kw">return</span> body;
+    }
+}
+
+<span class="tok-kw">class</span> PreferenceService {
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> Map&lt;String, Set&lt;Channel&gt;&gt; optedOut = <span class="tok-kw">new</span> ConcurrentHashMap&lt;&gt;();
+    <span class="tok-kw">boolean</span> allowed(String userId, Channel c) { <span class="tok-kw">return</span> !optedOut.getOrDefault(userId, Set.of()).contains(c); }
+    <span class="tok-kw">void</span> optOut(String userId, Channel c) { optedOut.computeIfAbsent(userId, k -&gt; ConcurrentHashMap.newKeySet()).add(c); }
+}
+
+<span class="tok-kw">class</span> UserRateLimiter {                                   <span class="tok-cm">// fixed window per user, simple</span>
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> <span class="tok-kw">int</span> limitPerMinute;
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> Map&lt;String, <span class="tok-kw">int</span>[]&gt; windows = <span class="tok-kw">new</span> ConcurrentHashMap&lt;&gt;();   <span class="tok-cm">// [windowMinute, count]</span>
+    UserRateLimiter(<span class="tok-kw">int</span> limit) { <span class="tok-kw">this</span>.limitPerMinute = limit; }
+    <span class="tok-kw">boolean</span> allow(String userId) {
+        <span class="tok-kw">long</span> minute = System.currentTimeMillis() / 60_000;
+        <span class="tok-kw">int</span>[] w = windows.computeIfAbsent(userId, k -&gt; <span class="tok-kw">new</span> <span class="tok-kw">int</span>[]{(<span class="tok-kw">int</span>) minute, <span class="tok-num">0</span>});
+        <span class="tok-kw">synchronized</span> (w) {
+            <span class="tok-kw">if</span> (w[<span class="tok-num">0</span>] != minute) { w[<span class="tok-num">0</span>] = (<span class="tok-kw">int</span>) minute; w[<span class="tok-num">1</span>] = <span class="tok-num">0</span>; }
+            <span class="tok-kw">return</span> ++w[<span class="tok-num">1</span>] &lt;= limitPerMinute;
+        }
+    }
+}
+
+<span class="tok-kw">class</span> NotificationService {
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> Map&lt;Channel, ChannelSender&gt; senders = <span class="tok-kw">new</span> EnumMap&lt;&gt;(Channel.<span class="tok-kw">class</span>);
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> Map&lt;String, User&gt; users;
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> TemplateEngine templates; <span class="tok-kw">private</span> <span class="tok-kw">final</span> PreferenceService prefs; <span class="tok-kw">private</span> <span class="tok-kw">final</span> UserRateLimiter limiter;
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> Set&lt;String&gt; processedIds = ConcurrentHashMap.newKeySet();          <span class="tok-cm">// idempotency</span>
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> ExecutorService pool = Executors.newFixedThreadPool(<span class="tok-num">8</span>);
+
+    NotificationService(List&lt;ChannelSender&gt; list, Map&lt;String, User&gt; users, TemplateEngine t, PreferenceService p, UserRateLimiter l) {
+        list.forEach(s -&gt; senders.put(s.channel(), <span class="tok-kw">new</span> RetryingSender(s, <span class="tok-num">3</span>)));
+        <span class="tok-kw">this</span>.users = users; <span class="tok-kw">this</span>.templates = t; <span class="tok-kw">this</span>.prefs = p; <span class="tok-kw">this</span>.limiter = l;
+    }
+
+    <span class="tok-cm">/** Async: returns immediately; channels are tried in order until one succeeds (fallback). */</span>
+    CompletableFuture&lt;Channel&gt; send(Notification n) {
+        <span class="tok-kw">if</span> (!processedIds.add(n.id())) <span class="tok-kw">return</span> CompletableFuture.failedFuture(<span class="tok-kw">new</span> IllegalStateException(<span class="tok-str">&quot;Duplicate &quot;</span> + n.id()));
+        <span class="tok-kw">return</span> CompletableFuture.supplyAsync(() -&gt; {
+            User u = Optional.ofNullable(users.get(n.userId())).orElseThrow(() -&gt; <span class="tok-kw">new</span> IllegalArgumentException(<span class="tok-str">&quot;Unknown user&quot;</span>));
+            <span class="tok-kw">if</span> (!limiter.allow(u.id())) <span class="tok-kw">throw</span> <span class="tok-kw">new</span> IllegalStateException(<span class="tok-str">&quot;Rate limited&quot;</span>);
+            String content = templates.render(n.templateId(), n.params());
+            <span class="tok-kw">for</span> (Channel c : n.channels()) {
+                ChannelSender s = senders.get(c);
+                <span class="tok-kw">if</span> (s == <span class="tok-kw">null</span> || !prefs.allowed(u.id(), c)) <span class="tok-kw">continue</span>;
+                <span class="tok-kw">try</span> { s.send(u, content); <span class="tok-kw">return</span> c; }
+                <span class="tok-kw">catch</span> (SendException e) { System.err.println(c + <span class="tok-str">&quot; failed: &quot;</span> + e.getMessage() + <span class="tok-str">&quot;, trying next&quot;</span>); }
+            }
+            <span class="tok-kw">throw</span> <span class="tok-kw">new</span> IllegalStateException(<span class="tok-str">&quot;All channels failed&quot;</span>);
+        }, pool);
+    }
+}</code></pre></div>
+<p><strong>Discussion points</strong></p>
+<ul>
+<li>Adding WhatsApp = one new <code>ChannelSender</code> class (Open/Closed); registered through the constructor list.
+</li>
+<li>Decorator for retries (could add logging/metrics decorators the same way).
+</li>
+<li>Fallback order is part of the request (e.g., PUSH then SMS).
+</li>
+<li>Idempotency via notification ID; in production this is a DB/Redis set with TTL.
+</li>
+<li>Scaling up: this becomes the HLD design (queues per channel, workers, providers), see the HLD guide 23.1.
+</li></ul>
+<hr>
+<h3 id="916-in-memory-key-value-store-with-ttl-and-transactions">9.16 In-memory key-value store with TTL and transactions<a class="heading-anchor" href="#916-in-memory-key-value-store-with-ttl-and-transactions" aria-label="Link to section">#</a></h3>
+<div class="diagram-mount" data-spec="{&quot;type&quot;: &quot;arch&quot;, &quot;title&quot;: &quot;KV Store: TTL + Nested Transaction Stack&quot;, &quot;nodeW&quot;: 182, &quot;nodes&quot;: [{&quot;id&quot;: &quot;op&quot;, &quot;label&quot;: &quot;BEGIN / SET / GET&quot;, &quot;sub&quot;: &quot;COMMIT / ROLLBACK&quot;, &quot;role&quot;: &quot;client&quot;, &quot;col&quot;: 0, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;tx&quot;, &quot;label&quot;: &quot;Transaction Stack&quot;, &quot;sub&quot;: &quot;Deque&lt;Map&gt; overlay writes&quot;, &quot;role&quot;: &quot;edge&quot;, &quot;col&quot;: 1, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;st&quot;, &quot;label&quot;: &quot;Base Store + Expiry&quot;, &quot;sub&quot;: &quot;Value + expireAtMillis&quot;, &quot;role&quot;: &quot;db&quot;, &quot;col&quot;: 2, &quot;row&quot;: 0}], &quot;edges&quot;: [{&quot;from&quot;: &quot;op&quot;, &quot;to&quot;: &quot;tx&quot;}, {&quot;from&quot;: &quot;tx&quot;, &quot;to&quot;: &quot;st&quot;, &quot;label&quot;: &quot;commit / read-through&quot;}], &quot;steps&quot;: [{&quot;nodes&quot;: [&quot;op&quot;, &quot;tx&quot;], &quot;edges&quot;: [0], &quot;text&quot;: &quot;BEGIN pushes a fresh delta map onto the stack; writes stay isolated inside it.&quot;}, {&quot;nodes&quot;: [&quot;tx&quot;, &quot;st&quot;], &quot;edges&quot;: [1], &quot;text&quot;: &quot;COMMIT merges deltas down into parent/base; ROLLBACK simply discards the top map.&quot;}]}" data-ascii=""></div>
+<p><strong>Requirements:</strong> <code>set</code>, <code>get</code>, <code>delete</code>, optional TTL per key, <code>begin</code>/<code>commit</code>/<code>rollback</code> with nested transactions, thread-safe for concurrent clients (transactions per client session).</p>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">class</span> KVStore {
+    <span class="tok-kw">private</span> <span class="tok-kw">record</span> Entry(String value, <span class="tok-kw">long</span> expiresAtMillis) {
+        <span class="tok-kw">boolean</span> expired(<span class="tok-kw">long</span> now) { <span class="tok-kw">return</span> expiresAtMillis &gt; <span class="tok-num">0</span> &amp;&amp; now &gt;= expiresAtMillis; }
+    }
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> ConcurrentHashMap&lt;String, Entry&gt; data = <span class="tok-kw">new</span> ConcurrentHashMap&lt;&gt;();
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> ScheduledExecutorService cleaner = Executors.newSingleThreadScheduledExecutor();
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> Clock clock;
+
+    KVStore(Clock clock) {
+        <span class="tok-kw">this</span>.clock = clock;
+        cleaner.scheduleAtFixedRate(<span class="tok-kw">this</span>::sweep, <span class="tok-num">1</span>, <span class="tok-num">1</span>, TimeUnit.SECONDS);   <span class="tok-cm">// active expiry</span>
+    }
+
+    <span class="tok-kw">void</span> set(String k, String v) { data.put(k, <span class="tok-kw">new</span> Entry(v, <span class="tok-num">0</span>)); }
+    <span class="tok-kw">void</span> set(String k, String v, Duration ttl) { data.put(k, <span class="tok-kw">new</span> Entry(v, clock.millis() + ttl.toMillis())); }
+    Optional&lt;String&gt; get(String k) {
+        Entry e = data.get(k);
+        <span class="tok-kw">if</span> (e == <span class="tok-kw">null</span>) <span class="tok-kw">return</span> Optional.empty();
+        <span class="tok-kw">if</span> (e.expired(clock.millis())) { data.remove(k, e); <span class="tok-kw">return</span> Optional.empty(); }   <span class="tok-cm">// lazy expiry</span>
+        <span class="tok-kw">return</span> Optional.of(e.value());
+    }
+    <span class="tok-kw">void</span> delete(String k) { data.remove(k); }
+
+    <span class="tok-kw">private</span> <span class="tok-kw">void</span> sweep() {
+        <span class="tok-kw">long</span> now = clock.millis();
+        data.forEach((k, e) -&gt; { <span class="tok-kw">if</span> (e.expired(now)) data.remove(k, e); });     <span class="tok-cm">// remove only if unchanged</span>
+    }
+
+    <span class="tok-cm">/** Applies a batch of writes atomically with respect to other commits. */</span>
+    <span class="tok-kw">synchronized</span> <span class="tok-kw">void</span> applyAtomically(Map&lt;String, Optional&lt;String&gt;&gt; writes) {
+        writes.forEach((k, v) -&gt; { <span class="tok-kw">if</span> (v.isPresent()) set(k, v.get()); <span class="tok-kw">else</span> delete(k); });
+    }
+    Session newSession() { <span class="tok-kw">return</span> <span class="tok-kw">new</span> Session(<span class="tok-kw">this</span>); }
+}
+
+<span class="tok-cm">/** One client&#x27;s view; supports nested transactions by stacking write buffers. */</span>
+<span class="tok-kw">class</span> Session {
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> KVStore store;
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> Deque&lt;Map&lt;String, Optional&lt;String&gt;&gt;&gt; txStack = <span class="tok-kw">new</span> ArrayDeque&lt;&gt;();   <span class="tok-cm">// Optional.empty() = delete</span>
+    Session(KVStore s) { store = s; }
+
+    <span class="tok-kw">void</span> begin() { txStack.push(<span class="tok-kw">new</span> HashMap&lt;&gt;()); }
+
+    <span class="tok-kw">void</span> set(String k, String v) { <span class="tok-kw">if</span> (txStack.isEmpty()) store.set(k, v); <span class="tok-kw">else</span> txStack.peek().put(k, Optional.of(v)); }
+    <span class="tok-kw">void</span> delete(String k) { <span class="tok-kw">if</span> (txStack.isEmpty()) store.delete(k); <span class="tok-kw">else</span> txStack.peek().put(k, Optional.empty()); }
+
+    Optional&lt;String&gt; get(String k) {
+        <span class="tok-kw">for</span> (Map&lt;String, Optional&lt;String&gt;&gt; tx : txStack) {          <span class="tok-cm">// innermost first (stack iteration order)</span>
+            <span class="tok-kw">if</span> (tx.containsKey(k)) <span class="tok-kw">return</span> tx.get(k);
+        }
+        <span class="tok-kw">return</span> store.get(k);
+    }
+    <span class="tok-kw">void</span> rollback() {
+        <span class="tok-kw">if</span> (txStack.isEmpty()) <span class="tok-kw">throw</span> <span class="tok-kw">new</span> IllegalStateException(<span class="tok-str">&quot;NO TRANSACTION&quot;</span>);
+        txStack.pop();
+    }
+    <span class="tok-kw">void</span> commit() {
+        <span class="tok-kw">if</span> (txStack.isEmpty()) <span class="tok-kw">throw</span> <span class="tok-kw">new</span> IllegalStateException(<span class="tok-str">&quot;NO TRANSACTION&quot;</span>);
+        Map&lt;String, Optional&lt;String&gt;&gt; top = txStack.pop();
+        <span class="tok-kw">if</span> (txStack.isEmpty()) store.applyAtomically(top);          <span class="tok-cm">// outermost commit writes to the store</span>
+        <span class="tok-kw">else</span> txStack.peek().putAll(top);                            <span class="tok-cm">// nested commit merges into parent</span>
+    }
+}</code></pre></div>
+<p><strong>Discussion points</strong></p>
+<ul>
+<li><strong>Lazy + active expiry</strong> (like Redis); <code>remove(k, e)</code> avoids deleting a newer value written after the check.
+</li>
+<li><strong>Transactions as write buffers:</strong> reads see uncommitted writes of the same session; rollback just drops the buffer; nested commit merges into the parent.
+</li>
+<li>Isolation level: this gives &quot;read committed + own writes&quot;; for stronger isolation add versioning (optimistic: record versions read, fail commit if changed).
+</li>
+<li>Extensions: eviction policy (LRU/LFU strategy when a max size is set), persistence (append-only log + snapshot), <code>INCR</code> atomic ops via <code>compute</code>.
+</li></ul>
+<hr>
+<h3 id="917-task-scheduler-one-time-and-recurring-jobs">9.17 Task scheduler (one-time and recurring jobs)<a class="heading-anchor" href="#917-task-scheduler-one-time-and-recurring-jobs" aria-label="Link to section">#</a></h3>
+<div class="diagram-mount" data-spec="{&quot;type&quot;: &quot;arch&quot;, &quot;title&quot;: &quot;In-Memory Task Scheduler Architecture&quot;, &quot;nodeW&quot;: 182, &quot;nodes&quot;: [{&quot;id&quot;: &quot;sub&quot;, &quot;label&quot;: &quot;schedule(task, time)&quot;, &quot;role&quot;: &quot;client&quot;, &quot;col&quot;: 0, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;pq&quot;, &quot;label&quot;: &quot;Min-Heap (PriorityQueue)&quot;, &quot;sub&quot;: &quot;Ordered by nextRunAt&quot;, &quot;role&quot;: &quot;queue&quot;, &quot;col&quot;: 1, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;disp&quot;, &quot;label&quot;: &quot;Dispatcher Thread&quot;, &quot;sub&quot;: &quot;wait(delay) until due&quot;, &quot;role&quot;: &quot;service&quot;, &quot;col&quot;: 2, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;pool&quot;, &quot;label&quot;: &quot;Worker ThreadPool&quot;, &quot;sub&quot;: &quot;Executes task async&quot;, &quot;role&quot;: &quot;worker&quot;, &quot;col&quot;: 2, &quot;row&quot;: 1}], &quot;edges&quot;: [{&quot;from&quot;: &quot;sub&quot;, &quot;to&quot;: &quot;pq&quot;}, {&quot;from&quot;: &quot;pq&quot;, &quot;to&quot;: &quot;disp&quot;, &quot;label&quot;: &quot;peek earliest&quot;}, {&quot;from&quot;: &quot;disp&quot;, &quot;to&quot;: &quot;pool&quot;, &quot;label&quot;: &quot;submit&quot;}, {&quot;from&quot;: &quot;pool&quot;, &quot;to&quot;: &quot;pq&quot;, &quot;dashed&quot;: true, &quot;label&quot;: &quot;re-queue recurring&quot;}], &quot;steps&quot;: [{&quot;nodes&quot;: [&quot;sub&quot;, &quot;pq&quot;], &quot;edges&quot;: [0], &quot;text&quot;: &quot;New tasks enter the min-heap sorted by earliest execution timestamp.&quot;}, {&quot;nodes&quot;: [&quot;pq&quot;, &quot;disp&quot;, &quot;pool&quot;], &quot;edges&quot;: [1, 2], &quot;text&quot;: &quot;Dispatcher sleeps precisely until the top task is due, then dispatches to worker threads.&quot;}, {&quot;nodes&quot;: [&quot;pool&quot;, &quot;pq&quot;], &quot;edges&quot;: [3], &quot;text&quot;: &quot;Recurring tasks compute their next interval and re-insert into the min-heap.&quot;}]}" data-ascii=""></div>
+<p><strong>Requirements:</strong> schedule a task to run at a time, after a delay, or every N seconds; run tasks on a worker pool; cancel tasks; retry failed tasks; priorities for tasks due at the same time.</p>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">interface</span> Task { String id(); <span class="tok-kw">void</span> run() <span class="tok-kw">throws</span> Exception; }
+
+<span class="tok-kw">final</span> <span class="tok-kw">class</span> ScheduledTask <span class="tok-kw">implements</span> Delayed {
+    <span class="tok-kw">final</span> Task task; <span class="tok-kw">final</span> <span class="tok-kw">long</span> periodMs; <span class="tok-kw">final</span> <span class="tok-kw">int</span> priority; <span class="tok-kw">final</span> <span class="tok-kw">int</span> maxRetries;
+    <span class="tok-kw">volatile</span> <span class="tok-kw">long</span> runAtMs; <span class="tok-kw">volatile</span> <span class="tok-kw">boolean</span> cancelled; <span class="tok-kw">int</span> attempts;
+
+    ScheduledTask(Task t, <span class="tok-kw">long</span> runAtMs, <span class="tok-kw">long</span> periodMs, <span class="tok-kw">int</span> priority, <span class="tok-kw">int</span> maxRetries) {
+        <span class="tok-kw">this</span>.task = t; <span class="tok-kw">this</span>.runAtMs = runAtMs; <span class="tok-kw">this</span>.periodMs = periodMs; <span class="tok-kw">this</span>.priority = priority; <span class="tok-kw">this</span>.maxRetries = maxRetries;
+    }
+    <span class="tok-kw">public</span> <span class="tok-kw">long</span> getDelay(TimeUnit unit) { <span class="tok-kw">return</span> unit.convert(runAtMs - System.currentTimeMillis(), TimeUnit.MILLISECONDS); }
+    <span class="tok-kw">public</span> <span class="tok-kw">int</span> compareTo(Delayed o) {
+        ScheduledTask other = (ScheduledTask) o;
+        <span class="tok-kw">int</span> c = Long.compare(runAtMs, other.runAtMs);
+        <span class="tok-kw">return</span> c != <span class="tok-num">0</span> ? c : Integer.compare(other.priority, priority);    <span class="tok-cm">// higher priority first on ties</span>
+    }
+}
+
+<span class="tok-kw">class</span> TaskScheduler {
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> DelayQueue&lt;ScheduledTask&gt; queue = <span class="tok-kw">new</span> DelayQueue&lt;&gt;();
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> Map&lt;String, ScheduledTask&gt; byId = <span class="tok-kw">new</span> ConcurrentHashMap&lt;&gt;();
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> ExecutorService workers;
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> Thread dispatcher;
+    <span class="tok-kw">private</span> <span class="tok-kw">volatile</span> <span class="tok-kw">boolean</span> running = <span class="tok-kw">true</span>;
+
+    TaskScheduler(<span class="tok-kw">int</span> workerCount) {
+        workers = Executors.newFixedThreadPool(workerCount);
+        dispatcher = <span class="tok-kw">new</span> Thread(<span class="tok-kw">this</span>::dispatchLoop, <span class="tok-str">&quot;scheduler-dispatcher&quot;</span>);
+        dispatcher.start();
+    }
+
+    <span class="tok-kw">void</span> scheduleOnce(Task t, Duration delay, <span class="tok-kw">int</span> priority) { add(<span class="tok-kw">new</span> ScheduledTask(t, now() + delay.toMillis(), <span class="tok-num">0</span>, priority, <span class="tok-num">3</span>)); }
+    <span class="tok-kw">void</span> scheduleAt(Task t, Instant at) { add(<span class="tok-kw">new</span> ScheduledTask(t, at.toEpochMilli(), <span class="tok-num">0</span>, <span class="tok-num">0</span>, <span class="tok-num">3</span>)); }
+    <span class="tok-kw">void</span> scheduleEvery(Task t, Duration initialDelay, Duration period) {
+        add(<span class="tok-kw">new</span> ScheduledTask(t, now() + initialDelay.toMillis(), period.toMillis(), <span class="tok-num">0</span>, <span class="tok-num">0</span>));
+    }
+    <span class="tok-kw">boolean</span> cancel(String taskId) {
+        ScheduledTask st = byId.remove(taskId);
+        <span class="tok-kw">if</span> (st == <span class="tok-kw">null</span>) <span class="tok-kw">return</span> <span class="tok-kw">false</span>;
+        st.cancelled = <span class="tok-kw">true</span>; queue.remove(st);
+        <span class="tok-kw">return</span> <span class="tok-kw">true</span>;
+    }
+
+    <span class="tok-kw">private</span> <span class="tok-kw">void</span> add(ScheduledTask st) {
+        <span class="tok-kw">if</span> (byId.putIfAbsent(st.task.id(), st) != <span class="tok-kw">null</span>) <span class="tok-kw">throw</span> <span class="tok-kw">new</span> IllegalStateException(<span class="tok-str">&quot;Duplicate task id&quot;</span>);
+        queue.put(st);
+    }
+
+    <span class="tok-kw">private</span> <span class="tok-kw">void</span> dispatchLoop() {
+        <span class="tok-kw">while</span> (running) {
+            <span class="tok-kw">try</span> {
+                ScheduledTask st = queue.take();                  <span class="tok-cm">// blocks until the earliest task is due</span>
+                <span class="tok-kw">if</span> (st.cancelled) <span class="tok-kw">continue</span>;
+                workers.submit(() -&gt; execute(st));
+            } <span class="tok-kw">catch</span> (InterruptedException e) { Thread.currentThread().interrupt(); <span class="tok-kw">return</span>; }
+        }
+    }
+
+    <span class="tok-kw">private</span> <span class="tok-kw">void</span> execute(ScheduledTask st) {
+        <span class="tok-kw">try</span> {
+            st.task.run();
+            st.attempts = <span class="tok-num">0</span>;
+            <span class="tok-kw">if</span> (st.periodMs &gt; <span class="tok-num">0</span> &amp;&amp; !st.cancelled) { st.runAtMs += st.periodMs; queue.put(st); }   <span class="tok-cm">// fixed rate</span>
+            <span class="tok-kw">else</span> byId.remove(st.task.id());
+        } <span class="tok-kw">catch</span> (Exception e) {
+            <span class="tok-kw">if</span> (++st.attempts &lt;= st.maxRetries &amp;&amp; !st.cancelled) {
+                st.runAtMs = now() + (1000L &lt;&lt; st.attempts);      <span class="tok-cm">// exponential backoff</span>
+                queue.put(st);
+            } <span class="tok-kw">else</span> {
+                byId.remove(st.task.id());
+                System.err.println(<span class="tok-str">&quot;Task &quot;</span> + st.task.id() + <span class="tok-str">&quot; failed permanently: &quot;</span> + e.getMessage());
+            }
+        }
+    }
+
+    <span class="tok-kw">void</span> shutdown() { running = <span class="tok-kw">false</span>; dispatcher.interrupt(); workers.shutdown(); }
+    <span class="tok-kw">private</span> <span class="tok-kw">static</span> <span class="tok-kw">long</span> now() { <span class="tok-kw">return</span> System.currentTimeMillis(); }
+}</code></pre></div>
+<p><strong>Discussion points</strong></p>
+<ul>
+<li><code>DelayQueue</code> returns tasks only when due; one dispatcher thread hands them to a worker pool (separating timing from execution).
+</li>
+<li>Recurring tasks re-enqueue themselves (fixed-rate here; fixed-delay would use <code>now() + period</code> after completion).
+</li>
+<li>Long-running tasks: a recurring task may overlap with itself if it runs longer than its period; decide policy (skip, queue, or allow).
+</li>
+<li>In real code <code>ScheduledThreadPoolExecutor</code> does most of this; the interview is about showing the mechanism.
+</li>
+<li>Distributed version (many servers): see the HLD guide&#x27;s job scheduler (23.7), with DB leases and <code>SKIP LOCKED</code>.
+</li></ul>
+<hr>
+<h3 id="918-implement-a-hashmap-from-scratch">9.18 Implement a HashMap from scratch<a class="heading-anchor" href="#918-implement-a-hashmap-from-scratch" aria-label="Link to section">#</a></h3>
+<div class="diagram-mount" data-spec="{&quot;type&quot;: &quot;arch&quot;, &quot;title&quot;: &quot;HashMap Bucket Array &amp; Collision Chaining&quot;, &quot;nodeW&quot;: 176, &quot;nodes&quot;: [{&quot;id&quot;: &quot;k&quot;, &quot;label&quot;: &quot;hash(key) &amp; (cap-1)&quot;, &quot;sub&quot;: &quot;Pick bucket index&quot;, &quot;role&quot;: &quot;client&quot;, &quot;col&quot;: 0, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;b0&quot;, &quot;label&quot;: &quot;Bucket [0]&quot;, &quot;sub&quot;: &quot;null&quot;, &quot;role&quot;: &quot;db&quot;, &quot;col&quot;: 1, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;b1&quot;, &quot;label&quot;: &quot;Bucket [1]&quot;, &quot;sub&quot;: &quot;Head Entry&quot;, &quot;role&quot;: &quot;db&quot;, &quot;col&quot;: 1, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;n1&quot;, &quot;label&quot;: &quot;Node (k1 → v1)&quot;, &quot;sub&quot;: &quot;next pointer&quot;, &quot;role&quot;: &quot;service&quot;, &quot;col&quot;: 2, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;n2&quot;, &quot;label&quot;: &quot;Node (k2 → v2)&quot;, &quot;sub&quot;: &quot;collision chain / tree&quot;, &quot;role&quot;: &quot;worker&quot;, &quot;col&quot;: 3, &quot;row&quot;: 1}], &quot;edges&quot;: [{&quot;from&quot;: &quot;k&quot;, &quot;to&quot;: &quot;b1&quot;}, {&quot;from&quot;: &quot;b1&quot;, &quot;to&quot;: &quot;n1&quot;}, {&quot;from&quot;: &quot;n1&quot;, &quot;to&quot;: &quot;n2&quot;}], &quot;notes&quot;: [&quot;When load factor exceeds 0.75, the table doubles capacity and rehashes entries.&quot;], &quot;steps&quot;: [{&quot;nodes&quot;: [&quot;k&quot;, &quot;b1&quot;], &quot;edges&quot;: [0], &quot;text&quot;: &quot;Bitwise mask of the spread hash picks the bucket slot in O(1).&quot;}, {&quot;nodes&quot;: [&quot;b1&quot;, &quot;n1&quot;, &quot;n2&quot;], &quot;edges&quot;: [1, 2], &quot;text&quot;: &quot;Colliding keys chain as a linked list (Java 8 treeifies long buckets into red-black trees).&quot;}]}" data-ascii=""></div>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">class</span> MyHashMap&lt;K, V&gt; {
+    <span class="tok-kw">private</span> <span class="tok-kw">static</span> <span class="tok-kw">final</span> <span class="tok-kw">float</span> LOAD_FACTOR = <span class="tok-num">0</span>.75f;
+    <span class="tok-kw">private</span> <span class="tok-kw">static</span> <span class="tok-kw">class</span> Node&lt;K, V&gt; {
+        <span class="tok-kw">final</span> K key; V value; Node&lt;K, V&gt; next; <span class="tok-kw">final</span> <span class="tok-kw">int</span> hash;
+        Node(<span class="tok-kw">int</span> hash, K key, V value, Node&lt;K, V&gt; next) { <span class="tok-kw">this</span>.hash = hash; <span class="tok-kw">this</span>.key = key; <span class="tok-kw">this</span>.value = value; <span class="tok-kw">this</span>.next = next; }
+    }
+    <span class="tok-kw">private</span> Node&lt;K, V&gt;[] table;
+    <span class="tok-kw">private</span> <span class="tok-kw">int</span> size;
+
+    @SuppressWarnings(<span class="tok-str">&quot;unchecked&quot;</span>)
+    MyHashMap() { table = (Node&lt;K, V&gt;[]) <span class="tok-kw">new</span> Node[<span class="tok-num">16</span>]; }
+
+    <span class="tok-kw">private</span> <span class="tok-kw">static</span> <span class="tok-kw">int</span> hash(Object key) {
+        <span class="tok-kw">int</span> h = (key == <span class="tok-kw">null</span>) ? <span class="tok-num">0</span> : key.hashCode();
+        <span class="tok-kw">return</span> h ^ (h &gt;&gt;&gt; <span class="tok-num">16</span>);                           <span class="tok-cm">// spread high bits into low bits</span>
+    }
+    <span class="tok-kw">private</span> <span class="tok-kw">int</span> index(<span class="tok-kw">int</span> hash, <span class="tok-kw">int</span> length) { <span class="tok-kw">return</span> hash &amp; (length - <span class="tok-num">1</span>); }   <span class="tok-cm">// length is a power of two</span>
+
+    <span class="tok-kw">public</span> V get(K key) {
+        <span class="tok-kw">int</span> h = hash(key);
+        <span class="tok-kw">for</span> (Node&lt;K, V&gt; n = table[index(h, table.length)]; n != <span class="tok-kw">null</span>; n = n.next)
+            <span class="tok-kw">if</span> (n.hash == h &amp;&amp; Objects.equals(n.key, key)) <span class="tok-kw">return</span> n.value;
+        <span class="tok-kw">return</span> <span class="tok-kw">null</span>;
+    }
+
+    <span class="tok-kw">public</span> V put(K key, V value) {
+        <span class="tok-kw">int</span> h = hash(key); <span class="tok-kw">int</span> i = index(h, table.length);
+        <span class="tok-kw">for</span> (Node&lt;K, V&gt; n = table[i]; n != <span class="tok-kw">null</span>; n = n.next) {
+            <span class="tok-kw">if</span> (n.hash == h &amp;&amp; Objects.equals(n.key, key)) { V old = n.value; n.value = value; <span class="tok-kw">return</span> old; }
+        }
+        table[i] = <span class="tok-kw">new</span> Node&lt;&gt;(h, key, value, table[i]);  <span class="tok-cm">// insert at head</span>
+        <span class="tok-kw">if</span> (++size &gt; table.length * LOAD_FACTOR) resize();
+        <span class="tok-kw">return</span> <span class="tok-kw">null</span>;
+    }
+
+    <span class="tok-kw">public</span> V remove(K key) {
+        <span class="tok-kw">int</span> h = hash(key); <span class="tok-kw">int</span> i = index(h, table.length);
+        Node&lt;K, V&gt; prev = <span class="tok-kw">null</span>;
+        <span class="tok-kw">for</span> (Node&lt;K, V&gt; n = table[i]; n != <span class="tok-kw">null</span>; prev = n, n = n.next) {
+            <span class="tok-kw">if</span> (n.hash == h &amp;&amp; Objects.equals(n.key, key)) {
+                <span class="tok-kw">if</span> (prev == <span class="tok-kw">null</span>) table[i] = n.next; <span class="tok-kw">else</span> prev.next = n.next;
+                size--; <span class="tok-kw">return</span> n.value;
+            }
+        }
+        <span class="tok-kw">return</span> <span class="tok-kw">null</span>;
+    }
+
+    @SuppressWarnings(<span class="tok-str">&quot;unchecked&quot;</span>)
+    <span class="tok-kw">private</span> <span class="tok-kw">void</span> resize() {
+        Node&lt;K, V&gt;[] old = table;
+        table = (Node&lt;K, V&gt;[]) <span class="tok-kw">new</span> Node[old.length * <span class="tok-num">2</span>];
+        <span class="tok-kw">for</span> (Node&lt;K, V&gt; head : old) {
+            <span class="tok-kw">for</span> (Node&lt;K, V&gt; n = head; n != <span class="tok-kw">null</span>; ) {
+                Node&lt;K, V&gt; next = n.next;
+                <span class="tok-kw">int</span> i = index(n.hash, table.length);
+                n.next = table[i]; table[i] = n;
+                n = next;
+            }
+        }
+    }
+    <span class="tok-kw">public</span> <span class="tok-kw">int</span> size() { <span class="tok-kw">return</span> size; }
+}</code></pre></div>
+<p>Follow-ups: make it thread-safe (striped locks per bucket group, like Java 7&#x27;s <code>ConcurrentHashMap</code> segments), treeify long chains, explain why capacity is a power of two.</p>
+<hr>
+<h3 id="919-lfu-cache-o1-get-and-put">9.19 LFU cache (O(1) get and put)<a class="heading-anchor" href="#919-lfu-cache-o1-get-and-put" aria-label="Link to section">#</a></h3>
+<div class="diagram-mount" data-spec="{&quot;type&quot;: &quot;arch&quot;, &quot;title&quot;: &quot;LFU Cache: O(1) Frequency Buckets&quot;, &quot;nodeW&quot;: 182, &quot;nodes&quot;: [{&quot;id&quot;: &quot;kv&quot;, &quot;label&quot;: &quot;keyToNode Map&quot;, &quot;sub&quot;: &quot;O(1) node lookup&quot;, &quot;role&quot;: &quot;cache&quot;, &quot;col&quot;: 0, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;fm&quot;, &quot;label&quot;: &quot;freqToList Map&quot;, &quot;sub&quot;: &quot;freq → Doubly Linked List&quot;, &quot;role&quot;: &quot;db&quot;, &quot;col&quot;: 1, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;f1&quot;, &quot;label&quot;: &quot;Freq = 1 List (minFreq)&quot;, &quot;sub&quot;: &quot;LRU tie-break at tail&quot;, &quot;role&quot;: &quot;storage&quot;, &quot;col&quot;: 2, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;f2&quot;, &quot;label&quot;: &quot;Freq = 2 List&quot;, &quot;sub&quot;: &quot;Promoted on access&quot;, &quot;role&quot;: &quot;service&quot;, &quot;col&quot;: 2, &quot;row&quot;: 1}], &quot;edges&quot;: [{&quot;from&quot;: &quot;kv&quot;, &quot;to&quot;: &quot;f1&quot;, &quot;dashed&quot;: true, &quot;label&quot;: &quot;direct ref&quot;}, {&quot;from&quot;: &quot;fm&quot;, &quot;to&quot;: &quot;f1&quot;}, {&quot;from&quot;: &quot;fm&quot;, &quot;to&quot;: &quot;f2&quot;}, {&quot;from&quot;: &quot;f1&quot;, &quot;to&quot;: &quot;f2&quot;, &quot;label&quot;: &quot;hit → freq+1&quot;}], &quot;steps&quot;: [{&quot;nodes&quot;: [&quot;kv&quot;, &quot;f1&quot;], &quot;edges&quot;: [0], &quot;text&quot;: &quot;keyToNode locates any cached entry immediately.&quot;}, {&quot;nodes&quot;: [&quot;f1&quot;, &quot;f2&quot;], &quot;edges&quot;: [3], &quot;text&quot;: &quot;Every access increments freq and moves the node into the next bucket&#x27;s head in O(1).&quot;}, {&quot;nodes&quot;: [&quot;fm&quot;, &quot;f1&quot;], &quot;edges&quot;: [1], &quot;text&quot;: &quot;On eviction, drop the tail (oldest) entry from the minFreq bucket in O(1).&quot;}]}" data-ascii=""></div>
+<p>Evict the least frequently used key; ties broken by least recently used.</p>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">class</span> LFUCache&lt;K, V&gt; {
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> <span class="tok-kw">int</span> capacity;
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> Map&lt;K, V&gt; values = <span class="tok-kw">new</span> HashMap&lt;&gt;();
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> Map&lt;K, Integer&gt; freq = <span class="tok-kw">new</span> HashMap&lt;&gt;();
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> Map&lt;Integer, LinkedHashSet&lt;K&gt;&gt; buckets = <span class="tok-kw">new</span> HashMap&lt;&gt;();   <span class="tok-cm">// freq → keys in LRU order</span>
+    <span class="tok-kw">private</span> <span class="tok-kw">int</span> minFreq = <span class="tok-num">0</span>;
+
+    LFUCache(<span class="tok-kw">int</span> capacity) { <span class="tok-kw">this</span>.capacity = capacity; }
+
+    <span class="tok-kw">public</span> <span class="tok-kw">synchronized</span> V get(K key) {
+        <span class="tok-kw">if</span> (!values.containsKey(key)) <span class="tok-kw">return</span> <span class="tok-kw">null</span>;
+        touch(key);
+        <span class="tok-kw">return</span> values.get(key);
+    }
+
+    <span class="tok-kw">public</span> <span class="tok-kw">synchronized</span> <span class="tok-kw">void</span> put(K key, V value) {
+        <span class="tok-kw">if</span> (capacity &lt;= <span class="tok-num">0</span>) <span class="tok-kw">return</span>;
+        <span class="tok-kw">if</span> (values.containsKey(key)) { values.put(key, value); touch(key); <span class="tok-kw">return</span>; }
+        <span class="tok-kw">if</span> (values.size() == capacity) {
+            K evict = buckets.get(minFreq).iterator().next();     <span class="tok-cm">// least recent among least frequent</span>
+            buckets.get(minFreq).remove(evict);
+            values.remove(evict); freq.remove(evict);
+        }
+        values.put(key, value); freq.put(key, <span class="tok-num">1</span>);
+        buckets.computeIfAbsent(<span class="tok-num">1</span>, k -&gt; <span class="tok-kw">new</span> LinkedHashSet&lt;&gt;()).add(key);
+        minFreq = <span class="tok-num">1</span>;
+    }
+
+    <span class="tok-kw">private</span> <span class="tok-kw">void</span> touch(K key) {
+        <span class="tok-kw">int</span> f = freq.get(key);
+        freq.put(key, f + <span class="tok-num">1</span>);
+        buckets.get(f).remove(key);
+        <span class="tok-kw">if</span> (f == minFreq &amp;&amp; buckets.get(f).isEmpty()) minFreq++;
+        buckets.computeIfAbsent(f + <span class="tok-num">1</span>, k -&gt; <span class="tok-kw">new</span> LinkedHashSet&lt;&gt;()).add(key);
+    }
+}</code></pre></div>
+<hr>
+<h3 id="920-autocomplete-with-a-trie-top-k-suggestions">9.20 Autocomplete with a Trie (top-K suggestions)<a class="heading-anchor" href="#920-autocomplete-with-a-trie-top-k-suggestions" aria-label="Link to section">#</a></h3>
+<div class="diagram-mount" data-spec="{&quot;type&quot;: &quot;arch&quot;, &quot;title&quot;: &quot;Autocomplete Trie with Cached Top-K&quot;, &quot;nodeW&quot;: 168, &quot;nodes&quot;: [{&quot;id&quot;: &quot;rt&quot;, &quot;label&quot;: &quot;Root&quot;, &quot;role&quot;: &quot;edge&quot;, &quot;col&quot;: 0, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;a&quot;, &quot;label&quot;: &quot;Node &#x27;a&#x27;&quot;, &quot;sub&quot;: &quot;topK: [app, api, ...]&quot;, &quot;role&quot;: &quot;service&quot;, &quot;col&quot;: 1, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;ap&quot;, &quot;label&quot;: &quot;Node &#x27;ap&#x27;&quot;, &quot;sub&quot;: &quot;topK: [app, apple, ...]&quot;, &quot;role&quot;: &quot;service&quot;, &quot;col&quot;: 2, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;app&quot;, &quot;label&quot;: &quot;Node &#x27;app&#x27;&quot;, &quot;sub&quot;: &quot;isEnd · freq=920&quot;, &quot;role&quot;: &quot;db&quot;, &quot;col&quot;: 3, &quot;row&quot;: 0}], &quot;edges&quot;: [{&quot;from&quot;: &quot;rt&quot;, &quot;to&quot;: &quot;a&quot;, &quot;label&quot;: &quot;a&quot;}, {&quot;from&quot;: &quot;a&quot;, &quot;to&quot;: &quot;ap&quot;, &quot;label&quot;: &quot;p&quot;}, {&quot;from&quot;: &quot;ap&quot;, &quot;to&quot;: &quot;app&quot;, &quot;label&quot;: &quot;p&quot;}], &quot;steps&quot;: [{&quot;nodes&quot;: [&quot;rt&quot;, &quot;a&quot;, &quot;ap&quot;, &quot;app&quot;], &quot;edges&quot;: [0, 1, 2], &quot;text&quot;: &quot;Lookup walks one node per typed character in O(prefix length).&quot;}, {&quot;nodes&quot;: [&quot;ap&quot;], &quot;edges&quot;: [], &quot;text&quot;: &quot;Precomputing top-K suggestions at every node avoids expensive full-subtree DFS on keystrokes.&quot;}]}" data-ascii=""></div>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">class</span> AutocompleteTrie {
+    <span class="tok-kw">private</span> <span class="tok-kw">static</span> <span class="tok-kw">class</span> Node {
+        <span class="tok-kw">final</span> Map&lt;Character, Node&gt; children = <span class="tok-kw">new</span> HashMap&lt;&gt;();
+        <span class="tok-kw">boolean</span> isWord; <span class="tok-kw">long</span> count;
+        List&lt;String&gt; top = <span class="tok-kw">new</span> ArrayList&lt;&gt;();          <span class="tok-cm">// cached top-K completions for this prefix</span>
+    }
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> Node root = <span class="tok-kw">new</span> Node();
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> <span class="tok-kw">int</span> k;
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> Map&lt;String, Long&gt; counts = <span class="tok-kw">new</span> HashMap&lt;&gt;();
+    AutocompleteTrie(<span class="tok-kw">int</span> k) { <span class="tok-kw">this</span>.k = k; }
+
+    <span class="tok-kw">public</span> <span class="tok-kw">void</span> addSearch(String word) {
+        <span class="tok-kw">long</span> c = counts.merge(word, 1L, Long::sum);
+        Node n = root;
+        updateTop(n, word, c);
+        <span class="tok-kw">for</span> (<span class="tok-kw">char</span> ch : word.toCharArray()) {
+            n = n.children.computeIfAbsent(ch, x -&gt; <span class="tok-kw">new</span> Node());
+            updateTop(n, word, c);
+        }
+        n.isWord = <span class="tok-kw">true</span>; n.count = c;
+    }
+
+    <span class="tok-kw">public</span> List&lt;String&gt; suggest(String prefix) {
+        Node n = root;
+        <span class="tok-kw">for</span> (<span class="tok-kw">char</span> ch : prefix.toCharArray()) {
+            n = n.children.get(ch);
+            <span class="tok-kw">if</span> (n == <span class="tok-kw">null</span>) <span class="tok-kw">return</span> List.of();
+        }
+        <span class="tok-kw">return</span> n.top;
+    }
+
+    <span class="tok-kw">private</span> <span class="tok-kw">void</span> updateTop(Node n, String word, <span class="tok-kw">long</span> c) {
+        n.top.remove(word);
+        n.top.add(word);
+        n.top.sort((a, b) -&gt; { <span class="tok-kw">int</span> x = Long.compare(counts.get(b), counts.get(a)); <span class="tok-kw">return</span> x != <span class="tok-num">0</span> ? x : a.compareTo(b); });
+        <span class="tok-kw">if</span> (n.top.size() &gt; k) n.top.remove(n.top.size() - <span class="tok-num">1</span>);
+    }
+}</code></pre></div>
+<p>Trade-off: caching top-K per node makes reads O(prefix length) at the cost of extra memory and work on writes, which fits read-heavy autocomplete. In production the trie is rebuilt offline from aggregated counts (see HLD 19.9).</p>
+<hr>
+          <footer class="chapter-footer">
+            <div class="complete-row">
+              <span>Finished revising this chapter? Track your progress across the guide.</span>
+              <button class="complete-btn" id="complete-chapter-btn" type="button">○ Mark chapter complete</button>
+            </div>
+            <div class="prev-next"><a class="pn-card prev" href="08-modeling-machine-coding.html"><span class="pn-label">← Previous</span><span class="pn-title">8. Modeling &amp; machine coding</span></a><a class="pn-card next" href="10-more-practice-problems.html"><span class="pn-label">Next →</span><span class="pn-title">10. More practice problems</span></a></div>
+          </footer>
+        </article>
+        <aside class="toc" aria-label="On this page"><div class="toc-title">On this page</div><a href="#91-parking-lot" class="">9.1 Parking Lot</a>
+<a href="#92-lru-cache" class="">9.2 LRU Cache</a>
+<a href="#93-elevator-system" class="">9.3 Elevator System</a>
+<a href="#94-vending-machine-full-solution" class="">9.4 Vending Machine (full solution)</a>
+<a href="#95-bookmyshow-movie-ticket-booking" class="">9.5 BookMyShow (Movie Ticket Booking)</a>
+<a href="#96-splitwise" class="">9.6 Splitwise</a>
+<a href="#97-rate-limiter" class="">9.7 Rate Limiter</a>
+<a href="#98-tic-tac-toe-generalized-n-x-n" class="">9.8 Tic-Tac-Toe (generalized N x N)</a>
+<a href="#99-atm-full-solution" class="">9.9 ATM (full solution)</a>
+<a href="#910-snake-and-ladder-full-solution" class="">9.10 Snake and Ladder (full solution)</a>
+<a href="#911-logger-framework-full-solution" class="">9.11 Logger framework (full solution)</a>
+<a href="#912-in-memory-pubsub-kafka-like-system" class="">9.12 In-memory Pub/Sub (Kafka-like) system</a>
+<a href="#913-meeting-room-scheduler-calendar-booking" class="">9.13 Meeting room scheduler (calendar booking)</a>
+<a href="#914-library-management-system" class="">9.14 Library management system</a>
+<a href="#915-notification-service-lld" class="">9.15 Notification service (LLD)</a>
+<a href="#916-in-memory-key-value-store-with-ttl-and-transactions" class="">9.16 In-memory key-value store with TTL and transactions</a>
+<a href="#917-task-scheduler-one-time-and-recurring-jobs" class="">9.17 Task scheduler (one-time and recurring jobs)</a>
+<a href="#918-implement-a-hashmap-from-scratch" class="">9.18 Implement a HashMap from scratch</a>
+<a href="#919-lfu-cache-o1-get-and-put" class="">9.19 LFU cache (O(1) get and put)</a>
+<a href="#920-autocomplete-with-a-trie-top-k-suggestions" class="">9.20 Autocomplete with a Trie (top-K suggestions)</a></aside>
+        
+    </main>
+  </div>
+
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/nav.js"></script>
+  <script src="../assets/diagrams.js"></script>
+</body>
+</html>

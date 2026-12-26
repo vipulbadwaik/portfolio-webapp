@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>7. Objects, arrays &amp; immutability — JavaScript &amp; React Guide</title>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <script>
+    (function(){
+      var t = localStorage.getItem('js-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+</head>
+<body data-chapter="07-objects-arrays-immutability">
+  <div class="reading-progress" id="reading-progress"></div>
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Toggle menu">☰</button>
+    <a class="topbar-brand" href="../index.html">
+      <span class="brand-badge">JS</span>
+      <span>JavaScript &amp; React · SDE-2</span>
+    </a>
+    <div class="topbar-spacer"></div>
+    <button class="search-trigger js-open-search" type="button" aria-label="Search chapters and diagrams">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Search chapters &amp; diagrams...</span>
+      <kbd>/</kbd>
+    </button>
+    <button class="icon-btn" id="theme-toggle" type="button">🌙 Dark</button>
+  </header>
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+  <div class="shell">
+    <nav class="sidebar" id="sidebar" aria-label="Chapters"></nav>
+    <main class="main">
+        <article class="article">
+          <div class="chapter-meta"><span class="pill">Chapter 7 of 31</span><span class="pill pill-muted">JavaScript Core</span><span class="pill pill-muted">⏱ 2 min read</span></div>
+          <h1>7. Objects, arrays, and immutability</h1>
+          <h3 id="71-array-methods-mutating-vs-non-mutating">7.1 Array methods: mutating vs non-mutating<a class="heading-anchor" href="#71-array-methods-mutating-vs-non-mutating" aria-label="Link to section">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>Mutates the array</th><th>Returns new array / value</th></tr></thead><tbody><tr><td><code>push</code>, <code>pop</code>, <code>shift</code>, <code>unshift</code>, <code>splice</code>, <code>sort</code>, <code>reverse</code>, <code>fill</code>, <code>copyWithin</code></td><td><code>map</code>, <code>filter</code>, <code>reduce</code>, <code>slice</code>, <code>concat</code>, <code>flat</code>, <code>flatMap</code>, <code>toSorted</code>, <code>toReversed</code>, <code>toSpliced</code>, <code>with</code> (ES2023)</td></tr></tbody></table></div>
+<p>In React state, never mutate: use the non-mutating versions or copies.</p>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code>setItems(items =&gt; [...items, newItem]);                          <span class="tok-cm">// add</span>
+setItems(items =&gt; items.filter(i =&gt; i.id !== id));               <span class="tok-cm">// remove</span>
+setItems(items =&gt; items.map(i =&gt; i.id === id ? { ...i, done: !i.done } : i));   <span class="tok-cm">// update</span>
+setItems(items =&gt; items.toSorted((a, b) =&gt; a.price - b.price));  <span class="tok-cm">// sort without mutating</span></code></pre></div>
+<p><strong><code>sort</code> gotcha:</strong> default sort compares strings: <code>[10, 2, 1].sort()</code> → <code>[1, 10, 2]</code>. Always pass a comparator for numbers.</p>
+<h3 id="72-copying-shallow-vs-deep">7.2 Copying: shallow vs deep<a class="heading-anchor" href="#72-copying-shallow-vs-deep" aria-label="Link to section">#</a></h3>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">const</span> shallow = { ...obj };              <span class="tok-cm">// nested objects are shared</span>
+<span class="tok-kw">const</span> deep = structuredClone(obj);       <span class="tok-cm">// deep copy (handles Date, Map, Set, cycles; not functions/DOM)</span>
+JSON.parse(JSON.stringify(obj));         <span class="tok-cm">// loses Date (becomes string), undefined, functions, Map/Set; fails on cycles</span></code></pre></div>
+<h3 id="73-object-utilities">7.3 Object utilities<a class="heading-anchor" href="#73-object-utilities" aria-label="Link to section">#</a></h3>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code>Object.keys(o); Object.values(o); Object.entries(o); Object.fromEntries(entries);
+Object.assign(target, src);              <span class="tok-cm">// shallow merge (mutates target)</span>
+Object.freeze(o);                        <span class="tok-cm">// shallow: cannot add/remove/change top-level properties</span>
+Object.seal(o);                          <span class="tok-cm">// cannot add/remove, can change existing</span>
+Object.defineProperty(o, <span class="tok-str">&#x27;id&#x27;</span>, { value: <span class="tok-num">1</span>, writable: <span class="tok-kw">false</span>, enumerable: <span class="tok-kw">false</span> });</code></pre></div>
+<ul>
+<li><strong>Property order:</strong> integer-like keys ascending first, then string keys in insertion order, then symbols.
+</li>
+<li><strong><code>Map</code> vs object:</strong> <code>Map</code> keeps insertion order for any key type (objects as keys), has <code>size</code>, better for frequent additions/removals; objects are better for fixed-shape records and JSON.
+</li>
+<li><strong><code>Set</code></strong> for unique values: <code>[...new Set(arr)]</code> dedupes.
+</li>
+<li><strong><code>WeakMap</code>/<code>WeakSet</code>:</strong> keys are objects held weakly (do not prevent GC); good for caching data per DOM node or object.
+</li></ul>
+<h3 id="74-immutability-helpers">7.4 Immutability helpers<a class="heading-anchor" href="#74-immutability-helpers" aria-label="Link to section">#</a></h3>
+<ul>
+<li>Spread for shallow updates; nested updates need spreads at each level:
+</li></ul>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">const</span> next = { ...state, user: { ...state.user, address: { ...state.user.address, city: <span class="tok-str">&#x27;Pune&#x27;</span> } } };</code></pre></div>
+<ul>
+<li><strong>Immer</strong> lets you write &quot;mutating&quot; code that produces immutable updates (<code>produce(state, draft =&gt; { draft.user.address.city = &#x27;Pune&#x27;; })</code>); Redux Toolkit uses it.
+</li></ul>
+<hr>
+          <footer class="chapter-footer">
+            <div class="complete-row"><span>Finished revising this chapter? Track your progress across the guide.</span><button class="complete-btn" id="complete-chapter-btn" type="button">○ Mark chapter complete</button></div>
+            <div class="prev-next"><a class="pn-card prev" href="06-async-javascript-in-depth.html"><span class="pn-label">← Previous</span><span class="pn-title">6. Async JavaScript in depth</span></a><a class="pn-card next" href="08-memory-performance.html"><span class="pn-label">Next →</span><span class="pn-title">8. Memory &amp; performance</span></a></div>
+          </footer>
+        </article><aside class="toc" aria-label="On this page"><div class="toc-title">On this page</div><a href="#71-array-methods-mutating-vs-non-mutating" class="">7.1 Array methods: mutating vs non-mutating</a>
+<a href="#72-copying-shallow-vs-deep" class="">7.2 Copying: shallow vs deep</a>
+<a href="#73-object-utilities" class="">7.3 Object utilities</a>
+<a href="#74-immutability-helpers" class="">7.4 Immutability helpers</a></aside></main>
+  </div>
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/nav.js"></script>
+  <script src="../assets/diagrams.js"></script>
+</body>
+</html>

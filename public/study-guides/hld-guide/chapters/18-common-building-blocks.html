@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>18. Common building blocks — HLD SDE-2 Study Guide</title>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <script>
+    (function(){
+      var t = localStorage.getItem('hld-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+</head>
+<body data-chapter="18-common-building-blocks">
+  <div class="reading-progress" id="reading-progress"></div>
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Toggle menu">☰</button>
+    <a class="topbar-brand" href="../index.html">
+      <span class="brand-badge">HLD</span>
+      <span>System Design Guide · SDE-2</span>
+    </a>
+    <div class="topbar-spacer"></div>
+    <button class="search-trigger js-open-search" type="button" aria-label="Search chapters and diagrams">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Search chapters &amp; diagrams...</span>
+      <kbd>/</kbd>
+    </button>
+    <button class="icon-btn" id="theme-toggle" type="button">🌙 Dark</button>
+  </header>
+
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+  <div class="shell">
+    <nav class="sidebar" id="sidebar" aria-label="Chapters"></nav>
+    <main class="main">
+      
+        <article class="article">
+          <div class="chapter-meta">
+            <span class="pill">Chapter 18 of 30</span>
+            <span class="pill pill-muted">Architecture &amp; Reliability</span>
+            <span class="pill pill-muted">⏱ 2 min read</span>
+            
+          </div>
+          <h1>18. Common building blocks</h1>
+          <p>These appear inside many designs. Know each well enough to explain in two minutes.</p>
+<h3 id="181-rate-limiter-distributed">18.1 Rate limiter (distributed)<a class="heading-anchor" href="#181-rate-limiter-distributed" aria-label="Link to section">#</a></h3>
+<p>Short summary. The full design is in 19.5, and traffic/abuse scenario questions are in 22.5.</p>
+<ul>
+<li>Algorithms: token bucket, leaky bucket, fixed window, sliding window log, sliding window counter.
+</li>
+<li>Where: API gateway or middleware.
+</li>
+<li>State: Redis, with atomic Lua script or <code>INCR</code> + <code>EXPIRE</code>.
+</li>
+<li>Response: <code>429 Too Many Requests</code> with <code>Retry-After</code> header.
+</li>
+<li>Keys: per user, per IP, per API key, per endpoint.
+</li></ul>
+<div class="code-card"><div class="code-header"><span class="code-lang">lua</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-cm">-- Redis fixed-window rate limiter (KEYS[1]=key, ARGV[1]=limit, ARGV[2]=window seconds)</span>
+<span class="tok-kw">local</span> current = redis.call(<span class="tok-str">&#x27;INCR&#x27;</span>, KEYS[<span class="tok-num">1</span>])
+<span class="tok-kw">if</span> current == <span class="tok-num">1</span> <span class="tok-kw">then</span> redis.call(<span class="tok-str">&#x27;EXPIRE&#x27;</span>, KEYS[<span class="tok-num">1</span>], ARGV[<span class="tok-num">2</span>]) <span class="tok-kw">end</span>
+<span class="tok-kw">if</span> current &gt; tonumber(ARGV[<span class="tok-num">1</span>]) <span class="tok-kw">then</span> <span class="tok-kw">return</span> <span class="tok-num">0</span> <span class="tok-kw">else</span> <span class="tok-kw">return</span> <span class="tok-num">1</span> <span class="tok-kw">end</span></code></pre></div>
+<h3 id="182-distributed-cache">18.2 Distributed cache<a class="heading-anchor" href="#182-distributed-cache" aria-label="Link to section">#</a></h3>
+<p>Consistent hashing over Redis/Memcached nodes, replication for HA, eviction, TTL, hot key handling.</p>
+<h3 id="183-notification-system">18.3 Notification system<a class="heading-anchor" href="#183-notification-system" aria-label="Link to section">#</a></h3>
+<p>Event → queue → channel workers (push via APNs/FCM, SMS, email) → provider. User preferences, templates, retries, DLQ, rate limits, dedupe.</p>
+<h3 id="184-search-typeahead">18.4 Search / typeahead<a class="heading-anchor" href="#184-search-typeahead" aria-label="Link to section">#</a></h3>
+<p>Trie or prefix index, top-K per prefix precomputed, cached at edge.</p>
+<h3 id="185-counters-at-scale">18.5 Counters at scale<a class="heading-anchor" href="#185-counters-at-scale" aria-label="Link to section">#</a></h3>
+<p>Sharded counters, Redis <code>INCR</code>, batching updates in memory and flushing periodically, HyperLogLog for unique counts.</p>
+<h3 id="186-leaderboard">18.6 Leaderboard<a class="heading-anchor" href="#186-leaderboard" aria-label="Link to section">#</a></h3>
+<p>Redis sorted set: <code>ZADD</code>, <code>ZINCRBY</code>, <code>ZREVRANGE</code> for top N, <code>ZREVRANK</code> for a user&#x27;s rank.</p>
+<h3 id="187-geospatial-lookup">18.7 Geospatial lookup<a class="heading-anchor" href="#187-geospatial-lookup" aria-label="Link to section">#</a></h3>
+<p>Geohash, quadtree, S2 cells, or Redis GEO / PostGIS. Find nearby drivers or restaurants by querying the user&#x27;s cell and neighbor cells.</p>
+<h3 id="188-job-scheduler">18.8 Job scheduler<a class="heading-anchor" href="#188-job-scheduler" aria-label="Link to section">#</a></h3>
+<p>Store jobs with next run time, workers poll with a lease (<code>SELECT ... FOR UPDATE SKIP LOCKED</code>), or use a delay queue. Retries, idempotency, at-least-once execution.</p>
+<hr>
+          <footer class="chapter-footer">
+            <div class="complete-row">
+              <span>Finished revising this chapter? Track your progress across the guide.</span>
+              <button class="complete-btn" id="complete-chapter-btn" type="button">○ Mark chapter complete</button>
+            </div>
+            <div class="prev-next"><a class="pn-card prev" href="17-security-authn-authz.html"><span class="pn-label">← Previous</span><span class="pn-title">17. Security, AuthN &amp; AuthZ</span></a><a class="pn-card next" href="19-worked-designs-full-solutions.html"><span class="pn-label">Next →</span><span class="pn-title">19. Worked designs (full solutions)</span></a></div>
+          </footer>
+        </article>
+        <aside class="toc" aria-label="On this page"><div class="toc-title">On this page</div><a href="#181-rate-limiter-distributed" class="">18.1 Rate limiter (distributed)</a>
+<a href="#182-distributed-cache" class="">18.2 Distributed cache</a>
+<a href="#183-notification-system" class="">18.3 Notification system</a>
+<a href="#184-search-typeahead" class="">18.4 Search / typeahead</a>
+<a href="#185-counters-at-scale" class="">18.5 Counters at scale</a>
+<a href="#186-leaderboard" class="">18.6 Leaderboard</a>
+<a href="#187-geospatial-lookup" class="">18.7 Geospatial lookup</a>
+<a href="#188-job-scheduler" class="">18.8 Job scheduler</a></aside>
+        
+    </main>
+  </div>
+
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/nav.js"></script>
+  <script src="../assets/diagrams.js"></script>
+</body>
+</html>

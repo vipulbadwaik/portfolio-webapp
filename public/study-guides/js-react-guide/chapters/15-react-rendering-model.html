@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>15. React rendering model — JavaScript &amp; React Guide</title>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <script>
+    (function(){
+      var t = localStorage.getItem('js-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+</head>
+<body data-chapter="15-react-rendering-model">
+  <div class="reading-progress" id="reading-progress"></div>
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Toggle menu">☰</button>
+    <a class="topbar-brand" href="../index.html">
+      <span class="brand-badge">JS</span>
+      <span>JavaScript &amp; React · SDE-2</span>
+    </a>
+    <div class="topbar-spacer"></div>
+    <button class="search-trigger js-open-search" type="button" aria-label="Search chapters and diagrams">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Search chapters &amp; diagrams...</span>
+      <kbd>/</kbd>
+    </button>
+    <button class="icon-btn" id="theme-toggle" type="button">🌙 Dark</button>
+  </header>
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+  <div class="shell">
+    <nav class="sidebar" id="sidebar" aria-label="Chapters"></nav>
+    <main class="main">
+        <article class="article">
+          <div class="chapter-meta"><span class="pill">Chapter 15 of 31</span><span class="pill pill-muted">React Deep Dive</span><span class="pill pill-muted">⏱ 5 min read</span><span class="pill pill-success">⚡ 1 animated diagram</span></div>
+          <h1>15. React fundamentals and rendering model</h1>
+          <h3 id="151-core-ideas">15.1 Core ideas<a class="heading-anchor" href="#151-core-ideas" aria-label="Link to section">#</a></h3>
+<ul>
+<li><strong>UI = f(state):</strong> components are functions that take props and state and return a description of the UI (React elements). React updates the DOM to match.
+</li>
+<li><strong>Declarative:</strong> you describe <em>what</em> the UI should look like for a given state; React figures out <em>how</em> to update the DOM.
+</li>
+<li><strong>One-way data flow:</strong> data goes down through props; changes go up through callbacks.
+</li>
+<li><strong>Components:</strong> reusable functions returning JSX. Names start with a capital letter.
+</li></ul>
+<h3 id="152-jsx">15.2 JSX<a class="heading-anchor" href="#152-jsx" aria-label="Link to section">#</a></h3>
+<p>JSX compiles to function calls that create element objects:</p>
+<div class="code-card"><div class="code-header"><span class="code-lang">jsx</span><button class="copy-btn" type="button">Copy</button></div><pre><code>&lt;Button variant=<span class="tok-str">&quot;primary&quot;</span> onClick={save}&gt;Save&lt;/Button&gt;
+<span class="tok-cm">// compiles to (new JSX transform):</span>
+jsx(Button, { variant: <span class="tok-str">&#x27;primary&#x27;</span>, onClick: save, children: <span class="tok-str">&#x27;Save&#x27;</span> })
+<span class="tok-cm">// which returns an object like: { type: Button, props: { variant, onClick, children }, key: null }</span></code></pre></div>
+<ul>
+<li>Expressions in <code>{}</code>; <code>className</code> instead of <code>class</code>; <code>htmlFor</code> instead of <code>for</code>; style as an object.
+</li>
+<li>Conditional rendering: <code>cond &amp;&amp; &lt;X/&gt;</code> (watch out for <code>0</code>), ternaries, early returns.
+</li>
+<li>Lists need <code>key</code>.
+</li>
+<li>Fragments <code>&lt;&gt;...&lt;/&gt;</code> group without extra DOM nodes.
+</li></ul>
+<h3 id="153-props-vs-state">15.3 Props vs state<a class="heading-anchor" href="#153-props-vs-state" aria-label="Link to section">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th></th><th>Props</th><th>State</th></tr></thead><tbody><tr><td>Owned by</td><td>Parent</td><td>The component itself</td></tr><tr><td>Changeable by component</td><td>No (read-only)</td><td>Yes, via setter</td></tr><tr><td>Changes cause</td><td>Re-render when parent passes new values</td><td>Re-render of this component (and children)</td></tr><tr><td>Use for</td><td>Configuration and data from above</td><td>Data that changes over time inside the component</td></tr></tbody></table></div>
+<p><strong>Derived state:</strong> if a value can be computed from props or state, compute it during render; do not store it in state (avoids sync bugs).</p>
+<div class="code-card"><div class="code-header"><span class="code-lang">jsx</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-cm">// Bad: duplicate state that can get out of sync</span>
+<span class="tok-kw">const</span> [fullName, setFullName] = useState(first + <span class="tok-str">&#x27; &#x27;</span> + last);
+<span class="tok-cm">// Good: derive</span>
+<span class="tok-kw">const</span> fullName = <span class="tok-str">`${first} ${last}`</span>;</code></pre></div>
+<h3 id="154-what-a-render-is">15.4 What a &quot;render&quot; is<a class="heading-anchor" href="#154-what-a-render-is" aria-label="Link to section">#</a></h3>
+<div class="diagram-mount" data-spec="{&quot;type&quot;: &quot;arch&quot;, &quot;title&quot;: &quot;React Render Pipeline (Trigger → Render → Commit → Paint)&quot;, &quot;nodeW&quot;: 168, &quot;colGap&quot;: 48, &quot;nodes&quot;: [{&quot;id&quot;: &quot;t&quot;, &quot;label&quot;: &quot;1. Trigger&quot;, &quot;sub&quot;: &quot;Mount or state change&quot;, &quot;role&quot;: &quot;client&quot;, &quot;col&quot;: 0, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;r&quot;, &quot;label&quot;: &quot;2. Render Phase&quot;, &quot;sub&quot;: &quot;Call components · diff Fiber&quot;, &quot;role&quot;: &quot;service&quot;, &quot;col&quot;: 1, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;c&quot;, &quot;label&quot;: &quot;3. Commit Phase&quot;, &quot;sub&quot;: &quot;Apply minimal DOM edits&quot;, &quot;role&quot;: &quot;worker&quot;, &quot;col&quot;: 2, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;p&quot;, &quot;label&quot;: &quot;4. Browser Paint&quot;, &quot;sub&quot;: &quot;Draw pixels + run Effects&quot;, &quot;role&quot;: &quot;db&quot;, &quot;col&quot;: 3, &quot;row&quot;: 0}], &quot;edges&quot;: [{&quot;from&quot;: &quot;t&quot;, &quot;to&quot;: &quot;r&quot;}, {&quot;from&quot;: &quot;r&quot;, &quot;to&quot;: &quot;c&quot;}, {&quot;from&quot;: &quot;c&quot;, &quot;to&quot;: &quot;p&quot;}], &quot;steps&quot;: [{&quot;nodes&quot;: [&quot;t&quot;, &quot;r&quot;], &quot;edges&quot;: [0], &quot;text&quot;: &quot;State update triggers React to call your component functions (pure!) and compute Fiber diffs.&quot;}, {&quot;nodes&quot;: [&quot;c&quot;], &quot;edges&quot;: [1], &quot;text&quot;: &quot;Commit applies only the minimal DOM mutations and runs useLayoutEffect synchronously.&quot;}, {&quot;nodes&quot;: [&quot;p&quot;], &quot;edges&quot;: [2], &quot;text&quot;: &quot;Browser paints the updated UI, then React runs passive useEffect callbacks.&quot;}]}" data-ascii=""></div>
+<ol>
+<li><strong>Trigger:</strong> initial mount, <code>setState</code> in this component, parent re-render, or a context value change.
+</li>
+<li><strong>Render phase:</strong> React calls your component functions to get new elements. Must be <strong>pure</strong> (no side effects). May be called more than once (Strict Mode, concurrent rendering) or interrupted.
+</li>
+<li><strong>Reconciliation:</strong> React compares the new element tree with the previous one (diffing).
+</li>
+<li><strong>Commit phase:</strong> React applies DOM changes, then runs <code>useLayoutEffect</code> callbacks (before paint), the browser paints, then <code>useEffect</code> callbacks run.
+</li></ol>
+<p><strong>Key point:</strong> re-rendering a component is not the same as updating the DOM. React re-runs the function; the DOM only changes where output differs.</p>
+<h3 id="155-reconciliation-and-keys">15.5 Reconciliation and keys<a class="heading-anchor" href="#155-reconciliation-and-keys" aria-label="Link to section">#</a></h3>
+<p>React&#x27;s diffing heuristics (O(n) instead of O(n³)):</p>
+<ol>
+<li><strong>Different element types</strong> (<code>&lt;div&gt;</code> → <code>&lt;span&gt;</code>, <code>ComponentA</code> → <code>ComponentB</code>): React destroys the old subtree (and its state) and builds a new one.
+</li>
+<li><strong>Same type:</strong> React keeps the DOM node/component instance and updates props.
+</li>
+<li><strong>Lists:</strong> React matches children by <strong>key</strong>.
+</li></ol>
+<div class="code-card"><div class="code-header"><span class="code-lang">jsx</span><button class="copy-btn" type="button">Copy</button></div><pre><code>{todos.map(t =&gt; &lt;TodoItem key={t.id} todo={t} /&gt;)}     <span class="tok-cm">// good: stable unique key</span>
+{todos.map((t, i) =&gt; &lt;TodoItem key={i} todo={t} /&gt;)}   <span class="tok-cm">// bad if items can be inserted/removed/reordered</span></code></pre></div>
+<p><strong>Index-as-key bug:</strong> each <code>TodoItem</code> has an <code>&lt;input&gt;</code> with local state. Deleting the first item shifts indexes, so React reuses the first component instance for what is now the second todo, and the input shows the wrong text.</p>
+<p><strong>Keys to reset state:</strong> changing a component&#x27;s <code>key</code> forces React to create a fresh instance:</p>
+<div class="code-card"><div class="code-header"><span class="code-lang">jsx</span><button class="copy-btn" type="button">Copy</button></div><pre><code>&lt;ProfileForm key={userId} userId={userId} /&gt;   <span class="tok-cm">// switching users resets the form state</span></code></pre></div>
+<h3 id="156-virtual-dom-and-fiber">15.6 Virtual DOM and Fiber<a class="heading-anchor" href="#156-virtual-dom-and-fiber" aria-label="Link to section">#</a></h3>
+<ul>
+<li><strong>Virtual DOM:</strong> the lightweight JS object tree of elements React compares between renders. It makes declarative updates practical; it is not &quot;faster than the DOM&quot; by itself.
+</li>
+<li><strong>Fiber:</strong> React&#x27;s internal data structure and algorithm (since React 16). Each component instance is a fiber node; work is split into units so React can <strong>pause, resume, prioritize, and abandon</strong> rendering work. This enables concurrent features (transitions, Suspense, selective hydration).
+</li>
+<li><strong>Lanes/priorities:</strong> urgent updates (typing, clicks) are processed before non-urgent ones (transitions).
+</li></ul>
+<h3 id="157-batching">15.7 Batching<a class="heading-anchor" href="#157-batching" aria-label="Link to section">#</a></h3>
+<p>React groups multiple state updates into a single re-render.</p>
+<div class="code-card"><div class="code-header"><span class="code-lang">jsx</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">function</span> handleClick() {
+  setCount(c =&gt; c + <span class="tok-num">1</span>);
+  setFlag(f =&gt; !f);       <span class="tok-cm">// one re-render, not two</span>
+}</code></pre></div>
+<p>Since React 18, batching is automatic everywhere (event handlers, promises, timeouts, native handlers). Use <code>flushSync</code> only if you must read the DOM right after an update.</p>
+<h3 id="158-state-updates-are-snapshots">15.8 State updates are snapshots<a class="heading-anchor" href="#158-state-updates-are-snapshots" aria-label="Link to section">#</a></h3>
+<div class="code-card"><div class="code-header"><span class="code-lang">jsx</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">const</span> [count, setCount] = useState(<span class="tok-num">0</span>);
+<span class="tok-kw">function</span> handleClick() {
+  setCount(count + <span class="tok-num">1</span>);
+  setCount(count + <span class="tok-num">1</span>);
+  setCount(count + <span class="tok-num">1</span>);    <span class="tok-cm">// count is still 0 in this render → result is 1</span>
+  console.log(count);     <span class="tok-cm">// 0 (state does not change until the next render)</span>
+}
+<span class="tok-kw">function</span> handleClickFixed() {
+  setCount(c =&gt; c + <span class="tok-num">1</span>); setCount(c =&gt; c + <span class="tok-num">1</span>); setCount(c =&gt; c + <span class="tok-num">1</span>);   <span class="tok-cm">// updater functions → 3</span>
+}</code></pre></div>
+<h3 id="159-controlled-vs-uncontrolled-inputs">15.9 Controlled vs uncontrolled inputs<a class="heading-anchor" href="#159-controlled-vs-uncontrolled-inputs" aria-label="Link to section">#</a></h3>
+<div class="code-card"><div class="code-header"><span class="code-lang">jsx</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-cm">// Controlled: React state is the source of truth</span>
+<span class="tok-kw">const</span> [name, setName] = useState(<span class="tok-str">&#x27;&#x27;</span>);
+&lt;input value={name} onChange={e =&gt; setName(e.target.value)} /&gt;
+
+<span class="tok-cm">// Uncontrolled: the DOM holds the value; read it with a ref or FormData</span>
+<span class="tok-kw">const</span> ref = useRef(<span class="tok-kw">null</span>);
+&lt;input defaultValue=<span class="tok-str">&quot;Asha&quot;</span> ref={ref} /&gt;</code></pre></div>
+<h3 id="1510-fundamentals-interview-questions">15.10 Fundamentals interview questions<a class="heading-anchor" href="#1510-fundamentals-interview-questions" aria-label="Link to section">#</a></h3>
+<p><strong>Q1. What triggers a re-render?</strong> A state update in the component, a parent re-render, or a change in a context it consumes. (Props changing is a consequence of a parent re-render.)</p>
+<p><strong>Q2. Why are keys needed?</strong> To identify list items across renders so React preserves the right state and DOM nodes when items move, are added, or removed.</p>
+<p><strong>Q3. Why should render be pure?</strong> React may call it multiple times, pause it, or discard it. Side effects during render can run repeatedly or at the wrong time.</p>
+<p><strong>Q4. What is reconciliation?</strong> The process of comparing the new element tree with the previous one to compute the minimal DOM changes.</p>
+<p><strong>Q5. Why does <code>console.log(state)</code> after <code>setState</code> show the old value?</strong> State is a snapshot for the current render; the new value is available in the next render.</p>
+<hr>
+          <footer class="chapter-footer">
+            <div class="complete-row"><span>Finished revising this chapter? Track your progress across the guide.</span><button class="complete-btn" id="complete-chapter-btn" type="button">○ Mark chapter complete</button></div>
+            <div class="prev-next"><a class="pn-card prev" href="14-js-output-questions.html"><span class="pn-label">← Previous</span><span class="pn-title">14. JS output questions</span></a><a class="pn-card next" href="16-hooks-in-depth.html"><span class="pn-label">Next →</span><span class="pn-title">16. Hooks in depth</span></a></div>
+          </footer>
+        </article><aside class="toc" aria-label="On this page"><div class="toc-title">On this page</div><a href="#151-core-ideas" class="">15.1 Core ideas</a>
+<a href="#152-jsx" class="">15.2 JSX</a>
+<a href="#153-props-vs-state" class="">15.3 Props vs state</a>
+<a href="#154-what-a-render-is" class="">15.4 What a &quot;render&quot; is</a>
+<a href="#155-reconciliation-and-keys" class="">15.5 Reconciliation and keys</a>
+<a href="#156-virtual-dom-and-fiber" class="">15.6 Virtual DOM and Fiber</a>
+<a href="#157-batching" class="">15.7 Batching</a>
+<a href="#158-state-updates-are-snapshots" class="">15.8 State updates are snapshots</a>
+<a href="#159-controlled-vs-uncontrolled-inputs" class="">15.9 Controlled vs uncontrolled inputs</a>
+<a href="#1510-fundamentals-interview-questions" class="">15.10 Fundamentals interview questions</a></aside></main>
+  </div>
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/nav.js"></script>
+  <script src="../assets/diagrams.js"></script>
+</body>
+</html>

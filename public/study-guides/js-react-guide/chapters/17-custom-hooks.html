@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>17. Custom hooks — JavaScript &amp; React Guide</title>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <script>
+    (function(){
+      var t = localStorage.getItem('js-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+</head>
+<body data-chapter="17-custom-hooks">
+  <div class="reading-progress" id="reading-progress"></div>
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Toggle menu">☰</button>
+    <a class="topbar-brand" href="../index.html">
+      <span class="brand-badge">JS</span>
+      <span>JavaScript &amp; React · SDE-2</span>
+    </a>
+    <div class="topbar-spacer"></div>
+    <button class="search-trigger js-open-search" type="button" aria-label="Search chapters and diagrams">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Search chapters &amp; diagrams...</span>
+      <kbd>/</kbd>
+    </button>
+    <button class="icon-btn" id="theme-toggle" type="button">🌙 Dark</button>
+  </header>
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+  <div class="shell">
+    <nav class="sidebar" id="sidebar" aria-label="Chapters"></nav>
+    <main class="main">
+        <article class="article">
+          <div class="chapter-meta"><span class="pill">Chapter 17 of 31</span><span class="pill pill-muted">React Deep Dive</span><span class="pill pill-muted">⏱ 2 min read</span></div>
+          <h1>17. Custom hooks</h1>
+          <p>Custom hooks extract reusable stateful logic. They share <strong>logic</strong>, not state (each call has its own state).</p>
+<div class="code-card"><div class="code-header"><span class="code-lang">jsx</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">function</span> useDebounce(value, delay = <span class="tok-num">300</span>) {
+  <span class="tok-kw">const</span> [debounced, setDebounced] = useState(value);
+  useEffect(() =&gt; { <span class="tok-kw">const</span> t = setTimeout(() =&gt; setDebounced(value), delay); <span class="tok-kw">return</span> () =&gt; clearTimeout(t); }, [value, delay]);
+  <span class="tok-kw">return</span> debounced;
+}
+
+<span class="tok-kw">function</span> usePrevious(value) {
+  <span class="tok-kw">const</span> ref = useRef();
+  useEffect(() =&gt; { ref.current = value; }, [value]);
+  <span class="tok-kw">return</span> ref.current;
+}
+
+<span class="tok-kw">function</span> useLocalStorage(key, initial) {
+  <span class="tok-kw">const</span> [value, setValue] = useState(() =&gt; {
+    <span class="tok-kw">try</span> { <span class="tok-kw">const</span> v = localStorage.getItem(key); <span class="tok-kw">return</span> v != <span class="tok-kw">null</span> ? JSON.parse(v) : initial; } <span class="tok-kw">catch</span> { <span class="tok-kw">return</span> initial; }
+  });
+  useEffect(() =&gt; { <span class="tok-kw">try</span> { localStorage.setItem(key, JSON.stringify(value)); } <span class="tok-kw">catch</span> { <span class="tok-cm">/* quota / private mode */</span> } }, [key, value]);
+  <span class="tok-kw">return</span> [value, setValue];
+}
+
+<span class="tok-kw">function</span> useOnClickOutside(ref, handler) {
+  useEffect(() =&gt; {
+    <span class="tok-kw">const</span> listener = (e) =&gt; { <span class="tok-kw">if</span> (!ref.current || ref.current.contains(e.target)) <span class="tok-kw">return</span>; handler(e); };
+    document.addEventListener(<span class="tok-str">&#x27;pointerdown&#x27;</span>, listener);
+    <span class="tok-kw">return</span> () =&gt; document.removeEventListener(<span class="tok-str">&#x27;pointerdown&#x27;</span>, listener);
+  }, [ref, handler]);
+}
+
+<span class="tok-kw">function</span> useInterval(callback, delay) {
+  <span class="tok-kw">const</span> saved = useRef(callback);
+  useEffect(() =&gt; { saved.current = callback; }, [callback]);   <span class="tok-cm">// latest callback without restarting the timer</span>
+  useEffect(() =&gt; {
+    <span class="tok-kw">if</span> (delay == <span class="tok-kw">null</span>) <span class="tok-kw">return</span>;
+    <span class="tok-kw">const</span> id = setInterval(() =&gt; saved.current(), delay);
+    <span class="tok-kw">return</span> () =&gt; clearInterval(id);
+  }, [delay]);
+}
+
+<span class="tok-kw">function</span> useFetch(url) {
+  <span class="tok-kw">const</span> [state, setState] = useState({ status: <span class="tok-str">&#x27;idle&#x27;</span>, data: <span class="tok-kw">null</span>, error: <span class="tok-kw">null</span> });
+  useEffect(() =&gt; {
+    <span class="tok-kw">if</span> (!url) <span class="tok-kw">return</span>;
+    <span class="tok-kw">const</span> ctrl = <span class="tok-kw">new</span> AbortController();
+    setState(s =&gt; ({ ...s, status: <span class="tok-str">&#x27;loading&#x27;</span> }));
+    fetch(url, { signal: ctrl.signal })
+      .then(r =&gt; { <span class="tok-kw">if</span> (!r.ok) <span class="tok-kw">throw</span> <span class="tok-kw">new</span> Error(<span class="tok-str">`HTTP ${r.status}`</span>); <span class="tok-kw">return</span> r.json(); })
+      .then(data =&gt; setState({ status: <span class="tok-str">&#x27;success&#x27;</span>, data, error: <span class="tok-kw">null</span> }))
+      .<span class="tok-kw">catch</span>(error =&gt; { <span class="tok-kw">if</span> (error.name !== <span class="tok-str">&#x27;AbortError&#x27;</span>) setState({ status: <span class="tok-str">&#x27;error&#x27;</span>, data: <span class="tok-kw">null</span>, error }); });
+    <span class="tok-kw">return</span> () =&gt; ctrl.abort();
+  }, [url]);
+  <span class="tok-kw">return</span> state;
+}
+
+<span class="tok-kw">function</span> useMediaQuery(query) {
+  <span class="tok-kw">return</span> useSyncExternalStore(
+    (cb) =&gt; { <span class="tok-kw">const</span> m = window.matchMedia(query); m.addEventListener(<span class="tok-str">&#x27;change&#x27;</span>, cb); <span class="tok-kw">return</span> () =&gt; m.removeEventListener(<span class="tok-str">&#x27;change&#x27;</span>, cb); },
+    () =&gt; window.matchMedia(query).matches,
+    () =&gt; <span class="tok-kw">false</span>,                                     <span class="tok-cm">// server snapshot</span>
+  );
+}</code></pre></div>
+<p>Interview follow-ups for <code>useFetch</code>: caching, deduping, retries, refetch on focus → this is why libraries like TanStack Query exist.</p>
+<hr>
+          <footer class="chapter-footer">
+            <div class="complete-row"><span>Finished revising this chapter? Track your progress across the guide.</span><button class="complete-btn" id="complete-chapter-btn" type="button">○ Mark chapter complete</button></div>
+            <div class="prev-next"><a class="pn-card prev" href="16-hooks-in-depth.html"><span class="pn-label">← Previous</span><span class="pn-title">16. Hooks in depth</span></a><a class="pn-card next" href="18-react-18-19-features.html"><span class="pn-label">Next →</span><span class="pn-title">18. React 18 &amp; 19 features</span></a></div>
+          </footer>
+        </article></main>
+  </div>
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/nav.js"></script>
+  <script src="../assets/diagrams.js"></script>
+</body>
+</html>

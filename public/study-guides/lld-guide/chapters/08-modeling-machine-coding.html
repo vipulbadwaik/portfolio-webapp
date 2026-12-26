@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>8. Modeling &amp; machine coding — LLD SDE-2 Study Guide</title>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <script>
+    (function(){
+      var t = localStorage.getItem('lld-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+</head>
+<body data-chapter="08-modeling-machine-coding">
+  <div class="reading-progress" id="reading-progress"></div>
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Toggle menu">☰</button>
+    <a class="topbar-brand" href="../index.html">
+      <span class="brand-badge">LLD</span>
+      <span>Low-Level Design Guide · SDE-2</span>
+    </a>
+    <div class="topbar-spacer"></div>
+    <button class="search-trigger js-open-search" type="button" aria-label="Search chapters and diagrams">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Search chapters &amp; diagrams...</span>
+      <kbd>/</kbd>
+    </button>
+    <button class="icon-btn" id="theme-toggle" type="button">🌙 Dark</button>
+  </header>
+
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+  <div class="shell">
+    <nav class="sidebar" id="sidebar" aria-label="Chapters"></nav>
+    <main class="main">
+      
+        <article class="article">
+          <div class="chapter-meta">
+            <span class="pill">Chapter 8 of 16</span>
+            <span class="pill pill-muted">Modeling &amp; Worked Problems</span>
+            <span class="pill pill-muted">⏱ 7 min read</span>
+            <span class="pill pill-success">⚡ 1 animated diagram</span>
+          </div>
+          <h1>8. Modeling skills, interview framework, machine coding, mock walkthrough</h1>
+          <h3 id="81-from-requirements-to-classes">8.1 From requirements to classes<a class="heading-anchor" href="#81-from-requirements-to-classes" aria-label="Link to section">#</a></h3>
+<ol>
+<li>Underline <strong>nouns</strong> in the requirements: candidate classes or enums.
+</li>
+<li>Underline <strong>verbs</strong>: candidate methods.
+</li>
+<li>Look for <strong>&quot;or&quot; choices</strong> (cash or card, car or bike): candidate interfaces or enums.
+</li>
+<li>Look for <strong>things that change</strong>: candidate strategies.
+</li>
+<li>Look for <strong>lifecycles</strong>: candidate states.
+</li>
+<li>Assign each responsibility to the class that owns the data.
+</li></ol>
+<h3 id="82-enum-vs-interface-vs-abstract-class-vs-class">8.2 Enum vs interface vs abstract class vs class<a class="heading-anchor" href="#82-enum-vs-interface-vs-abstract-class-vs-class" aria-label="Link to section">#</a></h3>
+<ul>
+<li><strong>Enum:</strong> fixed, known set with little behavior (<code>VehicleType</code>, <code>OrderStatus</code>).
+</li>
+<li><strong>Interface:</strong> a capability with multiple implementations (<code>PaymentMethod</code>).
+</li>
+<li><strong>Abstract class:</strong> shared code among related subclasses (<code>Vehicle</code>).
+</li>
+<li><strong>Class:</strong> a concrete entity or service.
+</li></ul>
+<h3 id="83-entity-vs-service">8.3 Entity vs service<a class="heading-anchor" href="#83-entity-vs-service" aria-label="Link to section">#</a></h3>
+<ul>
+<li><strong>Entity/model:</strong> holds state and simple invariants (<code>Ticket</code>, <code>Seat</code>).
+</li>
+<li><strong>Service:</strong> coordinates entities, holds logic (<code>BookingService</code>).
+</li>
+<li><strong>Repository:</strong> storage abstraction (<code>SeatRepository</code>, in-memory map in interviews).
+</li>
+<li>Avoid anemic models where all logic sits in services, and God classes where one class does everything.
+</li></ul>
+<h3 id="84-the-45-minute-framework">8.4 The 45-minute framework<a class="heading-anchor" href="#84-the-45-minute-framework" aria-label="Link to section">#</a></h3>
+<ol>
+<li><strong>Clarify requirements (5 min).</strong>
+<ul>
+<li>Who are the actors? What are the core use cases and what is out of scope?
+</li>
+<li>Single-threaded or multi-threaded? In-memory or persistent? Expected scale?
+</li>
+<li>What is likely to change (those parts need abstractions)?
+</li></ul>
+</li>
+<li><strong>Identify entities (5 min).</strong> Nouns become classes, enums, interfaces.
+</li>
+<li><strong>Define behaviors and public APIs (5 min).</strong> Write method signatures.
+</li>
+<li><strong>Class diagram (10 min).</strong> Relationships, inheritance vs composition.
+</li>
+<li><strong>Patterns (5 min).</strong> Only where justified. Say why.
+</li>
+<li><strong>Code the core flow (15 min).</strong> Compilable, clean, with a <code>main</code> demo.
+</li>
+<li><strong>Extensibility and concurrency (5 min).</strong> Answer &quot;what if we add X?&quot; and &quot;what if two threads do Y?&quot;
+</li></ol>
+<h3 id="85-sentences-to-say-out-loud">8.5 Sentences to say out loud<a class="heading-anchor" href="#85-sentences-to-say-out-loud" aria-label="Link to section">#</a></h3>
+<ul>
+<li>&quot;I am assuming X. Let me know if that is wrong.&quot;
+</li>
+<li>&quot;I will use Strategy here because the pricing rule is likely to change.&quot;
+</li>
+<li>&quot;This operation must be atomic, so I will lock per seat, not globally.&quot;
+</li>
+<li>&quot;To add Y, I would only add a new class that implements Z. Nothing else changes.&quot;
+</li></ul>
+<h3 id="86-how-you-are-evaluated-in-lld-rounds">8.6 How you are evaluated in LLD rounds<a class="heading-anchor" href="#86-how-you-are-evaluated-in-lld-rounds" aria-label="Link to section">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>Dimension</th><th>Strong signal</th><th>Weak signal</th></tr></thead><tbody><tr><td>Requirements</td><td>Asks about actors, core use cases, scope, concurrency, persistence; writes them down</td><td>Starts coding immediately</td></tr><tr><td>Entities and responsibilities</td><td>Clear classes with single responsibilities; behavior lives with the data it uses</td><td>God class, or data classes with all logic in one &quot;Manager&quot;</td></tr><tr><td>Abstractions</td><td>Interfaces at the points that vary (pricing, payment, strategy), not everywhere</td><td>No interfaces, or interfaces for everything</td></tr><tr><td>Patterns</td><td>Chosen for a reason and named</td><td>Forced patterns, or none where an obvious one fits</td></tr><tr><td>Code quality</td><td>Readable names, small methods, enums, validation, custom exceptions</td><td>Magic strings, long methods, swallowed errors</td></tr><tr><td>Working code</td><td>Core flow runs end to end (often with a <code>main</code> demo)</td><td>Only diagrams or half-written methods</td></tr><tr><td>Extensibility</td><td>Shows how a new requirement fits with minimal change</td><td>Every new requirement needs rewriting</td></tr><tr><td>Concurrency</td><td>Identifies shared state and protects it correctly</td><td>Ignores it or puts <code>synchronized</code> everywhere</td></tr><tr><td>Communication</td><td>Explains trade-offs while coding, takes hints</td><td>Silent coding or defensive</td></tr></tbody></table></div>
+<h3 id="87-machine-coding-round-guide-common-at-flipkart-swiggy-uber-phonepe-razorpay-and-similar-companies">8.7 Machine coding round guide (common at Flipkart, Swiggy, Uber, PhonePe, Razorpay, and similar companies)<a class="heading-anchor" href="#87-machine-coding-round-guide-common-at-flipkart-swiggy-uber-phonepe-razorpay-and-similar-companies" aria-label="Link to section">#</a></h3>
+<p><strong>Format:</strong> 90-120 minutes, a written problem statement (e.g., &quot;Design a Splitwise / parking lot / snake and ladder / cab booking&quot;), <strong>working, runnable code</strong> in your IDE, in-memory storage, then a 15-30 minute review where the interviewer asks you to extend it.</p>
+<p><strong>What they check</strong></p>
+<ul>
+<li>Code that runs and handles the given test inputs (often a command-based input format).
+</li>
+<li>Modularity: separate models, services, strategies, repositories, and the command parser.
+</li>
+<li>Extensibility: they will add a requirement in the review (&quot;add a new split type&quot;, &quot;add a premium spot type&quot;).
+</li>
+<li>Edge cases and validation, exceptions with clear messages.
+</li>
+<li>Readability and naming, no copy-paste duplication.
+</li>
+<li>Optional: unit tests, concurrency handling.
+</li></ul>
+<p><strong>Recommended project structure</strong></p>
+<div class="diagram-mount" data-spec="{&quot;type&quot;: &quot;arch&quot;, &quot;title&quot;: &quot;Clean Machine-Coding Layered Structure&quot;, &quot;nodeW&quot;: 176, &quot;colGap&quot;: 48, &quot;rowGap&quot;: 44, &quot;nodes&quot;: [{&quot;id&quot;: &quot;main&quot;, &quot;label&quot;: &quot;Main.java&quot;, &quot;sub&quot;: &quot;I/O loop &amp; wiring&quot;, &quot;role&quot;: &quot;client&quot;, &quot;col&quot;: 0, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;cmd&quot;, &quot;label&quot;: &quot;command/&quot;, &quot;sub&quot;: &quot;Parse input → call service&quot;, &quot;role&quot;: &quot;edge&quot;, &quot;col&quot;: 1, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;svc&quot;, &quot;label&quot;: &quot;service/&quot;, &quot;sub&quot;: &quot;Business logic&quot;, &quot;role&quot;: &quot;service&quot;, &quot;col&quot;: 2, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;str&quot;, &quot;label&quot;: &quot;strategy/&quot;, &quot;sub&quot;: &quot;Pluggable algorithms&quot;, &quot;role&quot;: &quot;worker&quot;, &quot;col&quot;: 3, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;repo&quot;, &quot;label&quot;: &quot;repository/&quot;, &quot;sub&quot;: &quot;Interfaces + InMemory&quot;, &quot;role&quot;: &quot;db&quot;, &quot;col&quot;: 2, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;mod&quot;, &quot;label&quot;: &quot;model/&quot;, &quot;sub&quot;: &quot;Entities, enums, VOs&quot;, &quot;role&quot;: &quot;storage&quot;, &quot;col&quot;: 3, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;exc&quot;, &quot;label&quot;: &quot;exception/&quot;, &quot;sub&quot;: &quot;Domain error types&quot;, &quot;role&quot;: &quot;cache&quot;, &quot;col&quot;: 1, &quot;row&quot;: 1}], &quot;edges&quot;: [{&quot;from&quot;: &quot;main&quot;, &quot;to&quot;: &quot;cmd&quot;}, {&quot;from&quot;: &quot;cmd&quot;, &quot;to&quot;: &quot;svc&quot;}, {&quot;from&quot;: &quot;svc&quot;, &quot;to&quot;: &quot;str&quot;}, {&quot;from&quot;: &quot;svc&quot;, &quot;to&quot;: &quot;repo&quot;}, {&quot;from&quot;: &quot;repo&quot;, &quot;to&quot;: &quot;mod&quot;}, {&quot;from&quot;: &quot;svc&quot;, &quot;to&quot;: &quot;exc&quot;, &quot;dashed&quot;: true, &quot;label&quot;: &quot;throws&quot;}], &quot;steps&quot;: [{&quot;nodes&quot;: [&quot;main&quot;, &quot;cmd&quot;], &quot;edges&quot;: [0], &quot;text&quot;: &quot;Main reads lines and hands them to command parsers that stay free of business rules.&quot;}, {&quot;nodes&quot;: [&quot;cmd&quot;, &quot;svc&quot;, &quot;str&quot;], &quot;edges&quot;: [1, 2], &quot;text&quot;: &quot;Services orchestrate core rules and delegate interchangeable behavior to strategies.&quot;}, {&quot;nodes&quot;: [&quot;svc&quot;, &quot;repo&quot;, &quot;mod&quot;, &quot;exc&quot;], &quot;edges&quot;: [3, 4, 5], &quot;text&quot;: &quot;Repositories persist domain models in memory; invalid requests raise clear domain exceptions.&quot;}]}" data-ascii="src/
+  model/        (entities, enums, value objects: User, Expense, Split, SplitType)
+  repository/   (interfaces + in-memory implementations: UserRepository, InMemoryUserRepository)
+  service/      (business logic: ExpenseService, BalanceService)
+  strategy/     (SplitStrategy: Equal, Exact, Percent)
+  exception/    (InvalidSplitException, UserNotFoundException)
+  command/      (parser that maps input lines to service calls)
+  Main.java     (reads input, runs commands, prints output)
+test/           (a few unit tests if time allows)"></div>
+<p><strong>Time plan (90 minutes)</strong></p>
+<div class="table-wrap"><table><thead><tr><th>Time</th><th>Activity</th></tr></thead><tbody><tr><td>0-10 min</td><td>Read carefully, list requirements and assumptions, identify entities and commands</td></tr><tr><td>10-20 min</td><td>Sketch classes and interfaces on paper; decide patterns</td></tr><tr><td>20-70 min</td><td>Code: models → repositories → services → strategies → command parser → main</td></tr><tr><td>70-80 min</td><td>Run all sample inputs, fix bugs, handle edge cases</td></tr><tr><td>80-90 min</td><td>Clean up names, remove duplication, add a test or two, write a short README of assumptions</td></tr></tbody></table></div>
+<p><strong>Tips</strong></p>
+<ul>
+<li>Get a <strong>working vertical slice</strong> early (one command end to end), then add features. A complete simple solution beats an incomplete clever one.
+</li>
+<li>Keep state in repositories (interfaces) so &quot;make it persistent&quot; becomes &quot;add a DB implementation&quot;.
+</li>
+<li>Use enums for types and statuses; avoid <code>if (type.equals(&quot;EQUAL&quot;))</code>.
+</li>
+<li>Print exactly the expected output format.
+</li>
+<li>Do not over-engineer: no frameworks, no threads unless asked.
+</li></ul>
+<h3 id="88-full-mock-lld-interview-walkthrough-design-a-parking-lot">8.8 Full mock LLD interview walkthrough: &quot;Design a Parking Lot&quot;<a class="heading-anchor" href="#88-full-mock-lld-interview-walkthrough-design-a-parking-lot" aria-label="Link to section">#</a></h3>
+<p><strong>I</strong> = interviewer, <strong>C</strong> = candidate. 45-60 minutes.</p>
+<p><strong>Minute 0-7: Requirements</strong></p>
+<blockquote><p><strong>C:</strong> Let me confirm scope. A multi-floor parking lot with spots of different sizes, vehicles of types bike, car, and truck. Entry gates issue tickets, exit gates calculate fees and take payment. Should I support reservations, EV charging, or a display board?<br><strong>I:</strong> Display board showing free spots per type would be nice. No reservations.<br><strong>C:</strong> Is it single-threaded, or do multiple gates operate concurrently?<br><strong>I:</strong> Multiple gates at the same time.<br><strong>C:</strong> Pricing: hourly per vehicle type? Can it change?<br><strong>I:</strong> Hourly for now; we may add weekend pricing later.<br><strong>C:</strong> I&#x27;ll keep data in memory with repository interfaces so persistence can be added later.</p></blockquote>
+<p><strong>Minute 7-15: Entities and relationships</strong></p>
+<blockquote><p><strong>C:</strong> Nouns: ParkingLot, Floor, ParkingSpot, Vehicle, Ticket, Gate, Payment, DisplayBoard. Enums: VehicleType, SpotType, TicketStatus, PaymentMode.<br>Things that vary: how a spot is chosen, and how the fee is computed. So I&#x27;ll use <code>SpotAllocationStrategy</code> and <code>PricingStrategy</code> interfaces (Strategy pattern, Open/Closed).<br>The display board should update when spots change, so spots or the lot publish events and the board observes them (Observer).<br>ParkingLot is composed of Floors, and Floors of Spots (composition). A Ticket references a Vehicle and a Spot (association).</p></blockquote>
+<p><strong>Minute 15-40: Code the core flow</strong></p>
+<blockquote><p><strong>C:</strong> (writes code like 9.1: <code>ParkingSpot.tryOccupy()</code> synchronized, <code>ParkingLot.park()</code> retries if another gate grabbed the spot, <code>unpark()</code> removes the ticket atomically from a <code>ConcurrentHashMap</code>, <code>HourlyPricing</code> with a rate map). For the display board: <code>interface SpotListener { void onChange(SpotType type, int delta); }</code>; the lot notifies listeners after occupy and free.</p></blockquote>
+<p><strong>Minute 40-50: Extensions and concurrency</strong></p>
+<blockquote><p><strong>I:</strong> Two cars arrive at two gates at the same moment and the allocator returns the same free spot.<br><strong>C:</strong> <code>tryOccupy</code> is atomic on the spot, so only one gate succeeds; the other retries allocation. For large lots I&#x27;d keep a free-spot queue per type (<code>ConcurrentLinkedQueue</code>), so <code>poll()</code> hands out each spot exactly once with no scanning.<br><strong>I:</strong> Add weekend pricing.<br><strong>C:</strong> A new <code>WeekendPricing implements PricingStrategy</code>, or a <code>PricingRule</code> chain where the first matching rule applies. ParkingLot doesn&#x27;t change.<br><strong>I:</strong> Add EV charging spots that charge per kWh as well.<br><strong>C:</strong> Add <code>SpotType.EV</code>, an allocator that prefers EV spots for EVs, and a decorator <code>ChargingFeeDecorator(PricingStrategy base)</code> that adds energy cost.<br><strong>I:</strong> How would you test this?<br><strong>C:</strong> Unit tests for each pricing strategy with a fixed clock (<code>Clock</code> injected), allocator tests, and a concurrency test with 100 threads parking into 50 spots, asserting exactly 50 succeed and no spot is double-booked (using a <code>CountDownLatch</code> to start them together).</p></blockquote>
+<p><strong>Minute 50-55: Wrap-up</strong></p>
+<blockquote><p><strong>C:</strong> Summary: strategies for allocation and pricing, observer for the display board, atomic spot claims for concurrency, repositories for persistence later. Trade-off: the linear scan allocator is simple but O(spots); the free-queue version is O(1) but needs careful bookkeeping on free.</p></blockquote>
+<p><strong>Why this works:</strong> requirements first, the variation points became interfaces, real code for the core flow, concurrency handled precisely, and extensions answered by adding classes instead of editing existing ones.</p>
+<hr>
+          <footer class="chapter-footer">
+            <div class="complete-row">
+              <span>Finished revising this chapter? Track your progress across the guide.</span>
+              <button class="complete-btn" id="complete-chapter-btn" type="button">○ Mark chapter complete</button>
+            </div>
+            <div class="prev-next"><a class="pn-card prev" href="07-concurrency.html"><span class="pn-label">← Previous</span><span class="pn-title">7. Concurrency</span></a><a class="pn-card next" href="09-worked-problems-20-full-solutions.html"><span class="pn-label">Next →</span><span class="pn-title">9. Worked problems (20 full solutions)</span></a></div>
+          </footer>
+        </article>
+        <aside class="toc" aria-label="On this page"><div class="toc-title">On this page</div><a href="#81-from-requirements-to-classes" class="">8.1 From requirements to classes</a>
+<a href="#82-enum-vs-interface-vs-abstract-class-vs-class" class="">8.2 Enum vs interface vs abstract class vs class</a>
+<a href="#83-entity-vs-service" class="">8.3 Entity vs service</a>
+<a href="#84-the-45-minute-framework" class="">8.4 The 45-minute framework</a>
+<a href="#85-sentences-to-say-out-loud" class="">8.5 Sentences to say out loud</a>
+<a href="#86-how-you-are-evaluated-in-lld-rounds" class="">8.6 How you are evaluated in LLD rounds</a>
+<a href="#87-machine-coding-round-guide-common-at-flipkart-swiggy-uber-phonepe-razorpay-and-similar-companies" class="">8.7 Machine coding round guide (common at Flipkart, Swiggy, Uber, PhonePe, Razorpay, and similar companies)</a>
+<a href="#88-full-mock-lld-interview-walkthrough-design-a-parking-lot" class="">8.8 Full mock LLD interview walkthrough: &quot;Design a Parking Lot&quot;</a></aside>
+        
+    </main>
+  </div>
+
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/nav.js"></script>
+  <script src="../assets/diagrams.js"></script>
+</body>
+</html>

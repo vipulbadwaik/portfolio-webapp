@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>24. Interview question bank — HLD SDE-2 Study Guide</title>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <script>
+    (function(){
+      var t = localStorage.getItem('hld-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+</head>
+<body data-chapter="24-interview-question-bank">
+  <div class="reading-progress" id="reading-progress"></div>
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Toggle menu">☰</button>
+    <a class="topbar-brand" href="../index.html">
+      <span class="brand-badge">HLD</span>
+      <span>System Design Guide · SDE-2</span>
+    </a>
+    <div class="topbar-spacer"></div>
+    <button class="search-trigger js-open-search" type="button" aria-label="Search chapters and diagrams">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Search chapters &amp; diagrams...</span>
+      <kbd>/</kbd>
+    </button>
+    <button class="icon-btn" id="theme-toggle" type="button">🌙 Dark</button>
+  </header>
+
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+  <div class="shell">
+    <nav class="sidebar" id="sidebar" aria-label="Chapters"></nav>
+    <main class="main">
+      
+        <article class="article">
+          <div class="chapter-meta">
+            <span class="pill">Chapter 24 of 30</span>
+            <span class="pill pill-muted">Prep, Scenarios &amp; Reference</span>
+            <span class="pill pill-muted">⏱ 3 min read</span>
+            
+          </div>
+          <h1>24. Interview question bank</h1>
+          <h3 id="241-rapid-fire-concepts-with-short-answers">24.1 Rapid-fire concepts (with short answers)<a class="heading-anchor" href="#241-rapid-fire-concepts-with-short-answers" aria-label="Link to section">#</a></h3>
+<ol>
+<li><strong>Horizontal vs vertical scaling?</strong> More machines vs bigger machine. Horizontal needs stateless services and partitioning, but has no hard ceiling.
+</li>
+<li><strong>What is a single point of failure?</strong> A component whose failure takes the system down. Remove with redundancy.
+</li>
+<li><strong>Latency vs throughput?</strong> Latency is time per request. Throughput is requests per unit time.
+</li>
+<li><strong>Strong vs eventual consistency?</strong> Strong: reads always see latest write. Eventual: replicas converge over time.
+</li>
+<li><strong>CAP in one line?</strong> During a network partition, choose consistency or availability.
+</li>
+<li><strong>What is sharding?</strong> Splitting data across nodes by a key so each node holds a subset.
+</li>
+<li><strong>What is replication lag?</strong> Delay before a replica reflects the leader&#x27;s writes.
+</li>
+<li><strong>What is a CDN?</strong> Geographically distributed caches serving content close to users.
+</li>
+<li><strong>Cache-aside vs write-through?</strong> Cache-aside fills cache on read misses. Write-through writes cache and DB together.
+</li>
+<li><strong>What is idempotency?</strong> Repeating an operation has the same effect as doing it once.
+</li>
+<li><strong>What is backpressure?</strong> A way for slow consumers to make producers slow down instead of being overwhelmed.
+</li>
+<li><strong>Why use a message queue?</strong> Decoupling, buffering spikes, async work, retries.
+</li>
+<li><strong>What is consistent hashing?</strong> Hash ring placing nodes and keys so adding/removing nodes moves few keys.
+</li>
+<li><strong>What is a Bloom filter?</strong> Memory-efficient set that can return false positives but never false negatives.
+</li>
+<li><strong>What is a reverse proxy?</strong> A server in front of backend servers doing load balancing, TLS, caching.
+</li>
+<li><strong>What is a circuit breaker?</strong> Stops calling a failing dependency for a period to fail fast and let it recover.
+</li>
+<li><strong>What is the outbox pattern?</strong> Write the event to an outbox table in the same transaction as the data, then publish it reliably.
+</li>
+<li><strong>What is a saga?</strong> A distributed transaction as local steps with compensating actions on failure.
+</li>
+<li><strong>What is CQRS?</strong> Separate models for writes and reads.
+</li>
+<li><strong>What is a quorum?</strong> The minimum number of nodes that must agree; with W + R &gt; N, reads see the latest write.
+</li>
+<li><strong>What is a hot partition?</strong> One shard receiving disproportionate traffic.
+</li>
+<li><strong>What is a write-ahead log?</strong> Append-only record of changes written before applying them, for durability and recovery.
+</li>
+<li><strong>What is leader election?</strong> Choosing one node to coordinate, usually via consensus (Raft) or ZooKeeper/etcd.
+</li>
+<li><strong>Long polling vs WebSocket?</strong> Long polling holds HTTP requests open; WebSocket keeps a full-duplex connection.
+</li>
+<li><strong>What is a pre-signed URL?</strong> A time-limited URL allowing direct upload/download to object storage without app server involvement.
+</li></ol>
+<h3 id="242-trade-off-questions-be-ready-to-argue-both-sides">24.2 Trade-off questions (be ready to argue both sides)<a class="heading-anchor" href="#242-trade-off-questions-be-ready-to-argue-both-sides" aria-label="Link to section">#</a></h3>
+<ul>
+<li>SQL vs NoSQL for this data?
+</li>
+<li>Push vs pull for feed?
+</li>
+<li>Cache-aside vs write-through?
+</li>
+<li>Sync vs async communication between services?
+</li>
+<li>Strong vs eventual consistency for this feature?
+</li>
+<li>Monolith vs microservices?
+</li>
+<li>Kafka vs RabbitMQ vs SQS?
+</li>
+<li>REST vs gRPC vs GraphQL?
+</li>
+<li>301 vs 302 redirect?
+</li>
+<li>Hash vs range sharding?
+</li>
+<li>WebSocket vs SSE vs polling?
+</li>
+<li>Fail open vs fail closed?
+</li></ul>
+<h3 id="243-follow-up-questions-interviewers-ask-after-your-design">24.3 Follow-up questions interviewers ask after your design<a class="heading-anchor" href="#243-follow-up-questions-interviewers-ask-after-your-design" aria-label="Link to section">#</a></h3>
+<ul>
+<li>&quot;What happens if this server/DB/cache goes down?&quot;
+</li>
+<li>&quot;Traffic grows 10x. What breaks first?&quot;
+</li>
+<li>&quot;How do you handle a celebrity / hot key?&quot;
+</li>
+<li>&quot;How do you make sure a message/payment is not processed twice?&quot;
+</li>
+<li>&quot;How do you deploy a schema change without downtime?&quot; (expand-contract: add new column, dual write, backfill, switch reads, remove old)
+</li>
+<li>&quot;How would you go multi-region?&quot;
+</li>
+<li>&quot;How do you monitor this? What alerts would you set?&quot;
+</li>
+<li>&quot;Where are the consistency gaps and are they acceptable?&quot;
+</li>
+<li>&quot;How do you reduce cost?&quot;
+</li></ul>
+<h3 id="244-design-x-list-practice-all">24.4 &quot;Design X&quot; list (practice all)<a class="heading-anchor" href="#244-design-x-list-practice-all" aria-label="Link to section">#</a></h3>
+<p>URL shortener, Pastebin, rate limiter, key-value store, unique ID generator, web crawler, notification system, news feed, chat (WhatsApp), Instagram, YouTube/Netflix, Google Drive/Dropbox, typeahead, Uber, Swiggy/Zomato, BookMyShow, Amazon, payment system, Google Docs, leaderboard, metrics system, distributed queue, job scheduler, Yelp/proximity, hotel booking, ad click aggregator, top-K trending, stock exchange.</p>
+<hr>
+          <footer class="chapter-footer">
+            <div class="complete-row">
+              <span>Finished revising this chapter? Track your progress across the guide.</span>
+              <button class="complete-btn" id="complete-chapter-btn" type="button">○ Mark chapter complete</button>
+            </div>
+            <div class="prev-next"><a class="pn-card prev" href="23-more-deep-dive-designs.html"><span class="pn-label">← Previous</span><span class="pn-title">23. More deep-dive designs</span></a><a class="pn-card next" href="25-common-mistakes.html"><span class="pn-label">Next →</span><span class="pn-title">25. Common mistakes</span></a></div>
+          </footer>
+        </article>
+        <aside class="toc" aria-label="On this page"><div class="toc-title">On this page</div><a href="#241-rapid-fire-concepts-with-short-answers" class="">24.1 Rapid-fire concepts (with short answers)</a>
+<a href="#242-trade-off-questions-be-ready-to-argue-both-sides" class="">24.2 Trade-off questions (be ready to argue both sides)</a>
+<a href="#243-follow-up-questions-interviewers-ask-after-your-design" class="">24.3 Follow-up questions interviewers ask after your design</a>
+<a href="#244-design-x-list-practice-all" class="">24.4 &quot;Design X&quot; list (practice all)</a></aside>
+        
+    </main>
+  </div>
+
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/nav.js"></script>
+  <script src="../assets/diagrams.js"></script>
+</body>
+</html>

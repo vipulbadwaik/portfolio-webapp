@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>25. Accessibility &amp; security — JavaScript &amp; React Guide</title>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <script>
+    (function(){
+      var t = localStorage.getItem('js-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+</head>
+<body data-chapter="25-accessibility-security">
+  <div class="reading-progress" id="reading-progress"></div>
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Toggle menu">☰</button>
+    <a class="topbar-brand" href="../index.html">
+      <span class="brand-badge">JS</span>
+      <span>JavaScript &amp; React · SDE-2</span>
+    </a>
+    <div class="topbar-spacer"></div>
+    <button class="search-trigger js-open-search" type="button" aria-label="Search chapters and diagrams">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Search chapters &amp; diagrams...</span>
+      <kbd>/</kbd>
+    </button>
+    <button class="icon-btn" id="theme-toggle" type="button">🌙 Dark</button>
+  </header>
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+  <div class="shell">
+    <nav class="sidebar" id="sidebar" aria-label="Chapters"></nav>
+    <main class="main">
+        <article class="article">
+          <div class="chapter-meta"><span class="pill">Chapter 25 of 31</span><span class="pill pill-muted">React Deep Dive</span><span class="pill pill-muted">⏱ 1 min read</span></div>
+          <h1>25. Accessibility and security in React</h1>
+          <h3 id="251-accessibility">25.1 Accessibility<a class="heading-anchor" href="#251-accessibility" aria-label="Link to section">#</a></h3>
+<ul>
+<li>Semantic elements (<code>&lt;button&gt;</code>, <code>&lt;a href&gt;</code>, <code>&lt;label htmlFor&gt;</code>, headings), not <code>div onClick</code>.
+</li>
+<li><code>useId</code> for label/ARIA relationships.
+</li>
+<li>Manage focus on route changes and in modals; return focus on close.
+</li>
+<li><code>aria-live</code> regions for async updates; <code>aria-expanded</code>, <code>aria-controls</code> for toggles.
+</li>
+<li>Lint with <code>eslint-plugin-jsx-a11y</code>; test with axe and keyboard.
+</li></ul>
+<h3 id="252-security">25.2 Security<a class="heading-anchor" href="#252-security" aria-label="Link to section">#</a></h3>
+<ul>
+<li>React escapes text in JSX, which prevents most XSS.
+</li>
+<li>Dangerous: <code>dangerouslySetInnerHTML</code> (sanitize with DOMPurify), user-controlled URLs in <code>href</code>/<code>src</code> (block <code>javascript:</code>), <code>eval</code>, injecting into <code>&lt;script&gt;</code> during SSR (serialize data safely), third-party scripts.
+</li>
+<li>Do not store long-lived tokens in localStorage; prefer HttpOnly cookies or a BFF.
+</li>
+<li>Environment variables exposed to the client (<code>NEXT_PUBLIC_*</code>, <code>VITE_*</code>) are public; never put secrets there.
+</li></ul>
+<hr>
+          <footer class="chapter-footer">
+            <div class="complete-row"><span>Finished revising this chapter? Track your progress across the guide.</span><button class="complete-btn" id="complete-chapter-btn" type="button">○ Mark chapter complete</button></div>
+            <div class="prev-next"><a class="pn-card prev" href="24-testing-react.html"><span class="pn-label">← Previous</span><span class="pn-title">24. Testing React</span></a><a class="pn-card next" href="26-react-production-bugs.html"><span class="pn-label">Next →</span><span class="pn-title">26. React production bugs</span></a></div>
+          </footer>
+        </article><aside class="toc" aria-label="On this page"><div class="toc-title">On this page</div><a href="#251-accessibility" class="">25.1 Accessibility</a>
+<a href="#252-security" class="">25.2 Security</a></aside></main>
+  </div>
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/nav.js"></script>
+  <script src="../assets/diagrams.js"></script>
+</body>
+</html>

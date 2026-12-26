@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>12. Code quality &amp; testing — LLD SDE-2 Study Guide</title>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <script>
+    (function(){
+      var t = localStorage.getItem('lld-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+</head>
+<body data-chapter="12-code-quality-testing">
+  <div class="reading-progress" id="reading-progress"></div>
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Toggle menu">☰</button>
+    <a class="topbar-brand" href="../index.html">
+      <span class="brand-badge">LLD</span>
+      <span>Low-Level Design Guide · SDE-2</span>
+    </a>
+    <div class="topbar-spacer"></div>
+    <button class="search-trigger js-open-search" type="button" aria-label="Search chapters and diagrams">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Search chapters &amp; diagrams...</span>
+      <kbd>/</kbd>
+    </button>
+    <button class="icon-btn" id="theme-toggle" type="button">🌙 Dark</button>
+  </header>
+
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+  <div class="shell">
+    <nav class="sidebar" id="sidebar" aria-label="Chapters"></nav>
+    <main class="main">
+      
+        <article class="article">
+          <div class="chapter-meta">
+            <span class="pill">Chapter 12 of 16</span>
+            <span class="pill pill-muted">Interviews, Quality &amp; Prep</span>
+            <span class="pill pill-muted">⏱ 4 min read</span>
+            
+          </div>
+          <h1>12. Code quality, refactoring, and testing</h1>
+          <ul>
+<li class="checklist-item"><input type="checkbox" data-check-id="12-code-quality-testing-c1"><span>Meaningful names for classes, methods, variables</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="12-code-quality-testing-c2"><span>Small methods with a single purpose</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="12-code-quality-testing-c3"><span>No magic numbers or strings (use constants and enums)</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="12-code-quality-testing-c4"><span>Guard clauses instead of deep nesting</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="12-code-quality-testing-c5"><span>Prefer immutability; use <code>final</code></span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="12-code-quality-testing-c6"><span>Constructor injection of dependencies</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="12-code-quality-testing-c7"><span>Consistent error handling with meaningful exceptions</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="12-code-quality-testing-c8"><span>No duplicated logic</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="12-code-quality-testing-c9"><span>Minimal public API</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="12-code-quality-testing-c10"><span>Comments explain &quot;why&quot;, not &quot;what&quot;</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="12-code-quality-testing-c11"><span>Thread safety stated and handled where shared state exists</span>
+</li></ul>
+<h3 id="121-code-smells-and-refactoring-with-examples">12.1 Code smells and refactoring (with examples)<a class="heading-anchor" href="#121-code-smells-and-refactoring-with-examples" aria-label="Link to section">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>Smell</th><th>Sign</th><th>Refactoring</th></tr></thead><tbody><tr><td>Long method</td><td>100+ lines, many comments explaining sections</td><td>Extract Method; name each step</td></tr><tr><td>God class</td><td>Class with many unrelated responsibilities</td><td>Extract Class; split by responsibility</td></tr><tr><td>Long parameter list</td><td>6+ params, boolean flags</td><td>Parameter Object, Builder, split method</td></tr><tr><td>Duplicate code</td><td>Same logic in several places</td><td>Extract shared method/class</td></tr><tr><td>Switch on type</td><td><code>switch (type)</code> repeated in many places</td><td>Replace Conditional with Polymorphism (Strategy, enum methods)</td></tr><tr><td>Feature envy</td><td>Method uses another class&#x27;s data more than its own</td><td>Move Method to that class</td></tr><tr><td>Primitive obsession</td><td><code>String email</code>, <code>double amount</code> everywhere</td><td>Value objects (<code>Email</code>, <code>Money</code>) with validation</td></tr><tr><td>Data clumps</td><td>Same group of fields passed together (<code>lat, lng</code>)</td><td>Introduce a class (<code>Location</code>)</td></tr><tr><td>Shotgun surgery</td><td>One change requires edits in many classes</td><td>Move related behavior together</td></tr><tr><td>Magic numbers/strings</td><td><code>if (status == 3)</code>, <code>&quot;PENDING&quot;</code> literals</td><td>Constants and enums</td></tr><tr><td>Deep nesting</td><td><code>if</code> inside <code>if</code> inside loop</td><td>Guard clauses, early returns, extract methods</td></tr><tr><td>Comments explaining bad code</td><td>&quot;// this hack handles...&quot;</td><td>Rename and restructure so code explains itself</td></tr></tbody></table></div>
+<p><strong>Before</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">double</span> calculate(Order o, String customerType) {
+    <span class="tok-kw">double</span> total = <span class="tok-num">0</span>;
+    <span class="tok-kw">for</span> (Item i : o.items) total += i.price * i.qty;
+    <span class="tok-kw">if</span> (customerType.equals(<span class="tok-str">&quot;GOLD&quot;</span>)) total = total * <span class="tok-num">0.8</span>;
+    <span class="tok-kw">else</span> <span class="tok-kw">if</span> (customerType.equals(<span class="tok-str">&quot;SILVER&quot;</span>)) total = total * <span class="tok-num">0.9</span>;
+    <span class="tok-kw">if</span> (total &gt; <span class="tok-num">1000</span>) total = total - <span class="tok-num">50</span>;
+    <span class="tok-kw">return</span> total;
+}</code></pre></div>
+<p><strong>After</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">interface</span> DiscountRule { Money apply(Money subtotal); }
+<span class="tok-kw">class</span> TierDiscount <span class="tok-kw">implements</span> DiscountRule {
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> CustomerTier tier;
+    TierDiscount(CustomerTier tier) { <span class="tok-kw">this</span>.tier = tier; }
+    <span class="tok-kw">public</span> Money apply(Money m) { <span class="tok-kw">return</span> m.multiply(<span class="tok-num">1</span> - tier.discountRate()); }
+}
+<span class="tok-kw">class</span> BigOrderDiscount <span class="tok-kw">implements</span> DiscountRule {
+    <span class="tok-kw">public</span> Money apply(Money m) { <span class="tok-kw">return</span> m.isGreaterThan(Money.of(<span class="tok-num">1000</span>)) ? m.minus(Money.of(<span class="tok-num">50</span>)) : m; }
+}
+<span class="tok-kw">class</span> PriceCalculator {
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> List&lt;DiscountRule&gt; rules;          <span class="tok-cm">// order matters; injected and configurable</span>
+    PriceCalculator(List&lt;DiscountRule&gt; rules) { <span class="tok-kw">this</span>.rules = rules; }
+    Money total(Order o, CustomerTier tier) {
+        Money subtotal = o.subtotal();               <span class="tok-cm">// behavior moved to Order (feature envy fixed)</span>
+        <span class="tok-kw">for</span> (DiscountRule r : rules) subtotal = r.apply(subtotal);
+        <span class="tok-kw">return</span> subtotal;
+    }
+}
+<span class="tok-kw">enum</span> CustomerTier { REGULAR(<span class="tok-num">0</span>), SILVER(<span class="tok-num">0.10</span>), GOLD(<span class="tok-num">0.20</span>);
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> <span class="tok-kw">double</span> rate; CustomerTier(<span class="tok-kw">double</span> r) { rate = r; } <span class="tok-kw">double</span> discountRate() { <span class="tok-kw">return</span> rate; } }</code></pre></div>
+<p>Improvements: enum instead of strings, <code>Money</code> instead of <code>double</code>, discount rules are pluggable (Open/Closed), <code>Order</code> computes its own subtotal.</p>
+<h3 id="122-designing-for-testability-with-a-unit-test">12.2 Designing for testability (with a unit test)<a class="heading-anchor" href="#122-designing-for-testability-with-a-unit-test" aria-label="Link to section">#</a></h3>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">class</span> CheckoutService {
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> PaymentGateway gateway; <span class="tok-kw">private</span> <span class="tok-kw">final</span> OrderRepository repo; <span class="tok-kw">private</span> <span class="tok-kw">final</span> Clock clock;
+    CheckoutService(PaymentGateway g, OrderRepository r, Clock c) { gateway = g; repo = r; clock = c; }
+
+    Order checkout(Cart cart, String idemKey) {
+        <span class="tok-kw">if</span> (cart.isEmpty()) <span class="tok-kw">throw</span> <span class="tok-kw">new</span> IllegalArgumentException(<span class="tok-str">&quot;Cart is empty&quot;</span>);
+        PaymentResult pr = gateway.charge(cart.total(), idemKey);
+        <span class="tok-kw">if</span> (!pr.success()) <span class="tok-kw">throw</span> <span class="tok-kw">new</span> PaymentFailedException(pr.reason());
+        Order o = Order.from(cart, Instant.now(clock), pr.transactionId());
+        repo.save(o);
+        <span class="tok-kw">return</span> o;
+    }
+}
+
+<span class="tok-cm">// JUnit 5 + Mockito</span>
+<span class="tok-kw">class</span> CheckoutServiceTest {
+    PaymentGateway gateway = mock(PaymentGateway.<span class="tok-kw">class</span>);
+    OrderRepository repo = <span class="tok-kw">new</span> InMemoryOrderRepository();                 <span class="tok-cm">// fake</span>
+    Clock clock = Clock.fixed(Instant.parse(<span class="tok-str">&quot;2025-03-01T10:00:00Z&quot;</span>), ZoneOffset.UTC);
+    CheckoutService service = <span class="tok-kw">new</span> CheckoutService(gateway, repo, clock);
+
+    @Test <span class="tok-kw">void</span> savesOrderWhenPaymentSucceeds() {
+        when(gateway.charge(any(), eq(<span class="tok-str">&quot;k1&quot;</span>))).thenReturn(PaymentResult.ok(<span class="tok-str">&quot;txn-1&quot;</span>));
+        Order o = service.checkout(cartWithOneItem(), <span class="tok-str">&quot;k1&quot;</span>);
+        assertEquals(<span class="tok-str">&quot;txn-1&quot;</span>, o.transactionId());
+        assertTrue(repo.findById(o.id()).isPresent());
+    }
+
+    @Test <span class="tok-kw">void</span> doesNotSaveOrderWhenPaymentFails() {
+        when(gateway.charge(any(), any())).thenReturn(PaymentResult.failed(<span class="tok-str">&quot;DECLINED&quot;</span>));
+        assertThrows(PaymentFailedException.<span class="tok-kw">class</span>, () -&gt; service.checkout(cartWithOneItem(), <span class="tok-str">&quot;k2&quot;</span>));
+        assertEquals(<span class="tok-num">0</span>, repo.count());
+    }
+
+    @Test <span class="tok-kw">void</span> rejectsEmptyCart() {
+        assertThrows(IllegalArgumentException.<span class="tok-kw">class</span>, () -&gt; service.checkout(Cart.empty(), <span class="tok-str">&quot;k3&quot;</span>));
+        verifyNoInteractions(gateway);
+    }
+}</code></pre></div>
+<p><strong>Concurrency test pattern</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code>@Test <span class="tok-kw">void</span> noDoubleBooking() <span class="tok-kw">throws</span> Exception {
+    ShowSeat seat = <span class="tok-kw">new</span> ShowSeat(<span class="tok-str">&quot;A1&quot;</span>);
+    <span class="tok-kw">int</span> threads = <span class="tok-num">50</span>;
+    CountDownLatch start = <span class="tok-kw">new</span> CountDownLatch(<span class="tok-num">1</span>);
+    ExecutorService pool = Executors.newFixedThreadPool(threads);
+    List&lt;Future&lt;Boolean&gt;&gt; results = <span class="tok-kw">new</span> ArrayList&lt;&gt;();
+    <span class="tok-kw">for</span> (<span class="tok-kw">int</span> i = <span class="tok-num">0</span>; i &lt; threads; i++) {
+        String user = <span class="tok-str">&quot;u&quot;</span> + i;
+        results.add(pool.submit(() -&gt; { start.await(); <span class="tok-kw">return</span> seat.tryHold(user, Duration.ofMinutes(<span class="tok-num">5</span>)); }));
+    }
+    start.countDown();                                  <span class="tok-cm">// release all threads at once</span>
+    <span class="tok-kw">long</span> wins = <span class="tok-num">0</span>; <span class="tok-kw">for</span> (Future&lt;Boolean&gt; f : results) <span class="tok-kw">if</span> (f.get()) wins++;
+    assertEquals(<span class="tok-num">1</span>, wins);
+    pool.shutdown();
+}</code></pre></div>
+<p><strong>Rules:</strong> inject dependencies (interfaces), inject <code>Clock</code> and random generators, keep business logic free of I/O, use fakes for repositories, one behavior per test with clear names, and test edge cases (empty, limits, invalid input, concurrency).</p>
+<hr>
+          <footer class="chapter-footer">
+            <div class="complete-row">
+              <span>Finished revising this chapter? Track your progress across the guide.</span>
+              <button class="complete-btn" id="complete-chapter-btn" type="button">○ Mark chapter complete</button>
+            </div>
+            <div class="prev-next"><a class="pn-card prev" href="11-questions-real-life-scenarios.html"><span class="pn-label">← Previous</span><span class="pn-title">11. Questions &amp; real-life scenarios</span></a><a class="pn-card next" href="13-common-mistakes.html"><span class="pn-label">Next →</span><span class="pn-title">13. Common mistakes</span></a></div>
+          </footer>
+        </article>
+        <aside class="toc" aria-label="On this page"><div class="toc-title">On this page</div><a href="#121-code-smells-and-refactoring-with-examples" class="">12.1 Code smells and refactoring (with examples)</a>
+<a href="#122-designing-for-testability-with-a-unit-test" class="">12.2 Designing for testability (with a unit test)</a></aside>
+        
+    </main>
+  </div>
+
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/nav.js"></script>
+  <script src="../assets/diagrams.js"></script>
+</body>
+</html>

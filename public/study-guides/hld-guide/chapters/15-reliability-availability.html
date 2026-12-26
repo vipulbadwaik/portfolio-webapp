@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>15. Reliability &amp; availability — HLD SDE-2 Study Guide</title>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <script>
+    (function(){
+      var t = localStorage.getItem('hld-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+</head>
+<body data-chapter="15-reliability-availability">
+  <div class="reading-progress" id="reading-progress"></div>
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Toggle menu">☰</button>
+    <a class="topbar-brand" href="../index.html">
+      <span class="brand-badge">HLD</span>
+      <span>System Design Guide · SDE-2</span>
+    </a>
+    <div class="topbar-spacer"></div>
+    <button class="search-trigger js-open-search" type="button" aria-label="Search chapters and diagrams">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Search chapters &amp; diagrams...</span>
+      <kbd>/</kbd>
+    </button>
+    <button class="icon-btn" id="theme-toggle" type="button">🌙 Dark</button>
+  </header>
+
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+  <div class="shell">
+    <nav class="sidebar" id="sidebar" aria-label="Chapters"></nav>
+    <main class="main">
+      
+        <article class="article">
+          <div class="chapter-meta">
+            <span class="pill">Chapter 15 of 30</span>
+            <span class="pill pill-muted">Architecture &amp; Reliability</span>
+            <span class="pill pill-muted">⏱ 5 min read</span>
+            <span class="pill pill-success">⚡ 1 animated diagram</span>
+          </div>
+          <h1>15. Reliability, scalability, availability</h1>
+          <h3 id="151-scaling">15.1 Scaling<a class="heading-anchor" href="#151-scaling" aria-label="Link to section">#</a></h3>
+<ul>
+<li><strong>Vertical (scale up):</strong> bigger machine. Simple, has a ceiling and is a single point of failure.
+</li>
+<li><strong>Horizontal (scale out):</strong> more machines. Needs stateless services and data partitioning.
+</li></ul>
+<h3 id="152-scaling-a-typical-web-app-step-by-step">15.2 Scaling a typical web app step by step<a class="heading-anchor" href="#152-scaling-a-typical-web-app-step-by-step" aria-label="Link to section">#</a></h3>
+<ol>
+<li>Single server with app + DB.
+</li>
+<li>Separate DB server.
+</li>
+<li>Add a load balancer and multiple stateless app servers.
+</li>
+<li>Add DB read replicas.
+</li>
+<li>Add a cache (Redis) for hot reads.
+</li>
+<li>Add a CDN for static content.
+</li>
+<li>Move slow work to queues and workers.
+</li>
+<li>Shard the DB.
+</li>
+<li>Split into services as teams and load grow.
+</li>
+<li>Multi-region deployment.
+</li></ol>
+<h3 id="153-availability-techniques">15.3 Availability techniques<a class="heading-anchor" href="#153-availability-techniques" aria-label="Link to section">#</a></h3>
+<ul>
+<li>Redundancy at every layer (no single point of failure).
+</li>
+<li>Multiple availability zones, then multiple regions.
+</li>
+<li>Health checks and automatic failover.
+</li>
+<li><strong>Active-passive:</strong> standby takes over on failure.
+</li>
+<li><strong>Active-active:</strong> all regions serve traffic. Lower latency, harder consistency.
+</li>
+<li>Graceful degradation (serve cached data if a service is down).
+</li></ul>
+<h3 id="154-sli-slo-sla">15.4 SLI, SLO, SLA<a class="heading-anchor" href="#154-sli-slo-sla" aria-label="Link to section">#</a></h3>
+<ul>
+<li><strong>SLI:</strong> measured indicator (p99 latency, error rate).
+</li>
+<li><strong>SLO:</strong> internal target (p99 &lt; 200 ms, 99.9% success).
+</li>
+<li><strong>SLA:</strong> contract with customers, with penalties.
+</li>
+<li><strong>Error budget:</strong> 100% - SLO. If spent, slow down releases.
+</li></ul>
+<h3 id="155-disaster-recovery">15.5 Disaster recovery<a class="heading-anchor" href="#155-disaster-recovery" aria-label="Link to section">#</a></h3>
+<ul>
+<li><strong>RPO</strong> (Recovery Point Objective): how much data loss is acceptable.
+</li>
+<li><strong>RTO</strong> (Recovery Time Objective): how fast you must recover.
+</li>
+<li>Backups, cross-region replication, regular restore drills.
+</li></ul>
+<h3 id="156-latency-percentiles">15.6 Latency percentiles<a class="heading-anchor" href="#156-latency-percentiles" aria-label="Link to section">#</a></h3>
+<p>p50 is the median. p99 means 99% of requests are faster. Tail latency (p99, p999) matters because one page load may make many calls, so one slow call slows the whole page.</p>
+<h3 id="157-interview-questions">15.7 Interview questions<a class="heading-anchor" href="#157-interview-questions" aria-label="Link to section">#</a></h3>
+<p><strong>Q1. How do you remove single points of failure?</strong> Replicate every component (LBs, app servers, DBs, caches), across zones, with health checks and automatic failover.</p>
+<p><strong>Q2. Why focus on p99 and not average latency?</strong> Averages hide slow outliers. Users experience the tail, especially with fan-out to many services.</p>
+<p><strong>Q3. Availability of two services in series, each 99.9%?</strong> 0.999 × 0.999 ≈ 99.8%. Dependencies in series reduce availability. Redundancy in parallel increases it: 1 - (0.001 × 0.001) = 99.9999%.</p>
+<h3 id="158-limiting-blast-radius-cells-shuffle-sharding-static-stability">15.8 Limiting blast radius: cells, shuffle sharding, static stability<a class="heading-anchor" href="#158-limiting-blast-radius-cells-shuffle-sharding-static-stability" aria-label="Link to section">#</a></h3>
+<p>&quot;Blast radius&quot; is how many users one failure affects. Large companies design so that any single failure (bad deploy, poison request, overloaded shard, noisy customer) hurts only a small fraction of users.</p>
+<h4 id="1581-cell-based-architecture">15.8.1 Cell-based architecture<a class="heading-anchor" href="#1581-cell-based-architecture" aria-label="Link to section">#</a></h4>
+<p>Split the whole stack (services + data) into many independent <strong>cells</strong>, each serving a subset of customers. A thin routing layer sends each customer to their cell.</p>
+<div class="diagram-mount" data-spec="{&quot;type&quot;: &quot;arch&quot;, &quot;title&quot;: &quot;Cell-Based Architecture (Blast-Radius Isolation)&quot;, &quot;nodeW&quot;: 182, &quot;nodes&quot;: [{&quot;id&quot;: &quot;r&quot;, &quot;label&quot;: &quot;Cell Router&quot;, &quot;sub&quot;: &quot;customer_id → cell (simple &amp; HA)&quot;, &quot;role&quot;: &quot;edge&quot;, &quot;col&quot;: 1, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;c1&quot;, &quot;label&quot;: &quot;Cell 1&quot;, &quot;sub&quot;: &quot;LB, services, DB, cache, queue&quot;, &quot;role&quot;: &quot;service&quot;, &quot;col&quot;: 0, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;c2&quot;, &quot;label&quot;: &quot;Cell 2&quot;, &quot;sub&quot;: &quot;LB, services, DB, cache, queue&quot;, &quot;role&quot;: &quot;service&quot;, &quot;col&quot;: 1, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;cn&quot;, &quot;label&quot;: &quot;Cell N&quot;, &quot;sub&quot;: &quot;LB, services, DB, cache, queue&quot;, &quot;role&quot;: &quot;service&quot;, &quot;col&quot;: 2, &quot;row&quot;: 1}], &quot;edges&quot;: [{&quot;from&quot;: &quot;r&quot;, &quot;to&quot;: &quot;c1&quot;, &quot;label&quot;: &quot;shard A&quot;}, {&quot;from&quot;: &quot;r&quot;, &quot;to&quot;: &quot;c2&quot;, &quot;label&quot;: &quot;shard B&quot;}, {&quot;from&quot;: &quot;r&quot;, &quot;to&quot;: &quot;cn&quot;, &quot;label&quot;: &quot;shard N&quot;}], &quot;steps&quot;: [{&quot;nodes&quot;: [&quot;r&quot;], &quot;edges&quot;: [], &quot;text&quot;: &quot;A tiny, ultra-reliable router maps each customer ID to a single cell.&quot;}, {&quot;nodes&quot;: [&quot;c1&quot;, &quot;c2&quot;, &quot;cn&quot;], &quot;edges&quot;: [0, 1, 2], &quot;text&quot;: &quot;Every cell is a self-contained stack — a bad deploy or outage in Cell 1 never hurts Cell 2 or Cell N.&quot;}]}" data-ascii="                 ┌──────── Cell router (very simple, highly available) ────────┐
+                 │   customer_id → cell (lookup table or hash)                │
+                 └───────┬─────────────────┬─────────────────┬────────────────┘
+                         ▼                 ▼                 ▼
+                     Cell 1             Cell 2             Cell N
+               (LB, services,      (LB, services,     (LB, services,
+                DB, cache, queue)   DB, cache, queue)  DB, cache, queue)"></div>
+<ul>
+<li>A failure or bad deploy in cell 3 affects only cell 3&#x27;s customers (e.g., 5% instead of 100%).
+</li>
+<li>Cells have a <strong>maximum size</strong>; grow by adding cells, not by making cells bigger. Each cell&#x27;s limits are tested and known.
+</li>
+<li>Deploy cell by cell (waves), starting with a small canary cell.
+</li>
+<li>Large customers can get dedicated cells.
+</li>
+<li>Cost: more infrastructure, cell routing, and migrating customers between cells.
+</li>
+<li>Used widely at AWS and in large SaaS platforms (Slack and others have written about cell-based designs).
+</li></ul>
+<h4 id="1582-shuffle-sharding">15.8.2 Shuffle sharding<a class="heading-anchor" href="#1582-shuffle-sharding" aria-label="Link to section">#</a></h4>
+<p>Give each customer a <strong>random combination</strong> of workers or nodes instead of a fixed shard.</p>
+<ul>
+<li>Plain sharding: 8 workers in 4 shards of 2; a poison customer takes down their shard → 25% of customers affected.
+</li>
+<li>Shuffle sharding: each customer gets 2 random workers out of 8. There are C(8,2) = 28 combinations, so another customer sharing <strong>both</strong> workers with the poison customer is about 1/28. Most customers keep at least one healthy worker.
+</li>
+<li>With 100 workers and 5 per customer, the number of combinations is about 75 million, so full overlap is very unlikely.
+</li>
+<li>Clients retry on their other assigned workers.
+</li>
+<li>Used by AWS Route 53 and other multi-tenant services.
+</li></ul>
+<h4 id="1583-static-stability">15.8.3 Static stability<a class="heading-anchor" href="#1583-static-stability" aria-label="Link to section">#</a></h4>
+<p>A system is <strong>statically stable</strong> if it keeps working when a dependency fails, without needing to make changes during the failure.</p>
+<ul>
+<li>Pre-provision enough capacity in each zone so losing one zone needs <strong>no</strong> emergency scaling (scaling APIs may be impaired during the outage).
+</li>
+<li>Cache configuration and credentials locally so a config service outage does not stop the data plane.
+</li>
+<li>Keep the <strong>data plane</strong> (serves requests) independent of the <strong>control plane</strong> (creates and changes resources). If the control plane is down, existing resources keep working.
+</li></ul>
+<h4 id="1584-other-blast-radius-techniques">15.8.4 Other blast-radius techniques<a class="heading-anchor" href="#1584-other-blast-radius-techniques" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Bulkheads:</strong> separate thread pools, connection pools, and queues per dependency or per customer tier.
+</li>
+<li><strong>Deployment waves:</strong> one instance → one zone → one region → all, with automatic rollback on alarms and bake time between waves.
+</li>
+<li><strong>Avoid global single points:</strong> global config pushes, global DNS changes, and shared databases across all regions are common sources of large outages. Roll them out gradually too.
+</li>
+<li><strong>Rate limits and quotas per customer</strong> so one customer cannot exhaust shared capacity.
+</li>
+<li><strong>Poison pill protection:</strong> detect requests that crash workers and quarantine them.
+</li>
+<li><strong>Constant work pattern:</strong> some control systems do the same amount of work every cycle regardless of load (e.g., push the full config every minute rather than only deltas), so a spike in changes does not overload them.
+</li></ul>
+<h4 id="1585-interview-questions">15.8.5 Interview questions<a class="heading-anchor" href="#1585-interview-questions" aria-label="Link to section">#</a></h4>
+<p><strong>Q1. What is a cell-based architecture and why use it?</strong> Independent copies of the full stack, each serving a subset of customers, so failures and bad deploys affect only one cell. It also gives a known, tested scaling unit.</p>
+<p><strong>Q2. How does shuffle sharding reduce impact from a noisy customer?</strong> Each customer gets a random subset of workers, so few other customers share the same full subset. A poison customer affects only workers in its subset, and most other customers still have healthy workers.</p>
+<p><strong>Q3. What is static stability?</strong> The system keeps serving during dependency failures without needing reactive actions, e.g., pre-provisioned capacity in each zone and local caches of config.</p>
+<p><strong>Q4. How do you deploy safely to 20 regions?</strong> Waves: canary in one cell/zone, then one region, then progressively more, with bake time and automatic rollback on SLO alarms; never deploy to all regions at once.</p>
+<hr>
+          <footer class="chapter-footer">
+            <div class="complete-row">
+              <span>Finished revising this chapter? Track your progress across the guide.</span>
+              <button class="complete-btn" id="complete-chapter-btn" type="button">○ Mark chapter complete</button>
+            </div>
+            <div class="prev-next"><a class="pn-card prev" href="14-microservices-arch-styles.html"><span class="pn-label">← Previous</span><span class="pn-title">14. Microservices &amp; arch styles</span></a><a class="pn-card next" href="16-observability.html"><span class="pn-label">Next →</span><span class="pn-title">16. Observability</span></a></div>
+          </footer>
+        </article>
+        <aside class="toc" aria-label="On this page"><div class="toc-title">On this page</div><a href="#151-scaling" class="">15.1 Scaling</a>
+<a href="#152-scaling-a-typical-web-app-step-by-step" class="">15.2 Scaling a typical web app step by step</a>
+<a href="#153-availability-techniques" class="">15.3 Availability techniques</a>
+<a href="#154-sli-slo-sla" class="">15.4 SLI, SLO, SLA</a>
+<a href="#155-disaster-recovery" class="">15.5 Disaster recovery</a>
+<a href="#156-latency-percentiles" class="">15.6 Latency percentiles</a>
+<a href="#157-interview-questions" class="">15.7 Interview questions</a>
+<a href="#158-limiting-blast-radius-cells-shuffle-sharding-static-stability" class="">15.8 Limiting blast radius: cells, shuffle sharding, static stability</a>
+<a href="#1581-cell-based-architecture" class="toc-h4">15.8.1 Cell-based architecture</a>
+<a href="#1582-shuffle-sharding" class="toc-h4">15.8.2 Shuffle sharding</a>
+<a href="#1583-static-stability" class="toc-h4">15.8.3 Static stability</a>
+<a href="#1584-other-blast-radius-techniques" class="toc-h4">15.8.4 Other blast-radius techniques</a>
+<a href="#1585-interview-questions" class="toc-h4">15.8.5 Interview questions</a></aside>
+        
+    </main>
+  </div>
+
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/nav.js"></script>
+  <script src="../assets/diagrams.js"></script>
+</body>
+</html>

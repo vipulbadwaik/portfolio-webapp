@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Observability &amp; readiness — Java, Spring Boot &amp; DB Guide</title>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <script>
+    (function(){
+      var t = localStorage.getItem('java-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+</head>
+<body data-chapter="17-observability-readiness">
+  <div class="reading-progress" id="reading-progress"></div>
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Toggle menu">☰</button>
+    <a class="topbar-brand" href="../index.html">
+      <span class="brand-badge">JVM</span>
+      <span>Java · Spring Boot · DB</span>
+    </a>
+    <div class="topbar-spacer"></div>
+    <button class="search-trigger js-open-search" type="button" aria-label="Search chapters and diagrams">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Search chapters &amp; diagrams...</span>
+      <kbd>/</kbd>
+    </button>
+    <button class="icon-btn" id="theme-toggle" type="button">🌙 Dark</button>
+  </header>
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+  <div class="shell">
+    <nav class="sidebar" id="sidebar" aria-label="Chapters"></nav>
+    <main class="main">
+        <article class="article">
+          <div class="chapter-meta"><span class="pill">Chapter 17 of 30</span><span class="pill pill-muted">Spring &amp; Spring Boot</span><span class="pill pill-muted">⏱ 1 min read</span></div>
+          <h1>17. Observability and production readiness</h1>
+          <ul>
+<li><strong>Logging:</strong> SLF4J + Logback; structured JSON logs in production; include <code>traceId</code>/<code>requestId</code> via <strong>MDC</strong>; never log secrets or full PII; parameterized logging (<code>log.info(&quot;Order {} created&quot;, id)</code>).
+</li>
+<li><strong>Metrics:</strong> Micrometer → Prometheus/Datadog; key metrics: request rate/latency/errors per endpoint (<code>http.server.requests</code>), JVM (heap, GC, threads), HikariCP (active, pending, timeouts), Kafka consumer lag, cache hit ratio, business metrics.
+</li>
+<li><strong>Tracing:</strong> Micrometer Tracing + OpenTelemetry; propagate trace context across HTTP and Kafka.
+</li>
+<li><strong>Health checks:</strong> liveness and readiness groups; include critical dependencies in readiness carefully (one flaky dependency should not take all pods out).
+</li>
+<li><strong>Timeouts everywhere</strong>, connection pool limits, graceful shutdown, resource limits in containers.
+</li>
+<li><strong>Startup time:</strong> lazy initialization (<code>spring.main.lazy-initialization</code>) for dev, class data sharing (CDS), AOT/native for serverless; avoid heavy work in <code>@PostConstruct</code>.
+</li></ul>
+<hr>
+          <footer class="chapter-footer">
+            <div class="complete-row"><span>Finished revising this chapter? Track your progress across the guide.</span><button class="complete-btn" id="complete-chapter-btn" type="button">○ Mark chapter complete</button></div>
+            <div class="prev-next"><a class="pn-card prev" href="16-testing-spring-apps.html"><span class="pn-label">← Previous</span><span class="pn-title">Testing Spring apps</span></a><a class="pn-card next" href="18-microservices-with-spring.html"><span class="pn-label">Next →</span><span class="pn-title">Microservices with Spring</span></a></div>
+          </footer>
+        </article></main>
+  </div>
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/nav.js"></script>
+  <script src="../assets/diagrams.js"></script>
+</body>
+</html>

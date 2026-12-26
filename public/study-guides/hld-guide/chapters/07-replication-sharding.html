@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>7. Replication &amp; sharding — HLD SDE-2 Study Guide</title>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <script>
+    (function(){
+      var t = localStorage.getItem('hld-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+</head>
+<body data-chapter="07-replication-sharding">
+  <div class="reading-progress" id="reading-progress"></div>
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Toggle menu">☰</button>
+    <a class="topbar-brand" href="../index.html">
+      <span class="brand-badge">HLD</span>
+      <span>System Design Guide · SDE-2</span>
+    </a>
+    <div class="topbar-spacer"></div>
+    <button class="search-trigger js-open-search" type="button" aria-label="Search chapters and diagrams">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Search chapters &amp; diagrams...</span>
+      <kbd>/</kbd>
+    </button>
+    <button class="icon-btn" id="theme-toggle" type="button">🌙 Dark</button>
+  </header>
+
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+  <div class="shell">
+    <nav class="sidebar" id="sidebar" aria-label="Chapters"></nav>
+    <main class="main">
+      
+        <article class="article">
+          <div class="chapter-meta">
+            <span class="pill">Chapter 7 of 30</span>
+            <span class="pill pill-muted">Data &amp; Distributed Core</span>
+            <span class="pill pill-muted">⏱ 9 min read</span>
+            
+          </div>
+          <h1>7. Replication, partitioning, consistent hashing</h1>
+          <h3 id="71-replication">7.1 Replication<a class="heading-anchor" href="#71-replication" aria-label="Link to section">#</a></h3>
+<p>Copy data to multiple nodes for availability, durability, and read scaling.</p>
+<div class="table-wrap"><table><thead><tr><th>Model</th><th>How</th><th>Pros</th><th>Cons</th></tr></thead><tbody><tr><td>Single-leader (primary-replica)</td><td>Writes go to leader, replicated to followers</td><td>Simple, no write conflicts</td><td>Leader is a write bottleneck; failover needed</td></tr><tr><td>Multi-leader</td><td>Several nodes accept writes (e.g., per region)</td><td>Local writes in each region</td><td>Write conflicts to resolve</td></tr><tr><td>Leaderless (Dynamo-style)</td><td>Any node accepts writes; quorum reads/writes</td><td>High availability</td><td>Conflicts, eventual consistency</td></tr></tbody></table></div>
+<p><strong>Sync vs async replication:</strong></p>
+<ul>
+<li>Synchronous: leader waits for replica ack. No data loss, higher latency.
+</li>
+<li>Asynchronous: leader does not wait. Fast, but recent writes can be lost on failover, and replicas lag.
+</li></ul>
+<p><strong>Replication lag problems:</strong></p>
+<ul>
+<li><strong>Read-your-writes:</strong> user updates profile, reads from a lagging replica, sees old data. Fix: read own data from the leader for a short time, or track the write version.
+</li>
+<li><strong>Monotonic reads:</strong> user sees new data then old data. Fix: pin a user to one replica.
+</li></ul>
+<p><strong>Quorum (leaderless):</strong> N replicas, write to W, read from R. If <code>W + R &gt; N</code>, reads overlap with the latest write. Common: N=3, W=2, R=2.</p>
+<h3 id="72-partitioning-sharding">7.2 Partitioning (sharding)<a class="heading-anchor" href="#72-partitioning-sharding" aria-label="Link to section">#</a></h3>
+<p>Split data across nodes so each holds a subset.</p>
+<div class="table-wrap"><table><thead><tr><th>Strategy</th><th>How</th><th>Pros</th><th>Cons</th></tr></thead><tbody><tr><td>Range</td><td><code>user_id 1-1M</code> → shard 1</td><td>Range queries efficient</td><td>Hot spots (e.g., recent timestamps)</td></tr><tr><td>Hash</td><td><code>hash(key) % N</code></td><td>Even distribution</td><td>Range queries scatter; resharding moves most keys</td></tr><tr><td>Consistent hashing</td><td>Keys and nodes on a ring</td><td>Adding a node moves only ~1/N keys</td><td>More complex</td></tr><tr><td>Directory / lookup</td><td>A service maps key → shard</td><td>Flexible</td><td>Lookup service is a dependency</td></tr><tr><td>Geo</td><td>By region</td><td>Data locality, compliance</td><td>Uneven load</td></tr></tbody></table></div>
+<p><strong>Choosing a shard key:</strong></p>
+<ul>
+<li>High cardinality, even distribution.
+</li>
+<li>Matches the main access pattern (queries hit one shard).
+</li>
+<li>Avoid monotonically increasing keys for hash-less range sharding (all writes hit the last shard).
+</li></ul>
+<p><strong>Problems with sharding:</strong></p>
+<ul>
+<li>Cross-shard joins and transactions are hard.
+</li>
+<li><strong>Hot keys</strong> (celebrity user). Fixes: add a random suffix to spread the key, cache it, give it a dedicated shard.
+</li>
+<li><strong>Resharding:</strong> use consistent hashing or many virtual partitions (e.g., 1024 logical shards mapped to fewer physical nodes) to move data gradually.
+</li></ul>
+<h3 id="73-consistent-hashing">7.3 Consistent hashing<a class="heading-anchor" href="#73-consistent-hashing" aria-label="Link to section">#</a></h3>
+<p>Both nodes and keys are hashed onto a ring (0 to 2^32-1). A key belongs to the first node clockwise. Adding or removing a node only moves keys between it and its neighbor. <strong>Virtual nodes</strong> (each physical node appears many times on the ring) smooth out the distribution.</p>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">import</span> java.util.*;
+<span class="tok-kw">import</span> java.security.MessageDigest;
+
+<span class="tok-kw">class</span> ConsistentHashRing {
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> TreeMap&lt;Long, <span class="tok-kw">String</span>&gt; ring = <span class="tok-kw">new</span> TreeMap&lt;&gt;();
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> <span class="tok-kw">int</span> virtualNodes;
+
+    ConsistentHashRing(<span class="tok-kw">int</span> virtualNodes) { this.virtualNodes = virtualNodes; }
+
+    <span class="tok-kw">void</span> addNode(<span class="tok-kw">String</span> node) {
+        <span class="tok-kw">for</span> (<span class="tok-kw">int</span> i = <span class="tok-num">0</span>; i &lt; virtualNodes; i++) ring.put(hash(node + <span class="tok-str">&quot;#&quot;</span> + i), node);
+    }
+    <span class="tok-kw">void</span> removeNode(<span class="tok-kw">String</span> node) {
+        <span class="tok-kw">for</span> (<span class="tok-kw">int</span> i = <span class="tok-num">0</span>; i &lt; virtualNodes; i++) ring.remove(hash(node + <span class="tok-str">&quot;#&quot;</span> + i));
+    }
+    <span class="tok-kw">String</span> getNode(<span class="tok-kw">String</span> key) {
+        <span class="tok-kw">if</span> (ring.isEmpty()) <span class="tok-kw">return</span> <span class="tok-kw">null</span>;
+        Map.Entry&lt;Long, <span class="tok-kw">String</span>&gt; e = ring.ceilingEntry(hash(key));
+        <span class="tok-kw">return</span> (e != <span class="tok-kw">null</span> ? e : ring.firstEntry()).getValue();   <span class="tok-cm">// wrap around</span>
+    }
+    <span class="tok-kw">private</span> <span class="tok-kw">long</span> hash(<span class="tok-kw">String</span> s) {
+        <span class="tok-kw">try</span> {
+            byte[] d = MessageDigest.getInstance(<span class="tok-str">&quot;MD5&quot;</span>).digest(s.getBytes());
+            <span class="tok-kw">return</span> ((<span class="tok-kw">long</span>) (d[<span class="tok-num">3</span>] &amp; 0xFF) &lt;&lt; <span class="tok-num">24</span>) | ((d[<span class="tok-num">2</span>] &amp; 0xFF) &lt;&lt; <span class="tok-num">16</span>) | ((d[<span class="tok-num">1</span>] &amp; 0xFF) &lt;&lt; <span class="tok-num">8</span>) | (d[<span class="tok-num">0</span>] &amp; 0xFF);
+        } <span class="tok-kw">catch</span> (Exception ex) { <span class="tok-kw">throw</span> <span class="tok-kw">new</span> RuntimeException(ex); }
+    }
+}</code></pre></div>
+<p>Used by: Cassandra, DynamoDB, Memcached clients, CDNs, load balancers with sticky routing.</p>
+<h3 id="74-interview-questions">7.4 Interview questions<a class="heading-anchor" href="#74-interview-questions" aria-label="Link to section">#</a></h3>
+<p><strong>Q1. Why does <code>hash(key) % N</code> hurt when you add a server?</strong> Changing N remaps almost every key, causing a cache stampede or mass data movement. Consistent hashing moves only about 1/N of keys.</p>
+<p><strong>Q2. How do you handle a celebrity hot key in a sharded DB?</strong> Cache it heavily, split it with key suffixes and aggregate on read, or isolate it on a dedicated shard.</p>
+<p><strong>Q3. Sync vs async replication: which for a bank?</strong> Synchronous (or semi-sync) to at least one replica so committed transactions are not lost on failover.</p>
+<p><strong>Q4. What is split brain?</strong> Two nodes both believe they are the leader after a network partition and accept conflicting writes. Prevent with quorum-based leader election and fencing tokens.</p>
+<h3 id="75-cross-shard-problems-and-solutions">7.5 Cross-shard problems and solutions<a class="heading-anchor" href="#75-cross-shard-problems-and-solutions" aria-label="Link to section">#</a></h3>
+<p>Once data is sharded, anything that touches more than one shard becomes hard. Interviewers love these follow-ups.</p>
+<h4 id="751-global-uniqueness-across-shards-unique-usernames-emails">7.5.1 Global uniqueness across shards (unique usernames / emails)<a class="heading-anchor" href="#751-global-uniqueness-across-shards-unique-usernames-emails" aria-label="Link to section">#</a></h4>
+<p>Users are sharded by <code>user_id</code>, but &quot;is username <code>vipul</code> taken?&quot; must be checked across all shards.</p>
+<p><strong>Solution: a separate uniqueness table keyed by the unique value</strong></p>
+<div class="schema-card"><div class="code-header"><span class="code-lang">Schema / Data Layout</span><button class="copy-btn" type="button">Copy</button></div><pre><code>username_index (sharded by username):  username (PK) → user_id</code></pre></div>
+<p>Signup flow:</p>
+<ol>
+<li><code>INSERT INTO username_index (username, user_id) VALUES (&#x27;vipul&#x27;, 123)</code> <strong>if not exists</strong> (unique PK / conditional put). This is a single-shard atomic operation.
+</li>
+<li>If it succeeds, create the user row in the user&#x27;s shard.
+</li>
+<li>If step 2 fails, delete the username row (compensation) or let a cleanup job remove orphaned reservations after a timeout.
+</li></ol><ul>
+<li>Changing a username = reserve the new one, update the user, release the old one.
+</li>
+<li>Same pattern for emails and phone numbers.
+</li>
+<li>Alternatives: a central relational DB used only for uniqueness, or a distributed SQL DB with global unique indexes (Spanner/CockroachDB).
+</li></ul>
+<h4 id="752-secondary-indexes-on-sharded-data">7.5.2 Secondary indexes on sharded data<a class="heading-anchor" href="#752-secondary-indexes-on-sharded-data" aria-label="Link to section">#</a></h4>
+<p>Orders are sharded by <code>user_id</code>. Support needs &quot;find order by order_id&quot;, and merchants need &quot;orders for merchant M&quot;.</p>
+<div class="table-wrap"><table><thead><tr><th>Approach</th><th>How</th><th>Pros</th><th>Cons</th></tr></thead><tbody><tr><td><strong>Local secondary index</strong> (per shard)</td><td>Each shard indexes its own data; query <strong>all shards</strong> and merge (scatter-gather)</td><td>Writes stay single-shard, index always consistent</td><td>Every query hits every shard; slow tail latency</td></tr><tr><td><strong>Global secondary index</strong> (index table sharded by the index key)</td><td><code>orders_by_merchant</code> sharded by <code>merchant_id</code> → order IDs</td><td>Query hits one index shard</td><td>Index updated asynchronously or via cross-shard writes; can lag</td></tr><tr><td><strong>Encode the shard in the ID</strong></td><td><code>order_id</code> contains the shard number (like Instagram&#x27;s IDs)</td><td>Lookup by ID goes straight to the right shard</td><td>Only works for ID lookups</td></tr><tr><td><strong>Search/analytics store</strong></td><td>CDC → Elasticsearch / warehouse</td><td>Flexible queries</td><td>Eventually consistent, extra system</td></tr></tbody></table></div>
+<p><strong>Instagram-style ID:</strong> 41 bits of time + 13 bits of logical shard ID + 10 bits of sequence. Any service can find the shard from the ID.</p>
+<h4 id="753-cross-shard-queries-and-joins">7.5.3 Cross-shard queries and joins<a class="heading-anchor" href="#753-cross-shard-queries-and-joins" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Co-locate related data</strong> with the same shard key (orders and order items both by <code>user_id</code>; everything in a SaaS app by <code>tenant_id</code>). Most queries stay on one shard.
+</li>
+<li><strong>Denormalize:</strong> copy needed fields (store <code>merchant_name</code> on the order) to avoid joins.
+</li>
+<li><strong>Scatter-gather</strong> for rare queries: send to all shards in parallel, merge, apply limits. Cap the fan-out and set timeouts.
+</li>
+<li><strong>CQRS / read models:</strong> build a separate store for cross-entity queries (e.g., an Elasticsearch index of all orders).
+</li>
+<li><strong>Analytics queries</strong> go to the warehouse, not the OLTP shards.
+</li>
+<li><strong>Reference data</strong> (countries, categories) is small: replicate it to every shard.
+</li></ul>
+<h4 id="754-cross-shard-transactions">7.5.4 Cross-shard transactions<a class="heading-anchor" href="#754-cross-shard-transactions" aria-label="Link to section">#</a></h4>
+<p>Transferring money between two users on different shards needs both updates to succeed or neither.</p>
+<div class="table-wrap"><table><thead><tr><th>Approach</th><th>How</th><th>Consistency</th><th>Pros</th><th>Cons</th></tr></thead><tbody><tr><td><strong>Avoid it</strong></td><td>Choose shard keys so a transaction stays on one shard</td><td>Strong</td><td>Simplest</td><td>Not always possible</td></tr><tr><td><strong>2PC (two-phase commit)</strong></td><td>Coordinator: prepare all → commit all</td><td>Strong (atomic)</td><td>Standard, DB-supported (XA)</td><td>Blocking if coordinator fails; locks held across network; slower</td></tr><tr><td><strong>3PC</strong></td><td>Adds a pre-commit phase to reduce blocking</td><td>Strong in theory</td><td>Less blocking</td><td>Rarely used; still unsafe under network partitions</td></tr><tr><td><strong>Saga</strong></td><td>Sequence of local transactions with compensations</td><td>Eventual</td><td>Scales, no distributed locks</td><td>Intermediate states are visible; compensations must be designed</td></tr><tr><td><strong>TCC (Try-Confirm-Cancel)</strong></td><td>Try: reserve resources on each participant; Confirm: finalize all; Cancel: release reservations</td><td>Eventual, but with reservations (stronger isolation than a plain saga)</td><td>No long DB locks; no half-applied business effects</td><td>Every service implements three operations; more code</td></tr><tr><td><strong>Distributed SQL</strong> (Spanner, CockroachDB)</td><td>DB handles distributed transactions with consensus</td><td>Strong</td><td>Transparent to the app</td><td>Higher write latency, cost</td></tr></tbody></table></div>
+<p><strong>TCC example: transfer ₹500 from A (shard 1) to B (shard 2)</strong></p>
+<div class="schema-card"><div class="code-header"><span class="code-lang">Schema / Data Layout</span><button class="copy-btn" type="button">Copy</button></div><pre><code>Try:     shard 1: move ₹500 from A.available to A.frozen   (check balance ≥ 500)
+         shard 2: create a pending credit of ₹500 for B
+Confirm: shard 1: remove ₹500 from A.frozen
+         shard 2: move pending credit into B.available
+Cancel:  shard 1: move ₹500 from A.frozen back to A.available
+         shard 2: delete the pending credit</code></pre></div>
+<ul>
+<li>Each step is a local transaction and must be <strong>idempotent</strong> (retries happen).
+</li>
+<li>Handle the &quot;<strong>empty cancel</strong>&quot; (Cancel arrives before Try) and &quot;<strong>suspension</strong>&quot; (Try arrives after Cancel) cases by recording transaction state per participant.
+</li>
+<li>Used in payments and e-commerce (Alibaba&#x27;s Seata framework popularized TCC).
+</li></ul>
+<p><strong>Saga vs TCC:</strong> a saga applies the real change and undoes it if needed (e.g., refund after a charge). TCC reserves first and confirms later, so others never see a half-done change, at the cost of more operations per service.</p>
+<h4 id="755-resharding-without-downtime">7.5.5 Resharding without downtime<a class="heading-anchor" href="#755-resharding-without-downtime" aria-label="Link to section">#</a></h4>
+<ol>
+<li>Use many <strong>logical shards</strong> (e.g., 1,024) mapped to fewer physical nodes from the start. Moving a logical shard is easier than splitting data.
+</li>
+<li>To move a logical shard: copy a snapshot to the new node, stream ongoing changes (CDC/replication), wait until it catches up, briefly pause writes for that shard (or use dual writes), switch the routing map, resume.
+</li>
+<li>Keep routing in a config service (etcd/ZooKeeper) that all app servers watch.
+</li>
+<li>Tools: Vitess (MySQL), Citus (PostgreSQL), and managed distributed DBs handle much of this.
+</li></ol>
+<h4 id="756-cross-shard-interview-questions">7.5.6 Cross-shard interview questions<a class="heading-anchor" href="#756-cross-shard-interview-questions" aria-label="Link to section">#</a></h4>
+<p><strong>Q1. How do you ensure usernames are unique when users are sharded by user_id?</strong> A separate table keyed (and sharded) by username with a conditional insert reserves the name atomically; then create the user. Compensate or clean up if the second step fails.</p>
+<p><strong>Q2. How do you look up an order by ID if orders are sharded by user?</strong> Encode the shard in the order ID, or keep a global index <code>order_id → user_id/shard</code>.</p>
+<p><strong>Q3. How do you transfer money between users on different shards?</strong> Prefer a ledger service with TCC or a saga (with idempotent steps and reconciliation), or use a distributed SQL database. 2PC works but blocks on coordinator failure and holds locks across the network.</p>
+<p><strong>Q4. What is scatter-gather and when is it acceptable?</strong> Querying all shards in parallel and merging results. Acceptable for rare or admin queries with a bounded result size and timeouts; not for high-QPS user paths.</p>
+<p><strong>Q5. How do you add shards without moving all data?</strong> Consistent hashing or a fixed number of logical shards mapped to physical nodes; move only the shards that need a new home.</p>
+<hr>
+          <footer class="chapter-footer">
+            <div class="complete-row">
+              <span>Finished revising this chapter? Track your progress across the guide.</span>
+              <button class="complete-btn" id="complete-chapter-btn" type="button">○ Mark chapter complete</button>
+            </div>
+            <div class="prev-next"><a class="pn-card prev" href="06-databases.html"><span class="pn-label">← Previous</span><span class="pn-title">6. Databases</span></a><a class="pn-card next" href="08-cap-pacelc-consistency.html"><span class="pn-label">Next →</span><span class="pn-title">8. CAP, PACELC &amp; consistency</span></a></div>
+          </footer>
+        </article>
+        <aside class="toc" aria-label="On this page"><div class="toc-title">On this page</div><a href="#71-replication" class="">7.1 Replication</a>
+<a href="#72-partitioning-sharding" class="">7.2 Partitioning (sharding)</a>
+<a href="#73-consistent-hashing" class="">7.3 Consistent hashing</a>
+<a href="#74-interview-questions" class="">7.4 Interview questions</a>
+<a href="#75-cross-shard-problems-and-solutions" class="">7.5 Cross-shard problems and solutions</a>
+<a href="#751-global-uniqueness-across-shards-unique-usernames-emails" class="toc-h4">7.5.1 Global uniqueness across shards (unique usernames / emails)</a>
+<a href="#752-secondary-indexes-on-sharded-data" class="toc-h4">7.5.2 Secondary indexes on sharded data</a>
+<a href="#753-cross-shard-queries-and-joins" class="toc-h4">7.5.3 Cross-shard queries and joins</a>
+<a href="#754-cross-shard-transactions" class="toc-h4">7.5.4 Cross-shard transactions</a>
+<a href="#755-resharding-without-downtime" class="toc-h4">7.5.5 Resharding without downtime</a>
+<a href="#756-cross-shard-interview-questions" class="toc-h4">7.5.6 Cross-shard interview questions</a></aside>
+        
+    </main>
+  </div>
+
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/nav.js"></script>
+  <script src="../assets/diagrams.js"></script>
+</body>
+</html>

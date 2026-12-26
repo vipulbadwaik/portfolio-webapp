@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>13. Accessibility (a11y) — Frontend System Design Guide</title>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <script>
+    (function(){
+      var t = localStorage.getItem('fe-sd-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+</head>
+<body data-chapter="13-accessibility-a11y">
+  <div class="reading-progress" id="reading-progress"></div>
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Toggle menu">☰</button>
+    <a class="topbar-brand" href="../index.html">
+      <span class="brand-badge">FE</span>
+      <span>Frontend System Design · SDE-2</span>
+    </a>
+    <div class="topbar-spacer"></div>
+    <button class="search-trigger js-open-search" type="button" aria-label="Search chapters and diagrams">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Search chapters &amp; diagrams...</span>
+      <kbd>/</kbd>
+    </button>
+    <button class="icon-btn" id="theme-toggle" type="button">🌙 Dark</button>
+  </header>
+
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+  <div class="shell">
+    <nav class="sidebar" id="sidebar" aria-label="Chapters"></nav>
+    <main class="main">
+      
+        <article class="article">
+          <div class="chapter-meta">
+            <span class="pill">Chapter 13 of 29</span>
+            <span class="pill pill-muted">Performance, Security &amp; Quality</span>
+            <span class="pill pill-muted">⏱ 3 min read</span>
+            
+          </div>
+          <h1>13. Accessibility (a11y)</h1>
+          <h3 id="131-principles-wcag-perceivable-operable-understandable-robust">13.1 Principles (WCAG: Perceivable, Operable, Understandable, Robust)<a class="heading-anchor" href="#131-principles-wcag-perceivable-operable-understandable-robust" aria-label="Link to section">#</a></h3>
+<ul>
+<li>Target <strong>WCAG 2.1/2.2 AA</strong> for most products (contrast 4.5:1 for normal text, 3:1 for large text and UI components).
+</li>
+<li><strong>Semantic HTML first:</strong> <code>&lt;button&gt;</code>, <code>&lt;a href&gt;</code>, <code>&lt;nav&gt;</code>, <code>&lt;main&gt;</code>, <code>&lt;header&gt;</code>, <code>&lt;label&gt;</code>, <code>&lt;table&gt;</code>, headings in order. A <code>div</code> with <code>onClick</code> is not keyboard-accessible or announced as a button.
+</li>
+<li><strong>Keyboard:</strong> everything usable with Tab/Shift+Tab, Enter/Space, Escape, and arrow keys where appropriate; visible focus styles (<code>:focus-visible</code>); logical tab order; skip links (&quot;Skip to content&quot;).
+</li>
+<li><strong>Focus management:</strong> move focus into modals and back to the trigger on close; trap focus inside modals; move focus to new content after route changes.
+</li>
+<li><strong>ARIA only when HTML is not enough:</strong> roles (<code>dialog</code>, <code>combobox</code>, <code>listbox</code>, <code>tab</code>), states (<code>aria-expanded</code>, <code>aria-selected</code>, <code>aria-checked</code>), relationships (<code>aria-controls</code>, <code>aria-labelledby</code>, <code>aria-describedby</code>), live regions (<code>aria-live=&quot;polite&quot;</code> for toasts, search result counts). &quot;No ARIA is better than bad ARIA.&quot;
+</li>
+<li><strong>Text alternatives:</strong> <code>alt</code> for meaningful images, <code>alt=&quot;&quot;</code> for decorative; labels for icon buttons (<code>aria-label=&quot;Close&quot;</code>).
+</li>
+<li><strong>Forms:</strong> visible labels, error messages linked with <code>aria-describedby</code>, do not rely on color alone, announce errors.
+</li>
+<li><strong>Motion:</strong> respect <code>prefers-reduced-motion</code>.
+</li>
+<li><strong>Zoom and responsive text:</strong> works at 200% zoom; use relative units.
+</li></ul>
+<h3 id="132-accessible-component-patterns-wai-aria-authoring-practices">13.2 Accessible component patterns (WAI-ARIA Authoring Practices)<a class="heading-anchor" href="#132-accessible-component-patterns-wai-aria-authoring-practices" aria-label="Link to section">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>Component</th><th>Key requirements</th></tr></thead><tbody><tr><td>Modal dialog</td><td><code>role=&quot;dialog&quot;</code> + <code>aria-modal=&quot;true&quot;</code> + label; focus moves in; focus trapped; Escape closes; focus returns to trigger; background inert (<code>inert</code> attribute)</td></tr><tr><td>Autocomplete (combobox)</td><td>Input with <code>role=&quot;combobox&quot;</code>, <code>aria-expanded</code>, <code>aria-controls</code> listbox, <code>aria-activedescendant</code> for highlighted option; arrows move, Enter selects, Escape closes; announce result count</td></tr><tr><td>Tabs</td><td><code>role=&quot;tablist&quot;</code>, <code>tab</code>, <code>tabpanel</code>; arrow keys move between tabs; <code>aria-selected</code></td></tr><tr><td>Menu / dropdown</td><td>Button with <code>aria-expanded</code>/<code>aria-haspopup</code>; arrow navigation; Escape closes</td></tr><tr><td>Toast notifications</td><td>Live region (<code>role=&quot;status&quot;</code> or <code>aria-live=&quot;polite&quot;</code>; <code>assertive</code> only for urgent errors); do not auto-dismiss critical messages too fast</td></tr><tr><td>Carousel</td><td>Pause button for auto-rotation, keyboard controls, slide labels (&quot;Slide 2 of 5&quot;), do not auto-rotate for screen readers</td></tr><tr><td>Infinite scroll</td><td>Provide &quot;Load more&quot; alternative, announce new items, keep focus stable, allow reaching the footer</td></tr><tr><td>Data table</td><td>Real <code>&lt;table&gt;</code> with <code>&lt;th scope&gt;</code>; sortable headers as buttons with <code>aria-sort</code></td></tr></tbody></table></div>
+<h3 id="133-testing-accessibility">13.3 Testing accessibility<a class="heading-anchor" href="#133-testing-accessibility" aria-label="Link to section">#</a></h3>
+<ul>
+<li>Automated: axe (axe-core, jest-axe, Playwright axe), Lighthouse accessibility audit, eslint-plugin-jsx-a11y (automated tools catch only part of the issues).
+</li>
+<li>Manual: keyboard-only navigation, screen readers (VoiceOver on macOS/iOS, NVDA on Windows, TalkBack on Android), zoom to 200%, high-contrast mode.
+</li></ul>
+<h3 id="134-accessibility-interview-questions">13.4 Accessibility interview questions<a class="heading-anchor" href="#134-accessibility-interview-questions" aria-label="Link to section">#</a></h3>
+<p><strong>Q1. How do you make a custom dropdown accessible?</strong> Follow the WAI-ARIA listbox/combobox pattern: proper roles, <code>aria-expanded</code>, keyboard navigation (arrows, Enter, Escape, Home/End), focus or <code>aria-activedescendant</code> for the active option, visible focus, labels, and announcements. Or use a native <code>&lt;select&gt;</code>/a headless accessible library.</p>
+<p><strong>Q2. What should happen to focus when a modal opens and closes?</strong> Move focus to the first meaningful element (or the dialog title) when it opens, keep focus inside while open, and return focus to the element that opened it when it closes.</p>
+<p><strong>Q3. Why is <code>&lt;div onClick&gt;</code> a problem?</strong> It is not focusable, not triggered by Enter/Space, and not announced as a button. Use <code>&lt;button&gt;</code> (or add <code>role</code>, <code>tabIndex</code>, and key handlers, which is more work and error-prone).</p>
+<p><strong>Q4. How do you announce dynamic updates (e.g., &quot;5 results&quot;)?</strong> An <code>aria-live=&quot;polite&quot;</code> region whose text content changes.</p>
+<hr>
+          <footer class="chapter-footer">
+            <div class="complete-row">
+              <span>Finished revising this chapter? Track your progress across the guide.</span>
+              <button class="complete-btn" id="complete-chapter-btn" type="button">○ Mark chapter complete</button>
+            </div>
+            <div class="prev-next"><a class="pn-card prev" href="12-frontend-security.html"><span class="pn-label">← Previous</span><span class="pn-title">12. Frontend security</span></a><a class="pn-card next" href="14-internationalization-i18n.html"><span class="pn-label">Next →</span><span class="pn-title">14. Internationalization (i18n)</span></a></div>
+          </footer>
+        </article>
+        <aside class="toc" aria-label="On this page"><div class="toc-title">On this page</div><a href="#131-principles-wcag-perceivable-operable-understandable-robust" class="">13.1 Principles (WCAG: Perceivable, Operable, Understandable, Robust)</a>
+<a href="#132-accessible-component-patterns-wai-aria-authoring-practices" class="">13.2 Accessible component patterns (WAI-ARIA Authoring Practices)</a>
+<a href="#133-testing-accessibility" class="">13.3 Testing accessibility</a>
+<a href="#134-accessibility-interview-questions" class="">13.4 Accessibility interview questions</a></aside>
+        
+    </main>
+  </div>
+
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/nav.js"></script>
+  <script src="../assets/diagrams.js"></script>
+</body>
+</html>

@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>12. Frontend security — Frontend System Design Guide</title>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <script>
+    (function(){
+      var t = localStorage.getItem('fe-sd-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+</head>
+<body data-chapter="12-frontend-security">
+  <div class="reading-progress" id="reading-progress"></div>
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Toggle menu">☰</button>
+    <a class="topbar-brand" href="../index.html">
+      <span class="brand-badge">FE</span>
+      <span>Frontend System Design · SDE-2</span>
+    </a>
+    <div class="topbar-spacer"></div>
+    <button class="search-trigger js-open-search" type="button" aria-label="Search chapters and diagrams">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Search chapters &amp; diagrams...</span>
+      <kbd>/</kbd>
+    </button>
+    <button class="icon-btn" id="theme-toggle" type="button">🌙 Dark</button>
+  </header>
+
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+  <div class="shell">
+    <nav class="sidebar" id="sidebar" aria-label="Chapters"></nav>
+    <main class="main">
+      
+        <article class="article">
+          <div class="chapter-meta">
+            <span class="pill">Chapter 12 of 29</span>
+            <span class="pill pill-muted">Performance, Security &amp; Quality</span>
+            <span class="pill pill-muted">⏱ 7 min read</span>
+            <span class="pill pill-success">⚡ 1 animated diagram</span>
+          </div>
+          <h1>12. Security</h1>
+          <h3 id="121-xss-cross-site-scripting">12.1 XSS (Cross-Site Scripting)<a class="heading-anchor" href="#121-xss-cross-site-scripting" aria-label="Link to section">#</a></h3>
+<p>Attacker-controlled content runs as script in your page, so it can read tokens, act as the user, or deface the page.</p>
+<ul>
+<li><strong>Stored XSS:</strong> malicious content saved (comment) and shown to others.
+</li>
+<li><strong>Reflected XSS:</strong> input reflected from the URL into the page.
+</li>
+<li><strong>DOM-based XSS:</strong> client JS writes untrusted data into dangerous sinks (<code>innerHTML</code>, <code>eval</code>, <code>document.write</code>, <code>location = &#x27;javascript:...&#x27;</code>).
+</li></ul>
+<p><strong>Prevention</strong></p>
+<ul>
+<li>Frameworks escape text by default (<code>{userInput}</code> in React is safe). Danger zones: <code>dangerouslySetInnerHTML</code>, <code>innerHTML</code>, <code>href={userUrl}</code> (block <code>javascript:</code> URLs), <code>eval</code>/<code>new Function</code>, injecting into <code>&lt;script&gt;</code> or inline event handlers.
+</li>
+<li><strong>Sanitize</strong> HTML that must be rendered (DOMPurify) with an allow-list.
+</li>
+<li><strong>Content Security Policy (CSP):</strong> restrict where scripts come from; use nonces/hashes; disallow inline scripts:
+</li></ul>
+<div class="schema-card"><div class="code-header"><span class="code-lang">CSP Header</span><button class="copy-btn" type="button">Copy</button></div><pre><code>Content-Security-Policy: default-src &#x27;self&#x27;; script-src &#x27;self&#x27; &#x27;nonce-r4nd0m&#x27; &#x27;strict-dynamic&#x27;;
+  object-src &#x27;none&#x27;; base-uri &#x27;none&#x27;; frame-ancestors &#x27;none&#x27;; img-src &#x27;self&#x27; https://images.cdn.com data:;
+  connect-src &#x27;self&#x27; https://api.example.com wss://ws.example.com; upgrade-insecure-requests</code></pre></div>
+<ul>
+<li><strong>Trusted Types</strong> (Chromium) to lock down DOM sinks.
+</li>
+<li>Keep tokens in HttpOnly cookies so XSS cannot read them (it can still make requests, so XSS prevention remains essential).
+</li></ul>
+<h3 id="122-csrf-cross-site-request-forgery">12.2 CSRF (Cross-Site Request Forgery)<a class="heading-anchor" href="#122-csrf-cross-site-request-forgery" aria-label="Link to section">#</a></h3>
+<p>Another site makes the user&#x27;s browser send a request to your site with the user&#x27;s cookies.</p>
+<ul>
+<li><strong><code>SameSite=Lax</code></strong> (default in modern browsers) or <code>Strict</code> cookies block most cross-site sends.
+</li>
+<li><strong>CSRF tokens</strong> (synchronizer token or double-submit cookie) for state-changing requests.
+</li>
+<li>Check <code>Origin</code>/<code>Referer</code> headers on the server; require custom headers for APIs (forces a CORS preflight).
+</li>
+<li>Never change state with GET.
+</li></ul>
+<h3 id="123-clickjacking">12.3 Clickjacking<a class="heading-anchor" href="#123-clickjacking" aria-label="Link to section">#</a></h3>
+<p>Your page is loaded in an invisible iframe and the user is tricked into clicking.</p>
+<ul>
+<li><code>Content-Security-Policy: frame-ancestors &#x27;none&#x27;</code> (or specific origins); legacy <code>X-Frame-Options: DENY</code>.
+</li></ul>
+<h3 id="124-other-client-side-security-topics">12.4 Other client-side security topics<a class="heading-anchor" href="#124-other-client-side-security-topics" aria-label="Link to section">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>Topic</th><th>Guidance</th></tr></thead><tbody><tr><td>Secrets in frontend code</td><td>Anything shipped to the browser is public. Never put private API keys in the bundle; proxy through your backend</td></tr><tr><td>Third-party scripts</td><td>They run with full page privileges. Minimize, load from trusted sources, use <strong>Subresource Integrity</strong> (<code>integrity=&quot;sha384-...&quot;</code>) for static CDN files, sandbox in iframes where possible</td></tr><tr><td><code>postMessage</code></td><td>Always check <code>event.origin</code> and validate message shape; specify the target origin when sending</td></tr><tr><td>iframes</td><td>Use <code>sandbox</code> attribute with minimal permissions for untrusted content</td></tr><tr><td>Open redirects</td><td>Validate redirect URLs against an allow-list</td></tr><tr><td><code>target=&quot;_blank&quot;</code></td><td>Modern browsers imply <code>rel=&quot;noopener&quot;</code>; add <code>noopener noreferrer</code> explicitly for older ones</td></tr><tr><td>Dependency vulnerabilities</td><td><code>npm audit</code>, Dependabot/Renovate, lockfiles, review new packages (supply-chain attacks)</td></tr><tr><td>HTTPS everywhere</td><td>HSTS, secure cookies, no mixed content</td></tr><tr><td>Sensitive data in storage/logs</td><td>Do not store PII or tokens in localStorage; scrub analytics/error logs</td></tr><tr><td>OAuth in SPAs</td><td>Authorization Code + PKCE; prefer a <strong>BFF</strong> that keeps tokens server-side and gives the browser an HttpOnly session cookie</td></tr></tbody></table></div>
+<h3 id="125-security-interview-questions">12.5 Security interview questions<a class="heading-anchor" href="#125-security-interview-questions" aria-label="Link to section">#</a></h3>
+<p><strong>Q1. Is React safe from XSS?</strong> Mostly for text content (escaped by default), but not for <code>dangerouslySetInnerHTML</code>, user-controlled URLs (<code>javascript:</code>), direct DOM manipulation, or third-party libraries that inject HTML. Use sanitization and CSP.</p>
+<p><strong>Q2. HttpOnly cookie vs localStorage for tokens?</strong> HttpOnly cookies cannot be read by JavaScript (resists token theft via XSS) but need CSRF protection. localStorage is readable by any script on the page, so one XSS leaks the token.</p>
+<p><strong>Q3. What does CSP do?</strong> Tells the browser which sources of scripts, styles, images, frames, and connections are allowed, blocking injected inline scripts and untrusted domains; it greatly limits XSS impact.</p>
+<p><strong>Q4. How do you safely embed user-generated HTML (rich text comments)?</strong> Sanitize on the server and client with an allow-list (DOMPurify), strip scripts/event handlers/dangerous URLs, render in a sandboxed iframe if risk is high, and enforce CSP.</p>
+<h3 id="126-authentication-and-authorization-in-the-frontend-in-depth">12.6 Authentication and authorization in the frontend (in depth)<a class="heading-anchor" href="#126-authentication-and-authorization-in-the-frontend-in-depth" aria-label="Link to section">#</a></h3>
+<p><strong>Authentication vs authorization in a web app:</strong> authentication proves who the user is (login, session); authorization decides what they can do. The frontend shows or hides UI based on permissions, but <strong>the server must enforce every rule</strong>, because anything in the browser can be changed by the user.</p>
+<p><strong>Common architectures</strong></p>
+<div class="table-wrap"><table><thead><tr><th>Pattern</th><th>How it works</th><th>Pros</th><th>Cons</th></tr></thead><tbody><tr><td><strong>Session cookie</strong> (same-site API)</td><td>Login sets an HttpOnly, Secure, SameSite cookie; browser sends it automatically</td><td>Simple, XSS cannot read the session, easy revocation</td><td>Needs CSRF protection; API on the same site</td></tr><tr><td><strong>BFF (Backend for Frontend)</strong></td><td>Browser ↔ BFF with session cookie; BFF holds OAuth tokens and calls APIs</td><td>Tokens never reach the browser; best practice for SPAs with OAuth</td><td>Extra server component</td></tr><tr><td><strong>Tokens in memory</strong> (SPA + OAuth PKCE)</td><td>Access token in JS memory (short-lived), refresh via HttpOnly cookie or refresh token rotation</td><td>Works with third-party APIs</td><td>XSS can use tokens while the page is open; refresh complexity</td></tr><tr><td><strong>Tokens in localStorage</strong></td><td>Persisted access/refresh tokens</td><td>Simple</td><td>Any XSS steals long-lived tokens: avoid for sensitive apps</td></tr></tbody></table></div>
+<p><strong>Login flow with OAuth/OIDC (Authorization Code + PKCE) in an SPA</strong></p>
+<div class="diagram-mount" data-spec="{&quot;type&quot;: &quot;sequence&quot;, &quot;title&quot;: &quot;Frontend OAuth 2.0 + PKCE + state Flow&quot;, &quot;actors&quot;: [{&quot;id&quot;: &quot;app&quot;, &quot;label&quot;: &quot;SPA / App&quot;, &quot;sub&quot;: &quot;sessionStorage verifier&quot;, &quot;role&quot;: &quot;client&quot;}, {&quot;id&quot;: &quot;idp&quot;, &quot;label&quot;: &quot;Identity Provider&quot;, &quot;sub&quot;: &quot;/authorize &amp; /token&quot;, &quot;role&quot;: &quot;edge&quot;}, {&quot;id&quot;: &quot;bff&quot;, &quot;label&quot;: &quot;BFF / Session&quot;, &quot;sub&quot;: &quot;Cookie or memory token&quot;, &quot;role&quot;: &quot;service&quot;}], &quot;messages&quot;: [{&quot;tag&quot;: &quot;1&quot;, &quot;from&quot;: &quot;app&quot;, &quot;to&quot;: &quot;app&quot;, &quot;label&quot;: &quot;Create code_verifier + challenge + state&quot;}, {&quot;tag&quot;: &quot;2&quot;, &quot;from&quot;: &quot;app&quot;, &quot;to&quot;: &quot;idp&quot;, &quot;label&quot;: &quot;Redirect /authorize?challenge&amp;state&quot;}, {&quot;tag&quot;: &quot;3&quot;, &quot;from&quot;: &quot;idp&quot;, &quot;to&quot;: &quot;app&quot;, &quot;label&quot;: &quot;Redirect back ?code=...&amp;state=...&quot;, &quot;dashed&quot;: true}, {&quot;tag&quot;: &quot;4&quot;, &quot;from&quot;: &quot;app&quot;, &quot;to&quot;: &quot;app&quot;, &quot;label&quot;: &quot;Validate state (CSRF check)&quot;}, {&quot;tag&quot;: &quot;5&quot;, &quot;from&quot;: &quot;app&quot;, &quot;to&quot;: &quot;bff&quot;, &quot;label&quot;: &quot;Send code + verifier (exchange at /token)&quot;}, {&quot;tag&quot;: &quot;6&quot;, &quot;from&quot;: &quot;bff&quot;, &quot;to&quot;: &quot;app&quot;, &quot;label&quot;: &quot;httpOnly cookie / memory token → redirect&quot;, &quot;dashed&quot;: true}], &quot;steps&quot;: [{&quot;nodes&quot;: [&quot;app&quot;, &quot;idp&quot;], &quot;edges&quot;: [0, 1], &quot;text&quot;: &quot;App stores random PKCE verifier and sends only its SHA-256 challenge plus CSRF state to the IdP.&quot;}, {&quot;nodes&quot;: [&quot;idp&quot;, &quot;app&quot;], &quot;edges&quot;: [2, 3], &quot;text&quot;: &quot;After login, app verifies the returned state parameter matches before trusting the auth code.&quot;}, {&quot;nodes&quot;: [&quot;app&quot;, &quot;bff&quot;], &quot;edges&quot;: [4, 5], &quot;text&quot;: &quot;Code + verifier exchange yields an httpOnly cookie (via BFF) or in-memory access token.&quot;}]}" data-ascii="1. App generates code_verifier and code_challenge, stores verifier in sessionStorage, redirects to the IdP /authorize
+2. User logs in at the IdP; IdP redirects back with ?code=...&amp;state=...
+3. App checks `state` (CSRF protection for the login flow), exchanges code + verifier at /token (or BFF does it)
+4. App stores the session (cookie via BFF, or tokens in memory) and redirects to the original `next` URL"></div>
+<p><strong>Session handling details</strong></p>
+<ul>
+<li><strong>Bootstrapping:</strong> on app load, call <code>/me</code> (or read a server-rendered session) to know the user before rendering protected UI; show a splash/skeleton, not a flash of the login page.
+</li>
+<li><strong>Silent refresh:</strong> refresh access tokens before expiry; on <code>401</code>, refresh <strong>once</strong> (single-flight) and retry the queued requests; if refresh fails, log out cleanly.
+</li>
+<li><strong>Multi-tab:</strong> use BroadcastChannel to broadcast logout/login so all tabs update; use Web Locks so only one tab refreshes the token at a time (important with refresh token rotation).
+</li>
+<li><strong>Idle timeout:</strong> for banking apps, warn after inactivity and log out; sync activity across tabs.
+</li>
+<li><strong>Logout:</strong> call the server to revoke the session/refresh token, clear in-memory state and caches (query cache, IndexedDB with user data, service worker caches with user data), broadcast to other tabs, redirect.
+</li>
+<li><strong>Remember the destination:</strong> <code>/login?next=/orders/123</code> with validation of <code>next</code> (same-origin relative paths only).
+</li></ul>
+<p><strong>Single-flight refresh with cross-tab lock</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">ts</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">let</span> refreshing: Promise&lt;<span class="tok-kw">void</span>&gt; | <span class="tok-kw">null</span> = <span class="tok-kw">null</span>;
+<span class="tok-kw">async</span> <span class="tok-kw">function</span> refreshSession() {
+  <span class="tok-kw">if</span> (!refreshing) {
+    refreshing = navigator.locks.request(<span class="tok-str">&#x27;auth-refresh&#x27;</span>, <span class="tok-kw">async</span> () =&gt; {
+      <span class="tok-kw">const</span> res = <span class="tok-kw">await</span> fetch(<span class="tok-str">&#x27;/auth/refresh&#x27;</span>, { method: <span class="tok-str">&#x27;POST&#x27;</span>, credentials: <span class="tok-str">&#x27;include&#x27;</span> });
+      <span class="tok-kw">if</span> (!res.ok) <span class="tok-kw">throw</span> <span class="tok-kw">new</span> Error(<span class="tok-str">&#x27;refresh failed&#x27;</span>);
+    }).<span class="tok-kw">finally</span>(() =&gt; { refreshing = <span class="tok-kw">null</span>; });
+  }
+  <span class="tok-kw">return</span> refreshing;
+}
+<span class="tok-kw">async</span> <span class="tok-kw">function</span> authedFetch(input: RequestInfo, init: RequestInit = {}) {
+  <span class="tok-kw">let</span> res = <span class="tok-kw">await</span> fetch(input, { ...init, credentials: <span class="tok-str">&#x27;include&#x27;</span> });
+  <span class="tok-kw">if</span> (res.status === <span class="tok-num">401</span>) {
+    <span class="tok-kw">try</span> { <span class="tok-kw">await</span> refreshSession(); } <span class="tok-kw">catch</span> { broadcastLogout(); <span class="tok-kw">throw</span> <span class="tok-kw">new</span> Error(<span class="tok-str">&#x27;Session expired&#x27;</span>); }
+    res = <span class="tok-kw">await</span> fetch(input, { ...init, credentials: <span class="tok-str">&#x27;include&#x27;</span> });
+  }
+  <span class="tok-kw">return</span> res;
+}</code></pre></div>
+<p><strong>Authorization in the UI</strong></p>
+<ul>
+<li>The server sends the user&#x27;s roles/permissions (or a capability list per resource, e.g., <code>post.canEdit</code>), and the UI uses them to show/hide or disable actions.
+</li>
+<li>Prefer <strong>per-resource capabilities from the API</strong> (<code>{ id, title, permissions: { canEdit: true, canDelete: false } }</code>) over duplicating complex permission logic in the client.
+</li>
+<li>A <code>&lt;Can permission=&quot;billing:manage&quot;&gt;</code> component or <code>useCan()</code> hook keeps checks consistent.
+</li>
+<li>Handle <code>403</code> gracefully even when the UI thought the action was allowed (permissions may have changed).
+</li></ul>
+<h3 id="127-auth-production-bugs-and-fixes">12.7 Auth production bugs and fixes<a class="heading-anchor" href="#127-auth-production-bugs-and-fixes" aria-label="Link to section">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>Bug</th><th>Root cause</th><th>Fix</th></tr></thead><tbody><tr><td>Users randomly logged out when multiple tabs are open</td><td>Refresh token rotation: two tabs refresh at once, the second uses an already-rotated token, the server revokes the family</td><td>Web Locks / single-flight refresh across tabs, BroadcastChannel to share the new session</td></tr><tr><td>Flash of the login page on reload for logged-in users</td><td>App renders &quot;not logged in&quot; before <code>/me</code> returns</td><td>Treat auth as <code>loading</code>; render skeleton until known; server-render session state</td></tr><tr><td>After logout, Back button shows private data</td><td>bfcache or cached HTML/API responses</td><td>On <code>pageshow</code> with <code>persisted</code>, re-check session; <code>Cache-Control: no-store</code> on sensitive API responses; clear caches on logout</td></tr><tr><td>Login works on Chrome, fails on Safari</td><td>Third-party cookie blocking (API on another domain sets the cookie)</td><td>Serve API/auth from the same site (subdomain of the app&#x27;s domain) or use a BFF</td></tr><tr><td>Infinite redirect loop between <code>/login</code> and <code>/dashboard</code></td><td>Guard redirects while session is loading, or cookie not sent (<code>SameSite</code>/domain mismatch)</td><td>Separate loading state; fix cookie domain/SameSite; log redirect reasons</td></tr><tr><td>Admin button visible to normal users and the action works</td><td>Authorization checked only in the UI</td><td>Enforce on the server; UI checks are cosmetic</td></tr><tr><td>Token visible in error tracker/session replay</td><td>Logging request headers/URLs with tokens</td><td>Scrub headers and query params in SDK config; never put tokens in URLs</td></tr><tr><td>Open redirect after login</td><td><code>next</code> parameter accepts any URL</td><td>Allow only relative same-origin paths</td></tr><tr><td>User sees another user&#x27;s data after switching accounts</td><td>Query cache/IndexedDB not cleared on logout</td><td>Clear all user-scoped caches on logout; key caches by user ID</td></tr></tbody></table></div>
+<hr>
+          <footer class="chapter-footer">
+            <div class="complete-row">
+              <span>Finished revising this chapter? Track your progress across the guide.</span>
+              <button class="complete-btn" id="complete-chapter-btn" type="button">○ Mark chapter complete</button>
+            </div>
+            <div class="prev-next"><a class="pn-card prev" href="11-caching-offline-pwas.html"><span class="pn-label">← Previous</span><span class="pn-title">11. Caching, offline &amp; PWAs</span></a><a class="pn-card next" href="13-accessibility-a11y.html"><span class="pn-label">Next →</span><span class="pn-title">13. Accessibility (a11y)</span></a></div>
+          </footer>
+        </article>
+        <aside class="toc" aria-label="On this page"><div class="toc-title">On this page</div><a href="#121-xss-cross-site-scripting" class="">12.1 XSS (Cross-Site Scripting)</a>
+<a href="#122-csrf-cross-site-request-forgery" class="">12.2 CSRF (Cross-Site Request Forgery)</a>
+<a href="#123-clickjacking" class="">12.3 Clickjacking</a>
+<a href="#124-other-client-side-security-topics" class="">12.4 Other client-side security topics</a>
+<a href="#125-security-interview-questions" class="">12.5 Security interview questions</a>
+<a href="#126-authentication-and-authorization-in-the-frontend-in-depth" class="">12.6 Authentication and authorization in the frontend (in depth)</a>
+<a href="#127-auth-production-bugs-and-fixes" class="">12.7 Auth production bugs and fixes</a></aside>
+        
+    </main>
+  </div>
+
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/nav.js"></script>
+  <script src="../assets/diagrams.js"></script>
+</body>
+</html>

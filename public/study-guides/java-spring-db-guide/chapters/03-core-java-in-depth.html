@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Core Java in depth — Java, Spring Boot &amp; DB Guide</title>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <script>
+    (function(){
+      var t = localStorage.getItem('java-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+</head>
+<body data-chapter="03-core-java-in-depth">
+  <div class="reading-progress" id="reading-progress"></div>
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Toggle menu">☰</button>
+    <a class="topbar-brand" href="../index.html">
+      <span class="brand-badge">JVM</span>
+      <span>Java · Spring Boot · DB</span>
+    </a>
+    <div class="topbar-spacer"></div>
+    <button class="search-trigger js-open-search" type="button" aria-label="Search chapters and diagrams">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Search chapters &amp; diagrams...</span>
+      <kbd>/</kbd>
+    </button>
+    <button class="icon-btn" id="theme-toggle" type="button">🌙 Dark</button>
+  </header>
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+  <div class="shell">
+    <nav class="sidebar" id="sidebar" aria-label="Chapters"></nav>
+    <main class="main">
+        <article class="article">
+          <div class="chapter-meta"><span class="pill">Chapter 3 of 30</span><span class="pill pill-muted">Core Java &amp; JVM</span><span class="pill pill-muted">⏱ 4 min read</span><span class="pill pill-success">⚡ 1 animated diagram</span></div>
+          <h1>3. Core Java in depth</h1>
+          <h3 id="31-primitives-and-wrappers">3.1 Primitives and wrappers<a class="heading-anchor" href="#31-primitives-and-wrappers" aria-label="Link to section">#</a></h3>
+<ul>
+<li>8 primitives: <code>byte</code>, <code>short</code>, <code>int</code>, <code>long</code>, <code>float</code>, <code>double</code>, <code>char</code>, <code>boolean</code>.
+</li>
+<li>Wrappers (<code>Integer</code>, <code>Long</code>...) are objects, nullable, used in collections and generics.
+</li>
+<li><strong>Autoboxing pitfalls</strong>
+</li></ul>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code>Integer a = <span class="tok-num">127</span>, b = <span class="tok-num">127</span>;  System.out.println(a == b);   <span class="tok-cm">// true: Integer cache for -128..127</span>
+Integer c = <span class="tok-num">128</span>, d = <span class="tok-num">128</span>;  System.out.println(c == d);   <span class="tok-cm">// false: different objects</span>
+System.out.println(c.equals(d));                          <span class="tok-cm">// true: always use equals for wrappers</span>
+
+Integer total = <span class="tok-kw">null</span>;
+<span class="tok-kw">int</span> x = total;            <span class="tok-cm">// NullPointerException on unboxing</span>
+Map&lt;String, Integer&gt; m = <span class="tok-kw">new</span> HashMap&lt;&gt;();
+<span class="tok-kw">int</span> count = m.get(<span class="tok-str">&quot;missing&quot;</span>);   <span class="tok-cm">// NPE: get returns null</span></code></pre></div>
+<ul>
+<li>Boxing in hot loops creates garbage: <code>Long sum = 0L; for (...) sum += i;</code> is slow; use <code>long</code>.
+</li></ul>
+<h3 id="32-strings">3.2 Strings<a class="heading-anchor" href="#32-strings" aria-label="Link to section">#</a></h3>
+<ul>
+<li><code>String</code> is <strong>immutable</strong> and <code>final</code>: safe to share between threads, safe as <code>HashMap</code> keys (hash cached), and enables the <strong>string pool</strong>.
+</li>
+<li>String literals are interned in the pool; <code>new String(&quot;a&quot;)</code> creates a new object.
+</li></ul>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code>String s1 = <span class="tok-str">&quot;java&quot;</span>, s2 = <span class="tok-str">&quot;java&quot;</span>, s3 = <span class="tok-kw">new</span> String(<span class="tok-str">&quot;java&quot;</span>);
+s1 == s2;         <span class="tok-cm">// true (same pooled literal)</span>
+s1 == s3;         <span class="tok-cm">// false</span>
+s1.equals(s3);    <span class="tok-cm">// true</span>
+s3.intern() == s1;<span class="tok-cm">// true</span></code></pre></div>
+<ul>
+<li>Concatenation in loops: use <code>StringBuilder</code> (the compiler optimizes simple <code>+</code> expressions, but not loops well).
+</li>
+<li><code>StringBuilder</code> (not synchronized, use this) vs <code>StringBuffer</code> (synchronized, legacy).
+</li>
+<li>Useful modern methods: <code>isBlank</code>, <code>strip</code>, <code>lines</code>, <code>repeat</code>, <code>formatted</code>, text blocks (<code>&quot;&quot;&quot;</code>).
+</li></ul>
+<h3 id="33-equals-hashcode-tostring-compareto">3.3 <code>equals</code>, <code>hashCode</code>, <code>toString</code>, <code>compareTo</code><a class="heading-anchor" href="#33-equals-hashcode-tostring-compareto" aria-label="Link to section">#</a></h3>
+<ul>
+<li>Contract: equal objects must have equal hash codes; <code>equals</code> must be reflexive, symmetric, transitive, consistent, and <code>x.equals(null)</code> is false.
+</li>
+<li>Use immutable fields for <code>hashCode</code>; use <code>record</code> to get correct implementations automatically.
+</li>
+<li><code>compareTo</code> should be consistent with <code>equals</code> for sorted collections (<code>TreeSet</code> treats <code>compareTo == 0</code> as duplicate).
+</li>
+<li>Details and bugs: see the LLD guide, section 2.10.1.
+</li></ul>
+<h3 id="34-final-static-immutability">3.4 <code>final</code>, <code>static</code>, immutability<a class="heading-anchor" href="#34-final-static-immutability" aria-label="Link to section">#</a></h3>
+<ul>
+<li><code>final</code> variable: assigned once; <code>final</code> method: not overridable; <code>final</code> class: not extendable.
+</li>
+<li><code>static</code>: belongs to the class; static nested classes do not hold a reference to the outer instance (inner classes do: possible memory leaks).
+</li>
+<li><strong>Immutable class recipe:</strong> <code>final</code> class, <code>private final</code> fields, no setters, defensive copies in and out, no <code>this</code> escape in constructor. Records give most of this.
+</li></ul>
+<h3 id="35-exceptions">3.5 Exceptions<a class="heading-anchor" href="#35-exceptions" aria-label="Link to section">#</a></h3>
+<div class="diagram-mount" data-spec="{&quot;type&quot;: &quot;arch&quot;, &quot;title&quot;: &quot;Java Exception Hierarchy&quot;, &quot;nodeW&quot;: 212, &quot;colGap&quot;: 64, &quot;rowGap&quot;: 48, &quot;nodes&quot;: [{&quot;id&quot;: &quot;th&quot;, &quot;label&quot;: &quot;Throwable&quot;, &quot;sub&quot;: &quot;Root class&quot;, &quot;role&quot;: &quot;edge&quot;, &quot;col&quot;: 1, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;er&quot;, &quot;label&quot;: &quot;Error&quot;, &quot;sub&quot;: &quot;OOM, StackOverflow (don&#x27;t catch)&quot;, &quot;role&quot;: &quot;cache&quot;, &quot;col&quot;: 0, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;ex&quot;, &quot;label&quot;: &quot;Exception&quot;, &quot;sub&quot;: &quot;Recoverable conditions&quot;, &quot;role&quot;: &quot;service&quot;, &quot;col&quot;: 2, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;ck&quot;, &quot;label&quot;: &quot;Checked Exceptions&quot;, &quot;sub&quot;: &quot;IOException, SQLException&quot;, &quot;role&quot;: &quot;queue&quot;, &quot;col&quot;: 1, &quot;row&quot;: 2}, {&quot;id&quot;: &quot;rt&quot;, &quot;label&quot;: &quot;RuntimeException&quot;, &quot;sub&quot;: &quot;NPE, IllegalArg (unchecked)&quot;, &quot;role&quot;: &quot;worker&quot;, &quot;col&quot;: 2, &quot;row&quot;: 2}], &quot;edges&quot;: [{&quot;from&quot;: &quot;th&quot;, &quot;to&quot;: &quot;er&quot;}, {&quot;from&quot;: &quot;th&quot;, &quot;to&quot;: &quot;ex&quot;}, {&quot;from&quot;: &quot;ex&quot;, &quot;to&quot;: &quot;ck&quot;, &quot;label&quot;: &quot;catch/declare&quot;}, {&quot;from&quot;: &quot;ex&quot;, &quot;to&quot;: &quot;rt&quot;, &quot;label&quot;: &quot;unchecked&quot;}], &quot;steps&quot;: [{&quot;nodes&quot;: [&quot;th&quot;, &quot;er&quot;], &quot;edges&quot;: [0], &quot;text&quot;: &quot;Errors signal serious JVM failures (OutOfMemoryError, StackOverflowError) you normally shouldn&#x27;t catch.&quot;}, {&quot;nodes&quot;: [&quot;ex&quot;, &quot;ck&quot;], &quot;edges&quot;: [1, 2], &quot;text&quot;: &quot;Checked exceptions must be caught or declared with throws at compile time.&quot;}, {&quot;nodes&quot;: [&quot;ex&quot;, &quot;rt&quot;], &quot;edges&quot;: [3], &quot;text&quot;: &quot;RuntimeExceptions indicate programming or domain errors and are unchecked.&quot;}]}" data-ascii="Throwable
+ ├── Error (OutOfMemoryError, StackOverflowError): do not catch normally
+ └── Exception
+      ├── Checked (IOException, SQLException): must be caught or declared
+      └── RuntimeException (unchecked): NullPointerException, IllegalArgumentException, IllegalStateException"></div>
+<p><strong>Rules</strong></p>
+<ul>
+<li>Use checked exceptions for recoverable conditions the caller can handle; unchecked for programming errors and most domain errors in service code (Spring prefers unchecked; <code>DataAccessException</code> is unchecked).
+</li>
+<li>Never swallow: log with context or rethrow wrapped (<code>throw new OrderException(&quot;Could not place order &quot; + id, e)</code>).
+</li>
+<li><code>try-with-resources</code> closes <code>AutoCloseable</code> resources even on exceptions; suppressed exceptions are attached.
+</li>
+<li><code>finally</code> always runs (except <code>System.exit</code>/JVM crash); never <code>return</code> from <code>finally</code>.
+</li>
+<li>Do not use exceptions for control flow in hot paths (creating stack traces is expensive).
+</li>
+<li>Catch the most specific exception; preserve the cause.
+</li>
+<li>Multi-catch: <code>catch (IOException | TimeoutException e)</code>.
+</li></ul>
+<h3 id="36-generics">3.6 Generics<a class="heading-anchor" href="#36-generics" aria-label="Link to section">#</a></h3>
+<ul>
+<li>Compile-time type safety; <strong>type erasure</strong> removes generic types at runtime (<code>List&lt;String&gt;</code> and <code>List&lt;Integer&gt;</code> are both <code>List</code>).
+</li>
+<li>Bounded types: <code>&lt;T extends Comparable&lt;T&gt;&gt;</code>.
+</li>
+<li>Wildcards: <strong>PECS</strong> (Producer <code>extends</code>, Consumer <code>super</code>).
+</li>
+<li>Cannot: create <code>new T()</code>, <code>new T[]</code>, use primitives as type arguments, <code>instanceof List&lt;String&gt;</code>.
+</li>
+<li>Generic methods: <code>static &lt;T&gt; List&lt;T&gt; listOf(T... items)</code>.
+</li></ul>
+<h3 id="37-inner-classes-lambdas-and-captured-variables">3.7 Inner classes, lambdas, and captured variables<a class="heading-anchor" href="#37-inner-classes-lambdas-and-captured-variables" aria-label="Link to section">#</a></h3>
+<ul>
+<li>Lambdas and anonymous classes can capture <strong>effectively final</strong> local variables.
+</li>
+<li>Non-static inner classes hold a hidden reference to the outer instance (<code>Outer.this</code>). Passing an inner class instance to a long-lived object (thread, listener registry) leaks the outer object.
+</li></ul>
+<h3 id="38-serialization-short">3.8 Serialization (short)<a class="heading-anchor" href="#38-serialization-short" aria-label="Link to section">#</a></h3>
+<ul>
+<li>Java native serialization (<code>Serializable</code>) is fragile and a security risk (deserialization attacks). Prefer JSON (Jackson), Protobuf, or Avro.
+</li>
+<li>Jackson essentials: <code>@JsonProperty</code>, <code>@JsonIgnore</code>, <code>@JsonInclude(NON_NULL)</code>, <code>FAIL_ON_UNKNOWN_PROPERTIES</code> (Spring Boot disables it by default), Java time module for <code>LocalDate</code>/<code>Instant</code>.
+</li></ul>
+<h3 id="39-reflection-and-annotations">3.9 Reflection and annotations<a class="heading-anchor" href="#39-reflection-and-annotations" aria-label="Link to section">#</a></h3>
+<ul>
+<li>Reflection inspects/invokes classes at runtime (<code>Class.forName</code>, <code>getDeclaredMethods</code>, <code>setAccessible</code>). Frameworks (Spring, Hibernate, Jackson) rely on it.
+</li>
+<li>Annotations are metadata; retention (<code>SOURCE</code>, <code>CLASS</code>, <code>RUNTIME</code>) decides if they exist at runtime. Spring reads runtime annotations to configure beans, transactions, endpoints.
+</li>
+<li>Costs: slower than direct calls (mitigated by caching/method handles), breaks encapsulation, problematic for native images.
+</li></ul>
+<h3 id="310-core-java-interview-questions">3.10 Core Java interview questions<a class="heading-anchor" href="#310-core-java-interview-questions" aria-label="Link to section">#</a></h3>
+<p><strong>Q1. Why is String immutable?</strong> Security (class names, file paths, URLs cannot change after checks), thread safety, hash caching for map keys, and string pool sharing.</p>
+<p><strong>Q2. <code>==</code> vs <code>equals</code> for <code>Integer</code>?</strong> <code>==</code> compares references; small values (-128..127) are cached so <code>==</code> may appear to work, but larger ones differ. Always use <code>equals</code> (or compare <code>int</code> values).</p>
+<p><strong>Q3. Checked vs unchecked exceptions?</strong> Checked must be declared or handled (recoverable situations); unchecked (RuntimeException) do not, used for programming errors and domain failures in most modern codebases.</p>
+<p><strong>Q4. What is type erasure?</strong> Generic type information is removed at compile time; at runtime only raw types exist, so you cannot query generic types or create generic arrays directly.</p>
+<p><strong>Q5. What does <code>final</code> mean for a reference to a list?</strong> The variable cannot point to another list, but the list&#x27;s contents can still change. Use <code>List.copyOf</code>/unmodifiable lists for immutability.</p>
+<p><strong>Q6. Can <code>finally</code> be skipped?</strong> Only if the JVM exits (<code>System.exit</code>), crashes, or the thread is killed; otherwise it runs.</p>
+<hr>
+          <footer class="chapter-footer">
+            <div class="complete-row"><span>Finished revising this chapter? Track your progress across the guide.</span><button class="complete-btn" id="complete-chapter-btn" type="button">○ Mark chapter complete</button></div>
+            <div class="prev-next"><a class="pn-card prev" href="02-jvm-memory-gc.html"><span class="pn-label">← Previous</span><span class="pn-title">JVM, memory &amp; GC</span></a><a class="pn-card next" href="04-collections-internals.html"><span class="pn-label">Next →</span><span class="pn-title">Collections internals</span></a></div>
+          </footer>
+        </article><aside class="toc" aria-label="On this page"><div class="toc-title">On this page</div><a href="#31-primitives-and-wrappers" class="">3.1 Primitives and wrappers</a>
+<a href="#32-strings" class="">3.2 Strings</a>
+<a href="#33-equals-hashcode-tostring-compareto" class="">3.3 equals, hashCode, toString, compareTo</a>
+<a href="#34-final-static-immutability" class="">3.4 final, static, immutability</a>
+<a href="#35-exceptions" class="">3.5 Exceptions</a>
+<a href="#36-generics" class="">3.6 Generics</a>
+<a href="#37-inner-classes-lambdas-and-captured-variables" class="">3.7 Inner classes, lambdas, and captured variables</a>
+<a href="#38-serialization-short" class="">3.8 Serialization (short)</a>
+<a href="#39-reflection-and-annotations" class="">3.9 Reflection and annotations</a>
+<a href="#310-core-java-interview-questions" class="">3.10 Core Java interview questions</a></aside></main>
+  </div>
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/nav.js"></script>
+  <script src="../assets/diagrams.js"></script>
+</body>
+</html>

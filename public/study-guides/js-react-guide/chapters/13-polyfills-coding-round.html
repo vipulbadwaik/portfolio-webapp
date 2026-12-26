@@ -1,0 +1,697 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>13. Polyfills &amp; coding round — JavaScript &amp; React Guide</title>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <script>
+    (function(){
+      var t = localStorage.getItem('js-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+</head>
+<body data-chapter="13-polyfills-coding-round">
+  <div class="reading-progress" id="reading-progress"></div>
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Toggle menu">☰</button>
+    <a class="topbar-brand" href="../index.html">
+      <span class="brand-badge">JS</span>
+      <span>JavaScript &amp; React · SDE-2</span>
+    </a>
+    <div class="topbar-spacer"></div>
+    <button class="search-trigger js-open-search" type="button" aria-label="Search chapters and diagrams">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Search chapters &amp; diagrams...</span>
+      <kbd>/</kbd>
+    </button>
+    <button class="icon-btn" id="theme-toggle" type="button">🌙 Dark</button>
+  </header>
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+  <div class="shell">
+    <nav class="sidebar" id="sidebar" aria-label="Chapters"></nav>
+    <main class="main">
+        <article class="article">
+          <div class="chapter-meta"><span class="pill">Chapter 13 of 31</span><span class="pill pill-muted">Coding &amp; Output Rounds</span><span class="pill pill-muted">⏱ 21 min read</span></div>
+          <h1>13. Polyfills and implementations (coding round)</h1>
+          <p>For each: know the spec behavior, edge cases, and complexity.</p>
+<h3 id="131-arrayprototypemap-filter-reduce">13.1 <code>Array.prototype.map</code>, <code>filter</code>, <code>reduce</code><a class="heading-anchor" href="#131-arrayprototypemap-filter-reduce" aria-label="Link to section">#</a></h3>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code>Array.prototype.myMap = <span class="tok-kw">function</span> (cb, thisArg) {
+  <span class="tok-kw">if</span> (<span class="tok-kw">typeof</span> cb !== <span class="tok-str">&#x27;function&#x27;</span>) <span class="tok-kw">throw</span> <span class="tok-kw">new</span> TypeError(cb + <span class="tok-str">&#x27; is not a function&#x27;</span>);
+  <span class="tok-kw">const</span> res = <span class="tok-kw">new</span> Array(<span class="tok-kw">this</span>.length);
+  <span class="tok-kw">for</span> (<span class="tok-kw">let</span> i = <span class="tok-num">0</span>; i &lt; <span class="tok-kw">this</span>.length; i++) <span class="tok-kw">if</span> (i <span class="tok-kw">in</span> <span class="tok-kw">this</span>) res[i] = cb.call(thisArg, <span class="tok-kw">this</span>[i], i, <span class="tok-kw">this</span>);   <span class="tok-cm">// skip holes</span>
+  <span class="tok-kw">return</span> res;
+};
+Array.prototype.myFilter = <span class="tok-kw">function</span> (cb, thisArg) {
+  <span class="tok-kw">const</span> res = [];
+  <span class="tok-kw">for</span> (<span class="tok-kw">let</span> i = <span class="tok-num">0</span>; i &lt; <span class="tok-kw">this</span>.length; i++) <span class="tok-kw">if</span> (i <span class="tok-kw">in</span> <span class="tok-kw">this</span> &amp;&amp; cb.call(thisArg, <span class="tok-kw">this</span>[i], i, <span class="tok-kw">this</span>)) res.push(<span class="tok-kw">this</span>[i]);
+  <span class="tok-kw">return</span> res;
+};
+Array.prototype.myReduce = <span class="tok-kw">function</span> (cb, ...init) {
+  <span class="tok-kw">let</span> i = <span class="tok-num">0</span>, acc;
+  <span class="tok-kw">if</span> (init.length) acc = init[<span class="tok-num">0</span>];
+  <span class="tok-kw">else</span> {
+    <span class="tok-kw">while</span> (i &lt; <span class="tok-kw">this</span>.length &amp;&amp; !(i <span class="tok-kw">in</span> <span class="tok-kw">this</span>)) i++;
+    <span class="tok-kw">if</span> (i &gt;= <span class="tok-kw">this</span>.length) <span class="tok-kw">throw</span> <span class="tok-kw">new</span> TypeError(<span class="tok-str">&#x27;Reduce of empty array with no initial value&#x27;</span>);
+    acc = <span class="tok-kw">this</span>[i++];
+  }
+  <span class="tok-kw">for</span> (; i &lt; <span class="tok-kw">this</span>.length; i++) <span class="tok-kw">if</span> (i <span class="tok-kw">in</span> <span class="tok-kw">this</span>) acc = cb(acc, <span class="tok-kw">this</span>[i], i, <span class="tok-kw">this</span>);
+  <span class="tok-kw">return</span> acc;
+};</code></pre></div>
+<h3 id="132-functionprototypebind">13.2 <code>Function.prototype.bind</code><a class="heading-anchor" href="#132-functionprototypebind" aria-label="Link to section">#</a></h3>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code>Function.prototype.myBind = <span class="tok-kw">function</span> (ctx, ...bound) {
+  <span class="tok-kw">const</span> fn = <span class="tok-kw">this</span>;
+  <span class="tok-kw">function</span> boundFn(...args) {
+    <span class="tok-cm">// if called with `new`, ignore ctx and use the new object</span>
+    <span class="tok-kw">return</span> fn.apply(<span class="tok-kw">this</span> <span class="tok-kw">instanceof</span> boundFn ? <span class="tok-kw">this</span> : ctx, [...bound, ...args]);
+  }
+  boundFn.prototype = Object.create(fn.prototype);
+  <span class="tok-kw">return</span> boundFn;
+};</code></pre></div>
+<p><code>call</code>/<code>apply</code> polyfill idea: temporarily attach the function to the context object under a unique <code>Symbol</code>, call it, delete it.</p>
+<h3 id="133-debounce-with-leadingtrailing-and-cancel">13.3 Debounce (with leading/trailing and cancel)<a class="heading-anchor" href="#133-debounce-with-leadingtrailing-and-cancel" aria-label="Link to section">#</a></h3>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">function</span> debounce(fn, wait, { leading = <span class="tok-kw">false</span> } = {}) {
+  <span class="tok-kw">let</span> timer = <span class="tok-kw">null</span>;
+  <span class="tok-kw">function</span> debounced(...args) {
+    <span class="tok-kw">const</span> callNow = leading &amp;&amp; !timer;
+    clearTimeout(timer);
+    timer = setTimeout(() =&gt; { timer = <span class="tok-kw">null</span>; <span class="tok-kw">if</span> (!leading) fn.apply(<span class="tok-kw">this</span>, args); }, wait);
+    <span class="tok-kw">if</span> (callNow) fn.apply(<span class="tok-kw">this</span>, args);
+  }
+  debounced.cancel = () =&gt; { clearTimeout(timer); timer = <span class="tok-kw">null</span>; };
+  <span class="tok-kw">return</span> debounced;
+}</code></pre></div>
+<h3 id="134-throttle">13.4 Throttle<a class="heading-anchor" href="#134-throttle" aria-label="Link to section">#</a></h3>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">function</span> throttle(fn, wait) {
+  <span class="tok-kw">let</span> last = <span class="tok-num">0</span>, timer = <span class="tok-kw">null</span>, lastArgs = <span class="tok-kw">null</span>;
+  <span class="tok-kw">return</span> <span class="tok-kw">function</span> (...args) {
+    <span class="tok-kw">const</span> now = Date.now();
+    <span class="tok-kw">const</span> remaining = wait - (now - last);
+    lastArgs = args;
+    <span class="tok-kw">if</span> (remaining &lt;= <span class="tok-num">0</span>) {
+      clearTimeout(timer); timer = <span class="tok-kw">null</span>; last = now; fn.apply(<span class="tok-kw">this</span>, args);
+    } <span class="tok-kw">else</span> <span class="tok-kw">if</span> (!timer) {
+      timer = setTimeout(() =&gt; { last = Date.now(); timer = <span class="tok-kw">null</span>; fn.apply(<span class="tok-kw">this</span>, lastArgs); }, remaining);
+    }
+  };
+}</code></pre></div>
+<h3 id="135-promiseall-allsettled-race-any">13.5 <code>Promise.all</code>, <code>allSettled</code>, <code>race</code>, <code>any</code><a class="heading-anchor" href="#135-promiseall-allsettled-race-any" aria-label="Link to section">#</a></h3>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code>Promise.myAll = (items) =&gt; <span class="tok-kw">new</span> Promise((resolve, reject) =&gt; {
+  <span class="tok-kw">const</span> arr = Array.<span class="tok-kw">from</span>(items); <span class="tok-kw">const</span> out = []; <span class="tok-kw">let</span> done = <span class="tok-num">0</span>;
+  <span class="tok-kw">if</span> (!arr.length) <span class="tok-kw">return</span> resolve([]);
+  arr.forEach((p, i) =&gt; Promise.resolve(p).then(v =&gt; { out[i] = v; <span class="tok-kw">if</span> (++done === arr.length) resolve(out); }, reject));
+});
+Promise.myAllSettled = (items) =&gt; Promise.myAll(Array.<span class="tok-kw">from</span>(items).map(p =&gt;
+  Promise.resolve(p).then(value =&gt; ({ status: <span class="tok-str">&#x27;fulfilled&#x27;</span>, value }), reason =&gt; ({ status: <span class="tok-str">&#x27;rejected&#x27;</span>, reason }))));
+Promise.myRace = (items) =&gt; <span class="tok-kw">new</span> Promise((resolve, reject) =&gt; { <span class="tok-kw">for</span> (<span class="tok-kw">const</span> p <span class="tok-kw">of</span> items) Promise.resolve(p).then(resolve, reject); });
+Promise.myAny = (items) =&gt; <span class="tok-kw">new</span> Promise((resolve, reject) =&gt; {
+  <span class="tok-kw">const</span> arr = Array.<span class="tok-kw">from</span>(items); <span class="tok-kw">const</span> errors = []; <span class="tok-kw">let</span> failed = <span class="tok-num">0</span>;
+  <span class="tok-kw">if</span> (!arr.length) <span class="tok-kw">return</span> reject(<span class="tok-kw">new</span> AggregateError([], <span class="tok-str">&#x27;All promises were rejected&#x27;</span>));
+  arr.forEach((p, i) =&gt; Promise.resolve(p).then(resolve, e =&gt; { errors[i] = e; <span class="tok-kw">if</span> (++failed === arr.length) reject(<span class="tok-kw">new</span> AggregateError(errors, <span class="tok-str">&#x27;All promises were rejected&#x27;</span>)); }));
+});</code></pre></div>
+<h3 id="136-a-minimal-promise-implementation-shows-deep-understanding">13.6 A minimal Promise implementation (shows deep understanding)<a class="heading-anchor" href="#136-a-minimal-promise-implementation-shows-deep-understanding" aria-label="Link to section">#</a></h3>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">class</span> MyPromise {
+  #state = <span class="tok-str">&#x27;pending&#x27;</span>; #value; #handlers = [];
+  constructor(executor) {
+    <span class="tok-kw">const</span> settle = (state, value) =&gt; {
+      <span class="tok-kw">if</span> (<span class="tok-kw">this</span>.#state !== <span class="tok-str">&#x27;pending&#x27;</span>) <span class="tok-kw">return</span>;
+      <span class="tok-kw">if</span> (state === <span class="tok-str">&#x27;fulfilled&#x27;</span> &amp;&amp; value &amp;&amp; <span class="tok-kw">typeof</span> value.then === <span class="tok-str">&#x27;function&#x27;</span>) <span class="tok-kw">return</span> value.then(v =&gt; settle(<span class="tok-str">&#x27;fulfilled&#x27;</span>, v), e =&gt; settle(<span class="tok-str">&#x27;rejected&#x27;</span>, e));
+      <span class="tok-kw">this</span>.#state = state; <span class="tok-kw">this</span>.#value = value;
+      <span class="tok-kw">this</span>.#handlers.forEach(h =&gt; queueMicrotask(() =&gt; <span class="tok-kw">this</span>.#run(h)));
+    };
+    <span class="tok-kw">try</span> { executor(v =&gt; settle(<span class="tok-str">&#x27;fulfilled&#x27;</span>, v), e =&gt; settle(<span class="tok-str">&#x27;rejected&#x27;</span>, e)); } <span class="tok-kw">catch</span> (e) { settle(<span class="tok-str">&#x27;rejected&#x27;</span>, e); }
+  }
+  #run({ onFulfilled, onRejected, resolve, reject }) {
+    <span class="tok-kw">const</span> cb = <span class="tok-kw">this</span>.#state === <span class="tok-str">&#x27;fulfilled&#x27;</span> ? onFulfilled : onRejected;
+    <span class="tok-kw">if</span> (<span class="tok-kw">typeof</span> cb !== <span class="tok-str">&#x27;function&#x27;</span>) <span class="tok-kw">return</span> (<span class="tok-kw">this</span>.#state === <span class="tok-str">&#x27;fulfilled&#x27;</span> ? resolve : reject)(<span class="tok-kw">this</span>.#value);
+    <span class="tok-kw">try</span> { resolve(cb(<span class="tok-kw">this</span>.#value)); } <span class="tok-kw">catch</span> (e) { reject(e); }
+  }
+  then(onFulfilled, onRejected) {
+    <span class="tok-kw">return</span> <span class="tok-kw">new</span> MyPromise((resolve, reject) =&gt; {
+      <span class="tok-kw">const</span> h = { onFulfilled, onRejected, resolve, reject };
+      <span class="tok-kw">if</span> (<span class="tok-kw">this</span>.#state === <span class="tok-str">&#x27;pending&#x27;</span>) <span class="tok-kw">this</span>.#handlers.push(h); <span class="tok-kw">else</span> queueMicrotask(() =&gt; <span class="tok-kw">this</span>.#run(h));
+    });
+  }
+  <span class="tok-kw">catch</span>(onRejected) { <span class="tok-kw">return</span> <span class="tok-kw">this</span>.then(<span class="tok-kw">undefined</span>, onRejected); }
+  <span class="tok-kw">finally</span>(fn) { <span class="tok-kw">return</span> <span class="tok-kw">this</span>.then(v =&gt; { fn(); <span class="tok-kw">return</span> v; }, e =&gt; { fn(); <span class="tok-kw">throw</span> e; }); }
+  static resolve(v) { <span class="tok-kw">return</span> <span class="tok-kw">new</span> MyPromise(r =&gt; r(v)); }
+}</code></pre></div>
+<h3 id="137-promisify">13.7 Promisify<a class="heading-anchor" href="#137-promisify" aria-label="Link to section">#</a></h3>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">const</span> promisify = fn =&gt; (...args) =&gt; <span class="tok-kw">new</span> Promise((resolve, reject) =&gt;
+  fn(...args, (err, result) =&gt; err ? reject(err) : resolve(result)));</code></pre></div>
+<h3 id="138-deep-clone-handles-cycles-date-map-set">13.8 Deep clone (handles cycles, Date, Map, Set)<a class="heading-anchor" href="#138-deep-clone-handles-cycles-date-map-set" aria-label="Link to section">#</a></h3>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">function</span> deepClone(value, seen = <span class="tok-kw">new</span> WeakMap()) {
+  <span class="tok-kw">if</span> (value === <span class="tok-kw">null</span> || <span class="tok-kw">typeof</span> value !== <span class="tok-str">&#x27;object&#x27;</span>) <span class="tok-kw">return</span> value;
+  <span class="tok-kw">if</span> (seen.has(value)) <span class="tok-kw">return</span> seen.get(value);
+  <span class="tok-kw">if</span> (value <span class="tok-kw">instanceof</span> Date) <span class="tok-kw">return</span> <span class="tok-kw">new</span> Date(value);
+  <span class="tok-kw">if</span> (value <span class="tok-kw">instanceof</span> RegExp) <span class="tok-kw">return</span> <span class="tok-kw">new</span> RegExp(value.source, value.flags);
+  <span class="tok-kw">if</span> (value <span class="tok-kw">instanceof</span> Map) { <span class="tok-kw">const</span> m = <span class="tok-kw">new</span> Map(); seen.set(value, m); value.forEach((v, k) =&gt; m.set(deepClone(k, seen), deepClone(v, seen))); <span class="tok-kw">return</span> m; }
+  <span class="tok-kw">if</span> (value <span class="tok-kw">instanceof</span> Set) { <span class="tok-kw">const</span> s = <span class="tok-kw">new</span> Set(); seen.set(value, s); value.forEach(v =&gt; s.add(deepClone(v, seen))); <span class="tok-kw">return</span> s; }
+  <span class="tok-kw">const</span> out = Array.isArray(value) ? [] : Object.create(Object.getPrototypeOf(value));
+  seen.set(value, out);
+  <span class="tok-kw">for</span> (<span class="tok-kw">const</span> key <span class="tok-kw">of</span> Reflect.ownKeys(value)) out[key] = deepClone(value[key], seen);
+  <span class="tok-kw">return</span> out;
+}</code></pre></div>
+<h3 id="139-deep-equal">13.9 Deep equal<a class="heading-anchor" href="#139-deep-equal" aria-label="Link to section">#</a></h3>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">function</span> deepEqual(a, b) {
+  <span class="tok-kw">if</span> (Object.is(a, b)) <span class="tok-kw">return</span> <span class="tok-kw">true</span>;
+  <span class="tok-kw">if</span> (<span class="tok-kw">typeof</span> a !== <span class="tok-str">&#x27;object&#x27;</span> || <span class="tok-kw">typeof</span> b !== <span class="tok-str">&#x27;object&#x27;</span> || a === <span class="tok-kw">null</span> || b === <span class="tok-kw">null</span>) <span class="tok-kw">return</span> <span class="tok-kw">false</span>;
+  <span class="tok-kw">if</span> (Array.isArray(a) !== Array.isArray(b)) <span class="tok-kw">return</span> <span class="tok-kw">false</span>;
+  <span class="tok-kw">const</span> ka = Object.keys(a), kb = Object.keys(b);
+  <span class="tok-kw">if</span> (ka.length !== kb.length) <span class="tok-kw">return</span> <span class="tok-kw">false</span>;
+  <span class="tok-kw">return</span> ka.every(k =&gt; Object.prototype.hasOwnProperty.call(b, k) &amp;&amp; deepEqual(a[k], b[k]));
+}</code></pre></div>
+<h3 id="1310-flatten-array-with-depth-and-flatten-object">13.10 Flatten array (with depth) and flatten object<a class="heading-anchor" href="#1310-flatten-array-with-depth-and-flatten-object" aria-label="Link to section">#</a></h3>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">function</span> flat(arr, depth = <span class="tok-num">1</span>) {
+  <span class="tok-kw">return</span> depth &gt; <span class="tok-num">0</span> ? arr.reduce((acc, v) =&gt; acc.concat(Array.isArray(v) ? flat(v, depth - <span class="tok-num">1</span>) : v), []) : arr.slice();
+}
+flat([<span class="tok-num">1</span>, [<span class="tok-num">2</span>, [<span class="tok-num">3</span>, [<span class="tok-num">4</span>]]]], Infinity);   <span class="tok-cm">// [1, 2, 3, 4]</span>
+
+<span class="tok-kw">function</span> flattenObject(obj, prefix = <span class="tok-str">&#x27;&#x27;</span>, out = {}) {
+  <span class="tok-kw">for</span> (<span class="tok-kw">const</span> [k, v] <span class="tok-kw">of</span> Object.entries(obj)) {
+    <span class="tok-kw">const</span> key = prefix ? <span class="tok-str">`${prefix}.${k}`</span> : k;
+    <span class="tok-kw">if</span> (v &amp;&amp; <span class="tok-kw">typeof</span> v === <span class="tok-str">&#x27;object&#x27;</span> &amp;&amp; !Array.isArray(v)) flattenObject(v, key, out); <span class="tok-kw">else</span> out[key] = v;
+  }
+  <span class="tok-kw">return</span> out;
+}
+flattenObject({ a: { b: { c: <span class="tok-num">1</span> } }, d: <span class="tok-num">2</span> });   <span class="tok-cm">// { &#x27;a.b.c&#x27;: 1, d: 2 }</span></code></pre></div>
+<h3 id="1311-getobj-ab0c-default-lodashget">13.11 <code>get(obj, &#x27;a.b[0].c&#x27;, default)</code> (lodash.get)<a class="heading-anchor" href="#1311-getobj-ab0c-default-lodashget" aria-label="Link to section">#</a></h3>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">function</span> get(obj, path, defaultValue) {
+  <span class="tok-kw">const</span> keys = Array.isArray(path) ? path : path.replace(/\[(\w+)\]/g, <span class="tok-str">&#x27;.$1&#x27;</span>).split(<span class="tok-str">&#x27;.&#x27;</span>).filter(Boolean);
+  <span class="tok-kw">let</span> cur = obj;
+  <span class="tok-kw">for</span> (<span class="tok-kw">const</span> k <span class="tok-kw">of</span> keys) { <span class="tok-kw">if</span> (cur == <span class="tok-kw">null</span>) <span class="tok-kw">return</span> defaultValue; cur = cur[k]; }
+  <span class="tok-kw">return</span> cur === <span class="tok-kw">undefined</span> ? defaultValue : cur;
+}</code></pre></div>
+<h3 id="1312-event-emitter-pubsub">13.12 Event emitter (pub/sub)<a class="heading-anchor" href="#1312-event-emitter-pubsub" aria-label="Link to section">#</a></h3>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">class</span> EventEmitter {
+  #events = <span class="tok-kw">new</span> Map();
+  on(name, fn) { <span class="tok-kw">if</span> (!<span class="tok-kw">this</span>.#events.has(name)) <span class="tok-kw">this</span>.#events.set(name, <span class="tok-kw">new</span> Set()); <span class="tok-kw">this</span>.#events.get(name).add(fn); <span class="tok-kw">return</span> () =&gt; <span class="tok-kw">this</span>.off(name, fn); }
+  once(name, fn) { <span class="tok-kw">const</span> off = <span class="tok-kw">this</span>.on(name, (...a) =&gt; { off(); fn(...a); }); <span class="tok-kw">return</span> off; }
+  off(name, fn) { <span class="tok-kw">this</span>.#events.get(name)?.delete(fn); }
+  emit(name, ...args) { [...(<span class="tok-kw">this</span>.#events.get(name) ?? [])].forEach(fn =&gt; fn(...args)); }   <span class="tok-cm">// copy: safe if handlers unsubscribe</span>
+}</code></pre></div>
+<h3 id="1313-setinterval-using-settimeout-no-drift-pile-up-and-sleep">13.13 <code>setInterval</code> using <code>setTimeout</code> (no drift pile-up) and <code>sleep</code><a class="heading-anchor" href="#1313-setinterval-using-settimeout-no-drift-pile-up-and-sleep" aria-label="Link to section">#</a></h3>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">function</span> mySetInterval(fn, ms) {
+  <span class="tok-kw">let</span> id; <span class="tok-kw">const</span> tick = () =&gt; { fn(); id = setTimeout(tick, ms); };
+  id = setTimeout(tick, ms);
+  <span class="tok-kw">return</span> () =&gt; clearTimeout(id);           <span class="tok-cm">// returns a cancel function</span>
+}
+<span class="tok-kw">const</span> sleep = ms =&gt; <span class="tok-kw">new</span> Promise(r =&gt; setTimeout(r, ms));</code></pre></div>
+<h3 id="1314-lru-cache-with-map">13.14 LRU cache with <code>Map</code><a class="heading-anchor" href="#1314-lru-cache-with-map" aria-label="Link to section">#</a></h3>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">class</span> LRUCache {
+  constructor(capacity) { <span class="tok-kw">this</span>.capacity = capacity; <span class="tok-kw">this</span>.map = <span class="tok-kw">new</span> Map(); }
+  get(key) { <span class="tok-kw">if</span> (!<span class="tok-kw">this</span>.map.has(key)) <span class="tok-kw">return</span> -<span class="tok-num">1</span>; <span class="tok-kw">const</span> v = <span class="tok-kw">this</span>.map.get(key); <span class="tok-kw">this</span>.map.delete(key); <span class="tok-kw">this</span>.map.set(key, v); <span class="tok-kw">return</span> v; }
+  put(key, value) {
+    <span class="tok-kw">if</span> (<span class="tok-kw">this</span>.map.has(key)) <span class="tok-kw">this</span>.map.delete(key);
+    <span class="tok-kw">this</span>.map.set(key, value);
+    <span class="tok-kw">if</span> (<span class="tok-kw">this</span>.map.size &gt; <span class="tok-kw">this</span>.capacity) <span class="tok-kw">this</span>.map.delete(<span class="tok-kw">this</span>.map.keys().next().value);   <span class="tok-cm">// oldest = first</span>
+  }
+}</code></pre></div>
+<h3 id="1315-classnames-utility-and-string-template">13.15 <code>classNames</code> utility and string template<a class="heading-anchor" href="#1315-classnames-utility-and-string-template" aria-label="Link to section">#</a></h3>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">const</span> cx = (...args) =&gt; args.flatMap(a =&gt; <span class="tok-kw">typeof</span> a === <span class="tok-str">&#x27;string&#x27;</span> ? a : Array.isArray(a) ? cx(...a) : a &amp;&amp; <span class="tok-kw">typeof</span> a === <span class="tok-str">&#x27;object&#x27;</span> ? Object.keys(a).filter(k =&gt; a[k]) : []).filter(Boolean).join(<span class="tok-str">&#x27; &#x27;</span>);
+cx(<span class="tok-str">&#x27;btn&#x27;</span>, { active: <span class="tok-kw">true</span>, disabled: <span class="tok-kw">false</span> }, [<span class="tok-str">&#x27;lg&#x27;</span>]);   <span class="tok-cm">// &#x27;btn active lg&#x27;</span>
+
+<span class="tok-kw">const</span> template = (str, data) =&gt; str.replace(/\{\{\s*(\w+)\s*\}\}/g, (_, k) =&gt; data[k] ?? <span class="tok-str">&#x27;&#x27;</span>);
+template(<span class="tok-str">&#x27;Hi {{ name }}&#x27;</span>, { name: <span class="tok-str">&#x27;Asha&#x27;</span> });   <span class="tok-cm">// &#x27;Hi Asha&#x27;</span></code></pre></div>
+<h3 id="1316-implement-arrayprototypegroupby-like-and-chunk">13.16 Implement <code>Array.prototype.groupBy</code>-like and chunk<a class="heading-anchor" href="#1316-implement-arrayprototypegroupby-like-and-chunk" aria-label="Link to section">#</a></h3>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">const</span> groupBy = (arr, fn) =&gt; arr.reduce((acc, x) =&gt; { <span class="tok-kw">const</span> k = fn(x); (acc[k] ||= []).push(x); <span class="tok-kw">return</span> acc; }, {});
+<span class="tok-kw">const</span> chunk = (arr, n) =&gt; Array.<span class="tok-kw">from</span>({ length: Math.ceil(arr.length / n) }, (_, i) =&gt; arr.slice(i * n, i * n + n));</code></pre></div>
+<p>Modern JS has <code>Object.groupBy(arr, fn)</code> and <code>Map.groupBy</code>.</p>
+<h3 id="1317-functionprototypecall-and-apply">13.17 <code>Function.prototype.call</code> and <code>apply</code><a class="heading-anchor" href="#1317-functionprototypecall-and-apply" aria-label="Link to section">#</a></h3>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code>Function.prototype.myCall = <span class="tok-kw">function</span> (ctx, ...args) {
+  ctx = ctx == <span class="tok-kw">null</span> ? globalThis : Object(ctx);    <span class="tok-cm">// null/undefined → global (sloppy-mode behavior); primitives boxed</span>
+  <span class="tok-kw">const</span> key = Symbol(<span class="tok-str">&#x27;fn&#x27;</span>);                         <span class="tok-cm">// unique key avoids clobbering existing properties</span>
+  ctx[key] = <span class="tok-kw">this</span>;                                  <span class="tok-cm">// `this` is the function being called</span>
+  <span class="tok-kw">try</span> { <span class="tok-kw">return</span> ctx[key](...args); }                 <span class="tok-cm">// called as a method → `this` = ctx</span>
+  <span class="tok-kw">finally</span> { delete ctx[key]; }
+};
+Function.prototype.myApply = <span class="tok-kw">function</span> (ctx, args = []) {
+  <span class="tok-kw">return</span> <span class="tok-kw">this</span>.myCall(ctx, ...(args ?? []));
+};
+<span class="tok-kw">function</span> greet(greeting) { <span class="tok-kw">return</span> <span class="tok-str">`${greeting}, ${this.name}`</span>; }
+greet.myCall({ name: <span class="tok-str">&#x27;Asha&#x27;</span> }, <span class="tok-str">&#x27;Hi&#x27;</span>);      <span class="tok-cm">// &#x27;Hi, Asha&#x27;</span>
+greet.myApply({ name: <span class="tok-str">&#x27;Ravi&#x27;</span> }, [<span class="tok-str">&#x27;Hey&#x27;</span>]);  <span class="tok-cm">// &#x27;Hey, Ravi&#x27;</span></code></pre></div>
+<h3 id="1318-more-array-methods">13.18 More array methods<a class="heading-anchor" href="#1318-more-array-methods" aria-label="Link to section">#</a></h3>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code>Array.prototype.myForEach = <span class="tok-kw">function</span> (cb, thisArg) {
+  <span class="tok-kw">for</span> (<span class="tok-kw">let</span> i = <span class="tok-num">0</span>; i &lt; <span class="tok-kw">this</span>.length; i++) <span class="tok-kw">if</span> (i <span class="tok-kw">in</span> <span class="tok-kw">this</span>) cb.call(thisArg, <span class="tok-kw">this</span>[i], i, <span class="tok-kw">this</span>);
+};
+Array.prototype.myFind = <span class="tok-kw">function</span> (cb, thisArg) {
+  <span class="tok-kw">for</span> (<span class="tok-kw">let</span> i = <span class="tok-num">0</span>; i &lt; <span class="tok-kw">this</span>.length; i++) <span class="tok-kw">if</span> (cb.call(thisArg, <span class="tok-kw">this</span>[i], i, <span class="tok-kw">this</span>)) <span class="tok-kw">return</span> <span class="tok-kw">this</span>[i];   <span class="tok-cm">// visits holes as undefined</span>
+  <span class="tok-kw">return</span> <span class="tok-kw">undefined</span>;
+};
+Array.prototype.myFindIndex = <span class="tok-kw">function</span> (cb, thisArg) {
+  <span class="tok-kw">for</span> (<span class="tok-kw">let</span> i = <span class="tok-num">0</span>; i &lt; <span class="tok-kw">this</span>.length; i++) <span class="tok-kw">if</span> (cb.call(thisArg, <span class="tok-kw">this</span>[i], i, <span class="tok-kw">this</span>)) <span class="tok-kw">return</span> i;
+  <span class="tok-kw">return</span> -<span class="tok-num">1</span>;
+};
+Array.prototype.myFindLast = <span class="tok-kw">function</span> (cb, thisArg) {
+  <span class="tok-kw">for</span> (<span class="tok-kw">let</span> i = <span class="tok-kw">this</span>.length - <span class="tok-num">1</span>; i &gt;= <span class="tok-num">0</span>; i--) <span class="tok-kw">if</span> (cb.call(thisArg, <span class="tok-kw">this</span>[i], i, <span class="tok-kw">this</span>)) <span class="tok-kw">return</span> <span class="tok-kw">this</span>[i];
+  <span class="tok-kw">return</span> <span class="tok-kw">undefined</span>;
+};
+Array.prototype.mySome = <span class="tok-kw">function</span> (cb, thisArg) {
+  <span class="tok-kw">for</span> (<span class="tok-kw">let</span> i = <span class="tok-num">0</span>; i &lt; <span class="tok-kw">this</span>.length; i++) <span class="tok-kw">if</span> (i <span class="tok-kw">in</span> <span class="tok-kw">this</span> &amp;&amp; cb.call(thisArg, <span class="tok-kw">this</span>[i], i, <span class="tok-kw">this</span>)) <span class="tok-kw">return</span> <span class="tok-kw">true</span>;
+  <span class="tok-kw">return</span> <span class="tok-kw">false</span>;
+};
+Array.prototype.myEvery = <span class="tok-kw">function</span> (cb, thisArg) {
+  <span class="tok-kw">for</span> (<span class="tok-kw">let</span> i = <span class="tok-num">0</span>; i &lt; <span class="tok-kw">this</span>.length; i++) <span class="tok-kw">if</span> (i <span class="tok-kw">in</span> <span class="tok-kw">this</span> &amp;&amp; !cb.call(thisArg, <span class="tok-kw">this</span>[i], i, <span class="tok-kw">this</span>)) <span class="tok-kw">return</span> <span class="tok-kw">false</span>;
+  <span class="tok-kw">return</span> <span class="tok-kw">true</span>;                                       <span class="tok-cm">// [].every(...) is true</span>
+};
+Array.prototype.myIncludes = <span class="tok-kw">function</span> (value, fromIndex = <span class="tok-num">0</span>) {
+  <span class="tok-kw">const</span> start = fromIndex &gt;= <span class="tok-num">0</span> ? fromIndex : Math.max(<span class="tok-kw">this</span>.length + fromIndex, <span class="tok-num">0</span>);
+  <span class="tok-kw">for</span> (<span class="tok-kw">let</span> i = start; i &lt; <span class="tok-kw">this</span>.length; i++) {
+    <span class="tok-kw">const</span> el = <span class="tok-kw">this</span>[i];
+    <span class="tok-kw">if</span> (el === value || (Number.isNaN(el) &amp;&amp; Number.isNaN(value))) <span class="tok-kw">return</span> <span class="tok-kw">true</span>;   <span class="tok-cm">// SameValueZero: NaN matches</span>
+  }
+  <span class="tok-kw">return</span> <span class="tok-kw">false</span>;
+};
+Array.prototype.myIndexOf = <span class="tok-kw">function</span> (value, fromIndex = <span class="tok-num">0</span>) {
+  <span class="tok-kw">const</span> start = fromIndex &gt;= <span class="tok-num">0</span> ? fromIndex : Math.max(<span class="tok-kw">this</span>.length + fromIndex, <span class="tok-num">0</span>);
+  <span class="tok-kw">for</span> (<span class="tok-kw">let</span> i = start; i &lt; <span class="tok-kw">this</span>.length; i++) <span class="tok-kw">if</span> (i <span class="tok-kw">in</span> <span class="tok-kw">this</span> &amp;&amp; <span class="tok-kw">this</span>[i] === value) <span class="tok-kw">return</span> i;   <span class="tok-cm">// strict equality: NaN never found</span>
+  <span class="tok-kw">return</span> -<span class="tok-num">1</span>;
+};
+Array.prototype.myFlatMap = <span class="tok-kw">function</span> (cb, thisArg) {
+  <span class="tok-kw">return</span> <span class="tok-kw">this</span>.myMap(cb, thisArg).reduce((acc, v) =&gt; acc.concat(v), []);   <span class="tok-cm">// flattens one level</span>
+};
+Array.prototype.myFill = <span class="tok-kw">function</span> (value, start = <span class="tok-num">0</span>, end = <span class="tok-kw">this</span>.length) {
+  <span class="tok-kw">const</span> len = <span class="tok-kw">this</span>.length;
+  <span class="tok-kw">let</span> s = start &lt; <span class="tok-num">0</span> ? Math.max(len + start, <span class="tok-num">0</span>) : Math.min(start, len);
+  <span class="tok-kw">const</span> e = end &lt; <span class="tok-num">0</span> ? Math.max(len + end, <span class="tok-num">0</span>) : Math.min(end, len);
+  <span class="tok-kw">for</span> (; s &lt; e; s++) <span class="tok-kw">this</span>[s] = value;
+  <span class="tok-kw">return</span> <span class="tok-kw">this</span>;
+};
+Array.prototype.myReduceRight = <span class="tok-kw">function</span> (cb, ...init) {
+  <span class="tok-kw">let</span> i = <span class="tok-kw">this</span>.length - <span class="tok-num">1</span>, acc;
+  <span class="tok-kw">if</span> (init.length) acc = init[<span class="tok-num">0</span>];
+  <span class="tok-kw">else</span> { <span class="tok-kw">while</span> (i &gt;= <span class="tok-num">0</span> &amp;&amp; !(i <span class="tok-kw">in</span> <span class="tok-kw">this</span>)) i--; <span class="tok-kw">if</span> (i &lt; <span class="tok-num">0</span>) <span class="tok-kw">throw</span> <span class="tok-kw">new</span> TypeError(<span class="tok-str">&#x27;Reduce of empty array with no initial value&#x27;</span>); acc = <span class="tok-kw">this</span>[i--]; }
+  <span class="tok-kw">for</span> (; i &gt;= <span class="tok-num">0</span>; i--) <span class="tok-kw">if</span> (i <span class="tok-kw">in</span> <span class="tok-kw">this</span>) acc = cb(acc, <span class="tok-kw">this</span>[i], i, <span class="tok-kw">this</span>);
+  <span class="tok-kw">return</span> acc;
+};
+Array.prototype.myAt = <span class="tok-kw">function</span> (index) {
+  <span class="tok-kw">const</span> i = Math.trunc(index) || <span class="tok-num">0</span>;
+  <span class="tok-kw">const</span> k = i &gt;= <span class="tok-num">0</span> ? i : <span class="tok-kw">this</span>.length + i;
+  <span class="tok-kw">return</span> k &gt;= <span class="tok-num">0</span> &amp;&amp; k &lt; <span class="tok-kw">this</span>.length ? <span class="tok-kw">this</span>[k] : <span class="tok-kw">undefined</span>;
+};
+Array.myFrom = <span class="tok-kw">function</span> (source, mapFn, thisArg) {
+  <span class="tok-kw">const</span> result = [];
+  <span class="tok-kw">if</span> (source != <span class="tok-kw">null</span> &amp;&amp; <span class="tok-kw">typeof</span> source[Symbol.iterator] === <span class="tok-str">&#x27;function&#x27;</span>) {
+    <span class="tok-kw">let</span> i = <span class="tok-num">0</span>;
+    <span class="tok-kw">for</span> (<span class="tok-kw">const</span> v <span class="tok-kw">of</span> source) result.push(mapFn ? mapFn.call(thisArg, v, i++) : v);
+  } <span class="tok-kw">else</span> {                                           <span class="tok-cm">// array-like: { length: 3 }</span>
+    <span class="tok-kw">const</span> len = Number(source?.length) || <span class="tok-num">0</span>;
+    <span class="tok-kw">for</span> (<span class="tok-kw">let</span> i = <span class="tok-num">0</span>; i &lt; len; i++) result.push(mapFn ? mapFn.call(thisArg, source[i], i) : source[i]);
+  }
+  <span class="tok-kw">return</span> result;
+};
+Array.myOf = (...items) =&gt; items;
+Array.myIsArray = (x) =&gt; Object.prototype.toString.call(x) === <span class="tok-str">&#x27;[object Array]&#x27;</span>;</code></pre></div>
+<h3 id="1319-string-methods">13.19 String methods<a class="heading-anchor" href="#1319-string-methods" aria-label="Link to section">#</a></h3>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code>String.prototype.myTrim = <span class="tok-kw">function</span> () { <span class="tok-kw">return</span> <span class="tok-kw">this</span>.replace(/^\s+|\s+$/g, <span class="tok-str">&#x27;&#x27;</span>); };
+String.prototype.myRepeat = <span class="tok-kw">function</span> (count) {
+  <span class="tok-kw">if</span> (count &lt; <span class="tok-num">0</span> || count === Infinity) <span class="tok-kw">throw</span> <span class="tok-kw">new</span> RangeError(<span class="tok-str">&#x27;Invalid count&#x27;</span>);
+  <span class="tok-kw">let</span> result = <span class="tok-str">&#x27;&#x27;</span>, str = String(<span class="tok-kw">this</span>);
+  count = Math.floor(count);
+  <span class="tok-kw">while</span> (count &gt; <span class="tok-num">0</span>) {                         <span class="tok-cm">// doubling: O(log n) concatenations</span>
+    <span class="tok-kw">if</span> (count &amp; <span class="tok-num">1</span>) result += str;
+    str += str; count &gt;&gt;= <span class="tok-num">1</span>;
+  }
+  <span class="tok-kw">return</span> result;
+};
+String.prototype.myPadStart = <span class="tok-kw">function</span> (targetLength, padString = <span class="tok-str">&#x27; &#x27;</span>) {
+  <span class="tok-kw">const</span> str = String(<span class="tok-kw">this</span>);
+  <span class="tok-kw">if</span> (targetLength &lt;= str.length || padString === <span class="tok-str">&#x27;&#x27;</span>) <span class="tok-kw">return</span> str;
+  <span class="tok-kw">const</span> needed = targetLength - str.length;
+  <span class="tok-kw">return</span> padString.myRepeat(Math.ceil(needed / padString.length)).slice(<span class="tok-num">0</span>, needed) + str;
+};
+String.prototype.myPadEnd = <span class="tok-kw">function</span> (targetLength, padString = <span class="tok-str">&#x27; &#x27;</span>) {
+  <span class="tok-kw">const</span> str = String(<span class="tok-kw">this</span>);
+  <span class="tok-kw">if</span> (targetLength &lt;= str.length || padString === <span class="tok-str">&#x27;&#x27;</span>) <span class="tok-kw">return</span> str;
+  <span class="tok-kw">const</span> needed = targetLength - str.length;
+  <span class="tok-kw">return</span> str + padString.myRepeat(Math.ceil(needed / padString.length)).slice(<span class="tok-num">0</span>, needed);
+};
+String.prototype.myStartsWith = <span class="tok-kw">function</span> (search, pos = <span class="tok-num">0</span>) { <span class="tok-kw">return</span> <span class="tok-kw">this</span>.slice(pos, pos + search.length) === search; };
+String.prototype.myEndsWith = <span class="tok-kw">function</span> (search, endPos = <span class="tok-kw">this</span>.length) { <span class="tok-kw">return</span> <span class="tok-kw">this</span>.slice(endPos - search.length, endPos) === search; };
+String.prototype.myIncludes = <span class="tok-kw">function</span> (search, pos = <span class="tok-num">0</span>) { <span class="tok-kw">return</span> <span class="tok-kw">this</span>.indexOf(search, pos) !== -<span class="tok-num">1</span>; };
+String.prototype.myReplaceAll = <span class="tok-kw">function</span> (search, replacement) {
+  <span class="tok-kw">if</span> (search <span class="tok-kw">instanceof</span> RegExp) {
+    <span class="tok-kw">if</span> (!search.global) <span class="tok-kw">throw</span> <span class="tok-kw">new</span> TypeError(<span class="tok-str">&#x27;replaceAll must be called with a global RegExp&#x27;</span>);
+    <span class="tok-kw">return</span> <span class="tok-kw">this</span>.replace(search, replacement);
+  }
+  <span class="tok-kw">return</span> <span class="tok-kw">this</span>.split(search).join(replacement);   <span class="tok-cm">// simple version (does not support $-patterns or function replacers)</span>
+};
+<span class="tok-str">&#x27;5&#x27;</span>.myPadStart(<span class="tok-num">3</span>, <span class="tok-str">&#x27;0&#x27;</span>);     <span class="tok-cm">// &#x27;005&#x27;</span>
+<span class="tok-str">&#x27;ab&#x27;</span>.myRepeat(<span class="tok-num">3</span>);           <span class="tok-cm">// &#x27;ababab&#x27;</span></code></pre></div>
+<h3 id="1320-object-methods">13.20 Object methods<a class="heading-anchor" href="#1320-object-methods" aria-label="Link to section">#</a></h3>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code>Object.myAssign = <span class="tok-kw">function</span> (target, ...sources) {
+  <span class="tok-kw">if</span> (target == <span class="tok-kw">null</span>) <span class="tok-kw">throw</span> <span class="tok-kw">new</span> TypeError(<span class="tok-str">&#x27;Cannot convert undefined or null to object&#x27;</span>);
+  <span class="tok-kw">const</span> to = Object(target);
+  <span class="tok-kw">for</span> (<span class="tok-kw">const</span> src <span class="tok-kw">of</span> sources) {
+    <span class="tok-kw">if</span> (src == <span class="tok-kw">null</span>) <span class="tok-kw">continue</span>;
+    <span class="tok-kw">for</span> (<span class="tok-kw">const</span> key <span class="tok-kw">of</span> Reflect.ownKeys(src)) {                       <span class="tok-cm">// string and symbol keys</span>
+      <span class="tok-kw">if</span> (Object.prototype.propertyIsEnumerable.call(src, key)) to[key] = src[key];   <span class="tok-cm">// own enumerable only</span>
+    }
+  }
+  <span class="tok-kw">return</span> to;
+};
+Object.myCreate = <span class="tok-kw">function</span> (proto, props) {
+  <span class="tok-kw">if</span> (proto !== <span class="tok-kw">null</span> &amp;&amp; <span class="tok-kw">typeof</span> proto !== <span class="tok-str">&#x27;object&#x27;</span> &amp;&amp; <span class="tok-kw">typeof</span> proto !== <span class="tok-str">&#x27;function&#x27;</span>) <span class="tok-kw">throw</span> <span class="tok-kw">new</span> TypeError(<span class="tok-str">&#x27;Prototype must be an object or null&#x27;</span>);
+  <span class="tok-kw">function</span> F() {}
+  F.prototype = proto;
+  <span class="tok-kw">const</span> obj = proto === <span class="tok-kw">null</span> ? Object.setPrototypeOf({}, <span class="tok-kw">null</span>) : <span class="tok-kw">new</span> F();
+  <span class="tok-kw">if</span> (props) Object.defineProperties(obj, props);
+  <span class="tok-kw">return</span> obj;
+};
+Object.myKeys = (o) =&gt; { <span class="tok-kw">const</span> keys = []; <span class="tok-kw">for</span> (<span class="tok-kw">const</span> k <span class="tok-kw">in</span> o) <span class="tok-kw">if</span> (Object.prototype.hasOwnProperty.call(o, k)) keys.push(k); <span class="tok-kw">return</span> keys; };
+Object.myValues = (o) =&gt; Object.myKeys(o).map(k =&gt; o[k]);
+Object.myEntries = (o) =&gt; Object.myKeys(o).map(k =&gt; [k, o[k]]);
+Object.myFromEntries = (iterable) =&gt; { <span class="tok-kw">const</span> o = {}; <span class="tok-kw">for</span> (<span class="tok-kw">const</span> [k, v] <span class="tok-kw">of</span> iterable) o[k] = v; <span class="tok-kw">return</span> o; };
+Object.myIs = (a, b) =&gt; {
+  <span class="tok-kw">if</span> (a === b) <span class="tok-kw">return</span> a !== <span class="tok-num">0</span> || <span class="tok-num">1</span> / a === <span class="tok-num">1</span> / b;     <span class="tok-cm">// distinguishes +0 and -0</span>
+  <span class="tok-kw">return</span> a !== a &amp;&amp; b !== b;                          <span class="tok-cm">// NaN is equal to NaN</span>
+};
+Object.myGroupBy = (items, fn) =&gt; {
+  <span class="tok-kw">const</span> out = Object.create(<span class="tok-kw">null</span>); <span class="tok-kw">let</span> i = <span class="tok-num">0</span>;
+  <span class="tok-kw">for</span> (<span class="tok-kw">const</span> item <span class="tok-kw">of</span> items) { <span class="tok-kw">const</span> k = fn(item, i++); (out[k] ||= []).push(item); }
+  <span class="tok-kw">return</span> out;
+};
+<span class="tok-kw">function</span> deepFreeze(obj, seen = <span class="tok-kw">new</span> WeakSet()) {
+  <span class="tok-kw">if</span> (obj === <span class="tok-kw">null</span> || <span class="tok-kw">typeof</span> obj !== <span class="tok-str">&#x27;object&#x27;</span> || seen.has(obj)) <span class="tok-kw">return</span> obj;
+  seen.add(obj);
+  <span class="tok-kw">for</span> (<span class="tok-kw">const</span> key <span class="tok-kw">of</span> Reflect.ownKeys(obj)) deepFreeze(obj[key], seen);
+  <span class="tok-kw">return</span> Object.freeze(obj);
+}</code></pre></div>
+<h3 id="1321-the-new-operator-instanceof-and-a-precise-typeof">13.21 The <code>new</code> operator, <code>instanceof</code>, and a precise <code>typeof</code><a class="heading-anchor" href="#1321-the-new-operator-instanceof-and-a-precise-typeof" aria-label="Link to section">#</a></h3>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">function</span> myNew(Constructor, ...args) {
+  <span class="tok-kw">const</span> obj = Object.create(Constructor.prototype);       <span class="tok-cm">// 1. new object linked to the prototype</span>
+  <span class="tok-kw">const</span> result = Constructor.apply(obj, args);             <span class="tok-cm">// 2. run constructor with this = obj</span>
+  <span class="tok-kw">return</span> result !== <span class="tok-kw">null</span> &amp;&amp; (<span class="tok-kw">typeof</span> result === <span class="tok-str">&#x27;object&#x27;</span> || <span class="tok-kw">typeof</span> result === <span class="tok-str">&#x27;function&#x27;</span>) ? result : obj;   <span class="tok-cm">// 3. object return wins</span>
+}
+
+<span class="tok-kw">function</span> myInstanceOf(obj, Constructor) {
+  <span class="tok-kw">if</span> (obj === <span class="tok-kw">null</span> || (<span class="tok-kw">typeof</span> obj !== <span class="tok-str">&#x27;object&#x27;</span> &amp;&amp; <span class="tok-kw">typeof</span> obj !== <span class="tok-str">&#x27;function&#x27;</span>)) <span class="tok-kw">return</span> <span class="tok-kw">false</span>;
+  <span class="tok-kw">let</span> proto = Object.getPrototypeOf(obj);
+  <span class="tok-kw">while</span> (proto) {
+    <span class="tok-kw">if</span> (proto === Constructor.prototype) <span class="tok-kw">return</span> <span class="tok-kw">true</span>;
+    proto = Object.getPrototypeOf(proto);
+  }
+  <span class="tok-kw">return</span> <span class="tok-kw">false</span>;
+}
+
+<span class="tok-kw">const</span> getType = (v) =&gt; Object.prototype.toString.call(v).slice(<span class="tok-num">8</span>, -<span class="tok-num">1</span>).toLowerCase();
+getType(<span class="tok-kw">null</span>);        <span class="tok-cm">// &#x27;null&#x27;</span>
+getType([]);          <span class="tok-cm">// &#x27;array&#x27;</span>
+getType(<span class="tok-kw">new</span> Date());  <span class="tok-cm">// &#x27;date&#x27;</span>
+getType(/x/);         <span class="tok-cm">// &#x27;regexp&#x27;</span></code></pre></div>
+<h3 id="1322-more-promise-utilities">13.22 More Promise utilities<a class="heading-anchor" href="#1322-more-promise-utilities" aria-label="Link to section">#</a></h3>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-cm">// Promise.prototype.finally: callback gets no value; original value/reason passes through (unless finally throws)</span>
+Promise.prototype.myFinally = <span class="tok-kw">function</span> (cb) {
+  <span class="tok-kw">return</span> <span class="tok-kw">this</span>.then(
+    (value) =&gt; Promise.resolve(cb()).then(() =&gt; value),
+    (reason) =&gt; Promise.resolve(cb()).then(() =&gt; { <span class="tok-kw">throw</span> reason; }),
+  );
+};
+
+<span class="tok-cm">// Promise.resolve / Promise.reject</span>
+Promise.myResolve = (v) =&gt; (v <span class="tok-kw">instanceof</span> Promise ? v : <span class="tok-kw">new</span> Promise(r =&gt; r(v)));   <span class="tok-cm">// returns the same promise if native</span>
+Promise.myReject = (reason) =&gt; <span class="tok-kw">new</span> Promise((_, reject) =&gt; reject(reason));
+
+<span class="tok-cm">// Promise.withResolvers (ES2024)</span>
+Promise.myWithResolvers = () =&gt; { <span class="tok-kw">let</span> resolve, reject; <span class="tok-kw">const</span> promise = <span class="tok-kw">new</span> Promise((res, rej) =&gt; { resolve = res; reject = rej; }); <span class="tok-kw">return</span> { promise, resolve, reject }; };
+
+<span class="tok-cm">// Run async tasks one after another (sequential)</span>
+<span class="tok-kw">async</span> <span class="tok-kw">function</span> runSequential(tasks) {          <span class="tok-cm">// tasks: array of () =&gt; Promise</span>
+  <span class="tok-kw">const</span> results = [];
+  <span class="tok-kw">for</span> (<span class="tok-kw">const</span> task <span class="tok-kw">of</span> tasks) results.push(<span class="tok-kw">await</span> task());
+  <span class="tok-kw">return</span> results;
+}
+<span class="tok-cm">// same with reduce</span>
+<span class="tok-kw">const</span> runSequentialReduce = (tasks) =&gt; tasks.reduce((p, task) =&gt; p.then(acc =&gt; task().then(r =&gt; [...acc, r])), Promise.resolve([]));
+
+<span class="tok-cm">// Cancellable promise (wrapper)</span>
+<span class="tok-kw">function</span> makeCancellable(promise) {
+  <span class="tok-kw">let</span> cancelled = <span class="tok-kw">false</span>;
+  <span class="tok-kw">const</span> wrapped = <span class="tok-kw">new</span> Promise((resolve, reject) =&gt; {
+    promise.then(v =&gt; (cancelled ? reject({ cancelled: <span class="tok-kw">true</span> }) : resolve(v)),
+                 e =&gt; (cancelled ? reject({ cancelled: <span class="tok-kw">true</span> }) : reject(e)));
+  });
+  <span class="tok-kw">return</span> { promise: wrapped, cancel() { cancelled = <span class="tok-kw">true</span>; } };
+}
+
+<span class="tok-cm">// Retry with a delay and a condition</span>
+<span class="tok-kw">async</span> <span class="tok-kw">function</span> retryWhen(fn, { retries = <span class="tok-num">3</span>, delay = <span class="tok-num">500</span>, shouldRetry = () =&gt; <span class="tok-kw">true</span> } = {}) {
+  <span class="tok-kw">let</span> lastErr;
+  <span class="tok-kw">for</span> (<span class="tok-kw">let</span> i = <span class="tok-num">0</span>; i &lt;= retries; i++) {
+    <span class="tok-kw">try</span> { <span class="tok-kw">return</span> <span class="tok-kw">await</span> fn(i); }
+    <span class="tok-kw">catch</span> (e) { lastErr = e; <span class="tok-kw">if</span> (i === retries || !shouldRetry(e)) <span class="tok-kw">break</span>; <span class="tok-kw">await</span> <span class="tok-kw">new</span> Promise(r =&gt; setTimeout(r, delay * <span class="tok-num">2</span> ** i)); }
+  }
+  <span class="tok-kw">throw</span> lastErr;
+}
+
+<span class="tok-cm">// Fetch with timeout and retry</span>
+<span class="tok-kw">async</span> <span class="tok-kw">function</span> fetchWithTimeout(url, { timeout = <span class="tok-num">5000</span>, ...opts } = {}) {
+  <span class="tok-kw">const</span> res = <span class="tok-kw">await</span> fetch(url, { ...opts, signal: AbortSignal.timeout(timeout) });
+  <span class="tok-kw">if</span> (!res.ok) <span class="tok-kw">throw</span> Object.assign(<span class="tok-kw">new</span> Error(<span class="tok-str">`HTTP ${res.status}`</span>), { status: res.status });
+  <span class="tok-kw">return</span> res.json();
+}
+<span class="tok-kw">const</span> getJson = (url) =&gt; retryWhen(() =&gt; fetchWithTimeout(url), { shouldRetry: e =&gt; !e.status || e.status &gt;= <span class="tok-num">500</span> });
+
+<span class="tok-cm">// Promise-based task queue with priority and concurrency is a common follow-up (see 6.7 for the concurrency limiter)</span></code></pre></div>
+<h3 id="1323-asyncawait-implemented-with-generators">13.23 async/await implemented with generators<a class="heading-anchor" href="#1323-asyncawait-implemented-with-generators" aria-label="Link to section">#</a></h3>
+<p>Shows how <code>await</code> works under the hood: a generator yields promises, and a runner resumes it with the resolved values.</p>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">function</span> asyncToGenerator(genFn) {
+  <span class="tok-kw">return</span> <span class="tok-kw">function</span> (...args) {
+    <span class="tok-kw">const</span> gen = genFn.apply(<span class="tok-kw">this</span>, args);
+    <span class="tok-kw">return</span> <span class="tok-kw">new</span> Promise((resolve, reject) =&gt; {
+      <span class="tok-kw">function</span> step(method, arg) {
+        <span class="tok-kw">let</span> result;
+        <span class="tok-kw">try</span> { result = gen[method](arg); } <span class="tok-kw">catch</span> (e) { <span class="tok-kw">return</span> reject(e); }
+        <span class="tok-kw">const</span> { value, done } = result;
+        <span class="tok-kw">if</span> (done) <span class="tok-kw">return</span> resolve(value);
+        Promise.resolve(value).then(v =&gt; step(<span class="tok-str">&#x27;next&#x27;</span>, v), e =&gt; step(<span class="tok-str">&#x27;throw&#x27;</span>, e));
+      }
+      step(<span class="tok-str">&#x27;next&#x27;</span>);
+    });
+  };
+}
+<span class="tok-kw">const</span> loadUser = asyncToGenerator(<span class="tok-kw">function</span>* (id) {
+  <span class="tok-kw">const</span> user = yield fetch(<span class="tok-str">`/api/users/${id}`</span>).then(r =&gt; r.json());      <span class="tok-cm">// like `await`</span>
+  <span class="tok-kw">const</span> posts = yield fetch(<span class="tok-str">`/api/users/${id}/posts`</span>).then(r =&gt; r.json());
+  <span class="tok-kw">return</span> { user, posts };
+});</code></pre></div>
+<h3 id="1324-jsonstringify-simplified">13.24 <code>JSON.stringify</code> (simplified)<a class="heading-anchor" href="#1324-jsonstringify-simplified" aria-label="Link to section">#</a></h3>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">function</span> stringify(value) {
+  <span class="tok-kw">if</span> (value === <span class="tok-kw">null</span>) <span class="tok-kw">return</span> <span class="tok-str">&#x27;null&#x27;</span>;
+  <span class="tok-kw">const</span> t = <span class="tok-kw">typeof</span> value;
+  <span class="tok-kw">if</span> (t === <span class="tok-str">&#x27;number&#x27;</span>) <span class="tok-kw">return</span> Number.isFinite(value) ? String(value) : <span class="tok-str">&#x27;null&#x27;</span>;   <span class="tok-cm">// NaN/Infinity → null</span>
+  <span class="tok-kw">if</span> (t === <span class="tok-str">&#x27;boolean&#x27;</span>) <span class="tok-kw">return</span> String(value);
+  <span class="tok-kw">if</span> (t === <span class="tok-str">&#x27;string&#x27;</span>) <span class="tok-kw">return</span> <span class="tok-str">&#x27;&quot;&#x27;</span> + value.replace(/[\\<span class="tok-str">&quot;\u0000-\u001f]/g, c =&gt; ({ &#x27;&quot;</span><span class="tok-str">&#x27;: &#x27;</span>\\<span class="tok-str">&quot;&#x27;, &#x27;\\&#x27;: &#x27;\\\\&#x27;, &#x27;\n&#x27;: &#x27;\\n&#x27;, &#x27;\r&#x27;: &#x27;\\r&#x27;, &#x27;\t&#x27;: &#x27;\\t&#x27; }[c] ?? &#x27;\\u&#x27; + c.charCodeAt(0).toString(16).padStart(4, &#x27;0&#x27;))) + &#x27;&quot;</span><span class="tok-str">&#x27;;
+  if (t === &#x27;</span><span class="tok-kw">undefined</span><span class="tok-str">&#x27; || t === &#x27;</span><span class="tok-kw">function</span><span class="tok-str">&#x27; || t === &#x27;</span>symbol<span class="tok-str">&#x27;) return undefined;
+  if (t === &#x27;</span>bigint<span class="tok-str">&#x27;) throw new TypeError(&#x27;</span>Do not know how to serialize a BigInt<span class="tok-str">&#x27;);
+  if (typeof value.toJSON === &#x27;</span><span class="tok-kw">function</span><span class="tok-str">&#x27;) return stringify(value.toJSON());      TOK1 
+  if (Array.isArray(value)) return &#x27;</span>[<span class="tok-str">&#x27; + value.map(v =&gt; stringify(v) ?? &#x27;</span><span class="tok-kw">null</span><span class="tok-str">&#x27;).join(&#x27;</span>,<span class="tok-str">&#x27;) + &#x27;</span>]<span class="tok-str">&#x27;;    TOK2 
+  const parts = [];
+  for (const key of Object.keys(value)) {
+    const v = stringify(value[key]);
+    if (v !== undefined) parts.push(stringify(key) + &#x27;</span>:<span class="tok-str">&#x27; + v);                   TOK3 
+  }
+  return &#x27;</span>{<span class="tok-str">&#x27; + parts.join(&#x27;</span>,<span class="tok-str">&#x27;) + &#x27;</span>}<span class="tok-str">&#x27;;
+}
+stringify({ a: 1, b: undefined, c: [undefined, () =&gt; 1], d: new Date(0), e: &#x27;</span>x&quot;y&#x27; });
+<span class="tok-cm">// &#x27;{&quot;a&quot;:1,&quot;c&quot;:[null,null],&quot;d&quot;:&quot;1970-01-01T00:00:00.000Z&quot;,&quot;e&quot;:&quot;x\&quot;y&quot;}&#x27;</span></code></pre></div>
+<p>(Real <code>JSON.stringify</code> also throws on circular references and supports <code>replacer</code> and <code>space</code> arguments.)</p>
+<h3 id="1325-timers">13.25 Timers<a class="heading-anchor" href="#1325-timers" aria-label="Link to section">#</a></h3>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-cm">// setTimeout implemented with requestAnimationFrame (browser)</span>
+<span class="tok-kw">function</span> rafTimeout(fn, ms) {
+  <span class="tok-kw">const</span> start = performance.now(); <span class="tok-kw">let</span> id;
+  <span class="tok-kw">const</span> loop = (now) =&gt; { <span class="tok-kw">if</span> (now - start &gt;= ms) fn(); <span class="tok-kw">else</span> id = requestAnimationFrame(loop); };
+  id = requestAnimationFrame(loop);
+  <span class="tok-kw">return</span> () =&gt; cancelAnimationFrame(id);
+}
+
+<span class="tok-cm">// clearAllTimeouts: track every timeout created through a wrapper</span>
+<span class="tok-kw">const</span> timeouts = <span class="tok-kw">new</span> Set();
+<span class="tok-kw">function</span> trackedSetTimeout(fn, ms, ...args) {
+  <span class="tok-kw">const</span> id = setTimeout(() =&gt; { timeouts.delete(id); fn(...args); }, ms);
+  timeouts.add(id);
+  <span class="tok-kw">return</span> id;
+}
+<span class="tok-kw">function</span> clearAllTimeouts() { timeouts.forEach(clearTimeout); timeouts.clear(); }
+
+<span class="tok-cm">// Countdown that does not drift (uses the target time, not counting ticks)</span>
+<span class="tok-kw">function</span> countdown(seconds, onTick, onDone) {
+  <span class="tok-kw">const</span> end = Date.now() + seconds * <span class="tok-num">1000</span>;
+  <span class="tok-kw">const</span> tick = () =&gt; {
+    <span class="tok-kw">const</span> left = Math.max(<span class="tok-num">0</span>, Math.ceil((end - Date.now()) / <span class="tok-num">1000</span>));
+    onTick(left);
+    <span class="tok-kw">if</span> (left === <span class="tok-num">0</span>) <span class="tok-kw">return</span> onDone();
+    setTimeout(tick, ((end - Date.now()) % <span class="tok-num">1000</span>) || <span class="tok-num">1000</span>);   <span class="tok-cm">// wait until the next whole second before `end`</span>
+  };
+  tick();
+}</code></pre></div>
+<h3 id="1326-lodash-style-utilities">13.26 Lodash-style utilities<a class="heading-anchor" href="#1326-lodash-style-utilities" aria-label="Link to section">#</a></h3>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">const</span> uniq = (arr) =&gt; [...<span class="tok-kw">new</span> Set(arr)];
+<span class="tok-kw">const</span> uniqBy = (arr, fn) =&gt; { <span class="tok-kw">const</span> seen = <span class="tok-kw">new</span> Set(); <span class="tok-kw">return</span> arr.filter(x =&gt; { <span class="tok-kw">const</span> k = fn(x); <span class="tok-kw">return</span> seen.has(k) ? <span class="tok-kw">false</span> : (seen.add(k), <span class="tok-kw">true</span>); }); };
+<span class="tok-kw">const</span> intersection = (a, b) =&gt; { <span class="tok-kw">const</span> s = <span class="tok-kw">new</span> Set(b); <span class="tok-kw">return</span> uniq(a.filter(x =&gt; s.has(x))); };
+<span class="tok-kw">const</span> difference = (a, b) =&gt; { <span class="tok-kw">const</span> s = <span class="tok-kw">new</span> Set(b); <span class="tok-kw">return</span> a.filter(x =&gt; !s.has(x)); };
+<span class="tok-kw">const</span> zip = (...arrays) =&gt; Array.<span class="tok-kw">from</span>({ length: Math.max(...arrays.map(a =&gt; a.length)) }, (_, i) =&gt; arrays.map(a =&gt; a[i]));
+<span class="tok-kw">const</span> range = (start, end, step = <span class="tok-num">1</span>) =&gt; Array.<span class="tok-kw">from</span>({ length: Math.max(Math.ceil((end - start) / step), <span class="tok-num">0</span>) }, (_, i) =&gt; start + i * step);
+<span class="tok-kw">const</span> pick = (obj, keys) =&gt; Object.fromEntries(keys.filter(k =&gt; k <span class="tok-kw">in</span> obj).map(k =&gt; [k, obj[k]]));
+<span class="tok-kw">const</span> omit = (obj, keys) =&gt; Object.fromEntries(Object.entries(obj).filter(([k]) =&gt; !keys.includes(k)));
+<span class="tok-kw">const</span> isEmpty = (v) =&gt; v == <span class="tok-kw">null</span> || (<span class="tok-kw">typeof</span> v === <span class="tok-str">&#x27;object&#x27;</span> &amp;&amp; (v <span class="tok-kw">instanceof</span> Map || v <span class="tok-kw">instanceof</span> Set ? v.size === <span class="tok-num">0</span> : Object.keys(v).length === <span class="tok-num">0</span>)) || (<span class="tok-kw">typeof</span> v === <span class="tok-str">&#x27;string&#x27;</span> &amp;&amp; v.length === <span class="tok-num">0</span>);
+<span class="tok-kw">const</span> partial = (fn, ...preset) =&gt; (...later) =&gt; fn(...preset, ...later);
+<span class="tok-kw">const</span> shuffle = (arr) =&gt; {                       <span class="tok-cm">// Fisher-Yates: unbiased, O(n)</span>
+  <span class="tok-kw">const</span> a = [...arr];
+  <span class="tok-kw">for</span> (<span class="tok-kw">let</span> i = a.length - <span class="tok-num">1</span>; i &gt; <span class="tok-num">0</span>; i--) { <span class="tok-kw">const</span> j = Math.floor(Math.random() * (i + <span class="tok-num">1</span>)); [a[i], a[j]] = [a[j], a[i]]; }
+  <span class="tok-kw">return</span> a;
+};
+<span class="tok-kw">function</span> set(obj, path, value) {                 <span class="tok-cm">// set(obj, &#x27;a.b[0].c&#x27;, 1)</span>
+  <span class="tok-kw">const</span> keys = Array.isArray(path) ? path : path.replace(/\[(\w+)\]/g, <span class="tok-str">&#x27;.$1&#x27;</span>).split(<span class="tok-str">&#x27;.&#x27;</span>).filter(Boolean);
+  <span class="tok-kw">let</span> cur = obj;
+  keys.forEach((k, i) =&gt; {
+    <span class="tok-kw">if</span> (i === keys.length - <span class="tok-num">1</span>) { cur[k] = value; <span class="tok-kw">return</span>; }
+    <span class="tok-kw">if</span> (cur[k] == <span class="tok-kw">null</span> || <span class="tok-kw">typeof</span> cur[k] !== <span class="tok-str">&#x27;object&#x27;</span>) cur[k] = /^\d+$/.test(keys[i + <span class="tok-num">1</span>]) ? [] : {};
+    cur = cur[k];
+  });
+  <span class="tok-kw">return</span> obj;
+}
+<span class="tok-kw">const</span> pipeAsync = (...fns) =&gt; (x) =&gt; fns.reduce((p, f) =&gt; p.then(f), Promise.resolve(x));
+<span class="tok-kw">const</span> countBy = (arr, fn) =&gt; arr.reduce((acc, x) =&gt; { <span class="tok-kw">const</span> k = fn(x); acc[k] = (acc[k] || <span class="tok-num">0</span>) + <span class="tok-num">1</span>; <span class="tok-kw">return</span> acc; }, {});
+<span class="tok-kw">const</span> sumBy = (arr, fn) =&gt; arr.reduce((s, x) =&gt; s + fn(x), <span class="tok-num">0</span>);</code></pre></div>
+<h3 id="1327-sorting-and-searching-asked-with-implement-arrayprototypesort">13.27 Sorting and searching (asked with &quot;implement Array.prototype.sort&quot;)<a class="heading-anchor" href="#1327-sorting-and-searching-asked-with-implement-arrayprototypesort" aria-label="Link to section">#</a></h3>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code>Array.prototype.mySort = <span class="tok-kw">function</span> (compare = (a, b) =&gt; (String(a) &lt; String(b) ? -<span class="tok-num">1</span> : String(a) &gt; String(b) ? <span class="tok-num">1</span> : <span class="tok-num">0</span>)) {
+  <span class="tok-kw">const</span> merge = (left, right) =&gt; {
+    <span class="tok-kw">const</span> out = []; <span class="tok-kw">let</span> i = <span class="tok-num">0</span>, j = <span class="tok-num">0</span>;
+    <span class="tok-kw">while</span> (i &lt; left.length &amp;&amp; j &lt; right.length) out.push(compare(left[i], right[j]) &lt;= <span class="tok-num">0</span> ? left[i++] : right[j++]);   <span class="tok-cm">// stable</span>
+    <span class="tok-kw">return</span> out.concat(left.slice(i), right.slice(j));
+  };
+  <span class="tok-kw">const</span> sort = (arr) =&gt; {
+    <span class="tok-kw">if</span> (arr.length &lt;= <span class="tok-num">1</span>) <span class="tok-kw">return</span> arr;
+    <span class="tok-kw">const</span> mid = arr.length &gt;&gt; <span class="tok-num">1</span>;
+    <span class="tok-kw">return</span> merge(sort(arr.slice(<span class="tok-num">0</span>, mid)), sort(arr.slice(mid)));
+  };
+  <span class="tok-kw">const</span> sorted = sort([...<span class="tok-kw">this</span>]);
+  sorted.forEach((v, i) =&gt; { <span class="tok-kw">this</span>[i] = v; });   <span class="tok-cm">// in place, like the real sort</span>
+  <span class="tok-kw">return</span> <span class="tok-kw">this</span>;
+};
+[<span class="tok-num">10</span>, <span class="tok-num">1</span>, <span class="tok-num">5</span>].mySort();                 <span class="tok-cm">// [1, 10, 5] (string comparison, like default sort)</span>
+[<span class="tok-num">10</span>, <span class="tok-num">1</span>, <span class="tok-num">5</span>].mySort((a, b) =&gt; a - b);  <span class="tok-cm">// [1, 5, 10]</span>
+
+<span class="tok-kw">function</span> binarySearch(sorted, target) {
+  <span class="tok-kw">let</span> lo = <span class="tok-num">0</span>, hi = sorted.length - <span class="tok-num">1</span>;
+  <span class="tok-kw">while</span> (lo &lt;= hi) {
+    <span class="tok-kw">const</span> mid = (lo + hi) &gt;&gt; <span class="tok-num">1</span>;
+    <span class="tok-kw">if</span> (sorted[mid] === target) <span class="tok-kw">return</span> mid;
+    sorted[mid] &lt; target ? (lo = mid + <span class="tok-num">1</span>) : (hi = mid - <span class="tok-num">1</span>);
+  }
+  <span class="tok-kw">return</span> -<span class="tok-num">1</span>;
+}</code></pre></div>
+<h3 id="1328-dom-polyfills-and-helpers">13.28 DOM polyfills and helpers<a class="heading-anchor" href="#1328-dom-polyfills-and-helpers" aria-label="Link to section">#</a></h3>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-cm">// getElementsByClassName-like traversal (returns elements having ALL classes)</span>
+<span class="tok-kw">function</span> getByClassName(root, className) {
+  <span class="tok-kw">const</span> wanted = className.trim().split(/\s+/);
+  <span class="tok-kw">const</span> out = [];
+  (<span class="tok-kw">function</span> walk(node) {
+    <span class="tok-kw">for</span> (<span class="tok-kw">const</span> child <span class="tok-kw">of</span> node.children) {
+      <span class="tok-kw">if</span> (wanted.every(c =&gt; child.classList.contains(c))) out.push(child);
+      walk(child);
+    }
+  })(root);
+  <span class="tok-kw">return</span> out;
+}
+
+<span class="tok-cm">// closest() polyfill</span>
+<span class="tok-kw">function</span> closest(el, selector) {
+  <span class="tok-kw">while</span> (el &amp;&amp; el.nodeType === <span class="tok-num">1</span>) { <span class="tok-kw">if</span> (el.matches(selector)) <span class="tok-kw">return</span> el; el = el.parentElement; }
+  <span class="tok-kw">return</span> <span class="tok-kw">null</span>;
+}
+
+<span class="tok-cm">// Event delegation helper</span>
+<span class="tok-kw">function</span> delegate(root, eventType, selector, handler) {
+  <span class="tok-kw">const</span> listener = (e) =&gt; { <span class="tok-kw">const</span> target = e.target.closest(selector); <span class="tok-kw">if</span> (target &amp;&amp; root.contains(target)) handler.call(target, e, target); };
+  root.addEventListener(eventType, listener);
+  <span class="tok-kw">return</span> () =&gt; root.removeEventListener(eventType, listener);
+}
+
+<span class="tok-cm">// Tiny virtual DOM: createElement + render (asked to show how JSX works)</span>
+<span class="tok-kw">const</span> h = (<span class="tok-kw">type</span>, props, ...children) =&gt; ({ <span class="tok-kw">type</span>, props: props || {}, children: children.flat() });
+<span class="tok-kw">function</span> render(vnode) {
+  <span class="tok-kw">if</span> (<span class="tok-kw">typeof</span> vnode === <span class="tok-str">&#x27;string&#x27;</span> || <span class="tok-kw">typeof</span> vnode === <span class="tok-str">&#x27;number&#x27;</span>) <span class="tok-kw">return</span> document.createTextNode(String(vnode));
+  <span class="tok-kw">const</span> el = document.createElement(vnode.<span class="tok-kw">type</span>);
+  <span class="tok-kw">for</span> (<span class="tok-kw">const</span> [k, v] <span class="tok-kw">of</span> Object.entries(vnode.props)) {
+    <span class="tok-kw">if</span> (k.startsWith(<span class="tok-str">&#x27;on&#x27;</span>) &amp;&amp; <span class="tok-kw">typeof</span> v === <span class="tok-str">&#x27;function&#x27;</span>) el.addEventListener(k.slice(<span class="tok-num">2</span>).toLowerCase(), v);
+    <span class="tok-kw">else</span> <span class="tok-kw">if</span> (k === <span class="tok-str">&#x27;className&#x27;</span>) el.className = v;
+    <span class="tok-kw">else</span> el.setAttribute(k, v);
+  }
+  vnode.children.forEach(c =&gt; el.appendChild(render(c)));
+  <span class="tok-kw">return</span> el;
+}
+document.body.appendChild(render(h(<span class="tok-str">&#x27;ul&#x27;</span>, { className: <span class="tok-str">&#x27;list&#x27;</span> }, h(<span class="tok-str">&#x27;li&#x27;</span>, <span class="tok-kw">null</span>, <span class="tok-str">&#x27;One&#x27;</span>), h(<span class="tok-str">&#x27;li&#x27;</span>, { onClick: () =&gt; alert(<span class="tok-str">&#x27;2&#x27;</span>) }, <span class="tok-str">&#x27;Two&#x27;</span>))));</code></pre></div>
+<h3 id="1329-storage-and-caching-helpers">13.29 Storage and caching helpers<a class="heading-anchor" href="#1329-storage-and-caching-helpers" aria-label="Link to section">#</a></h3>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-cm">// localStorage with expiry</span>
+<span class="tok-kw">const</span> storage = {
+  set(key, value, ttlMs) { localStorage.setItem(key, JSON.stringify({ value, expires: ttlMs ? Date.now() + ttlMs : <span class="tok-kw">null</span> })); },
+  get(key) {
+    <span class="tok-kw">const</span> raw = localStorage.getItem(key);
+    <span class="tok-kw">if</span> (!raw) <span class="tok-kw">return</span> <span class="tok-kw">null</span>;
+    <span class="tok-kw">try</span> {
+      <span class="tok-kw">const</span> { value, expires } = JSON.parse(raw);
+      <span class="tok-kw">if</span> (expires &amp;&amp; Date.now() &gt; expires) { localStorage.removeItem(key); <span class="tok-kw">return</span> <span class="tok-kw">null</span>; }
+      <span class="tok-kw">return</span> value;
+    } <span class="tok-kw">catch</span> { <span class="tok-kw">return</span> <span class="tok-kw">null</span>; }
+  },
+};
+
+<span class="tok-cm">// Memoize async function with in-flight dedupe and TTL</span>
+<span class="tok-kw">function</span> memoizeAsync(fn, ttlMs = 60_000) {
+  <span class="tok-kw">const</span> cache = <span class="tok-kw">new</span> Map();                               <span class="tok-cm">// key → { promise, expires }</span>
+  <span class="tok-kw">return</span> (...args) =&gt; {
+    <span class="tok-kw">const</span> key = JSON.stringify(args);
+    <span class="tok-kw">const</span> hit = cache.get(key);
+    <span class="tok-kw">if</span> (hit &amp;&amp; hit.expires &gt; Date.now()) <span class="tok-kw">return</span> hit.promise;
+    <span class="tok-kw">const</span> promise = fn(...args).<span class="tok-kw">catch</span>(e =&gt; { cache.delete(key); <span class="tok-kw">throw</span> e; });   <span class="tok-cm">// do not cache failures</span>
+    cache.set(key, { promise, expires: Date.now() + ttlMs });
+    <span class="tok-kw">return</span> promise;
+  };
+}</code></pre></div>
+<h3 id="1330-polyfill-checklist-practice-each-from-memory">13.30 Polyfill checklist (practice each from memory)<a class="heading-anchor" href="#1330-polyfill-checklist-practice-each-from-memory" aria-label="Link to section">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>Category</th><th>Implement</th></tr></thead><tbody><tr><td>Function</td><td><code>call</code>, <code>apply</code>, <code>bind</code>, <code>debounce</code>, <code>throttle</code>, <code>once</code>, <code>memoize</code>, <code>curry</code>, <code>compose</code>/<code>pipe</code>, <code>partial</code></td></tr><tr><td>Array</td><td><code>map</code>, <code>filter</code>, <code>reduce</code>, <code>reduceRight</code>, <code>forEach</code>, <code>find</code>, <code>findIndex</code>, <code>findLast</code>, <code>some</code>, <code>every</code>, <code>includes</code>, <code>indexOf</code>, <code>flat</code>, <code>flatMap</code>, <code>fill</code>, <code>at</code>, <code>Array.from</code>, <code>Array.of</code>, <code>Array.isArray</code>, <code>sort</code></td></tr><tr><td>Object</td><td><code>Object.assign</code>, <code>Object.create</code>, <code>keys</code>/<code>values</code>/<code>entries</code>, <code>fromEntries</code>, <code>Object.is</code>, <code>Object.groupBy</code>, deep freeze, deep clone, deep equal, flatten object, <code>get</code>, <code>set</code></td></tr><tr><td>String</td><td><code>trim</code>, <code>repeat</code>, <code>padStart</code>, <code>padEnd</code>, <code>startsWith</code>, <code>endsWith</code>, <code>includes</code>, <code>replaceAll</code>, template engine</td></tr><tr><td>Promise</td><td><code>Promise</code> class, <code>then</code>/<code>catch</code>/<code>finally</code>, <code>resolve</code>, <code>reject</code>, <code>all</code>, <code>allSettled</code>, <code>race</code>, <code>any</code>, <code>withResolvers</code>, promisify, sequential runner, concurrency limiter, retry, timeout, cancellable</td></tr><tr><td>Operators</td><td><code>new</code>, <code>instanceof</code>, precise <code>typeof</code></td></tr><tr><td>Async</td><td>async/await via generators</td></tr><tr><td>JSON</td><td><code>JSON.stringify</code> (simplified)</td></tr><tr><td>Timers</td><td><code>setInterval</code> via <code>setTimeout</code>, <code>setTimeout</code> via rAF, <code>clearAllTimeouts</code>, countdown, <code>sleep</code></td></tr><tr><td>Patterns</td><td>Event emitter, LRU cache, localStorage with expiry, async memoize</td></tr><tr><td>DOM</td><td><code>getElementsByClassName</code>, <code>closest</code>, event delegation, virtual DOM render</td></tr><tr><td>Utilities</td><td><code>classNames</code>, <code>chunk</code>, <code>groupBy</code>, <code>uniq</code>, <code>intersection</code>, <code>difference</code>, <code>zip</code>, <code>range</code>, <code>pick</code>, <code>omit</code>, <code>isEmpty</code>, <code>shuffle</code>, binary search</td></tr></tbody></table></div>
+<hr>
+          <footer class="chapter-footer">
+            <div class="complete-row"><span>Finished revising this chapter? Track your progress across the guide.</span><button class="complete-btn" id="complete-chapter-btn" type="button">○ Mark chapter complete</button></div>
+            <div class="prev-next"><a class="pn-card prev" href="12-typescript-for-react.html"><span class="pn-label">← Previous</span><span class="pn-title">12. TypeScript for React</span></a><a class="pn-card next" href="14-js-output-questions.html"><span class="pn-label">Next →</span><span class="pn-title">14. JS output questions</span></a></div>
+          </footer>
+        </article><aside class="toc" aria-label="On this page"><div class="toc-title">On this page</div><a href="#131-arrayprototypemap-filter-reduce" class="">13.1 Array.prototype.map, filter, reduce</a>
+<a href="#132-functionprototypebind" class="">13.2 Function.prototype.bind</a>
+<a href="#133-debounce-with-leadingtrailing-and-cancel" class="">13.3 Debounce (with leading/trailing and cancel)</a>
+<a href="#134-throttle" class="">13.4 Throttle</a>
+<a href="#135-promiseall-allsettled-race-any" class="">13.5 Promise.all, allSettled, race, any</a>
+<a href="#136-a-minimal-promise-implementation-shows-deep-understanding" class="">13.6 A minimal Promise implementation (shows deep understanding)</a>
+<a href="#137-promisify" class="">13.7 Promisify</a>
+<a href="#138-deep-clone-handles-cycles-date-map-set" class="">13.8 Deep clone (handles cycles, Date, Map, Set)</a>
+<a href="#139-deep-equal" class="">13.9 Deep equal</a>
+<a href="#1310-flatten-array-with-depth-and-flatten-object" class="">13.10 Flatten array (with depth) and flatten object</a>
+<a href="#1311-getobj-ab0c-default-lodashget" class="">13.11 get(obj, &#x27;a.b[0].c&#x27;, default) (lodash.get)</a>
+<a href="#1312-event-emitter-pubsub" class="">13.12 Event emitter (pub/sub)</a>
+<a href="#1313-setinterval-using-settimeout-no-drift-pile-up-and-sleep" class="">13.13 setInterval using setTimeout (no drift pile-up) and sleep</a>
+<a href="#1314-lru-cache-with-map" class="">13.14 LRU cache with Map</a>
+<a href="#1315-classnames-utility-and-string-template" class="">13.15 classNames utility and string template</a>
+<a href="#1316-implement-arrayprototypegroupby-like-and-chunk" class="">13.16 Implement Array.prototype.groupBy-like and chunk</a>
+<a href="#1317-functionprototypecall-and-apply" class="">13.17 Function.prototype.call and apply</a>
+<a href="#1318-more-array-methods" class="">13.18 More array methods</a>
+<a href="#1319-string-methods" class="">13.19 String methods</a>
+<a href="#1320-object-methods" class="">13.20 Object methods</a>
+<a href="#1321-the-new-operator-instanceof-and-a-precise-typeof" class="">13.21 The new operator, instanceof, and a precise typeof</a>
+<a href="#1322-more-promise-utilities" class="">13.22 More Promise utilities</a>
+<a href="#1323-asyncawait-implemented-with-generators" class="">13.23 async/await implemented with generators</a>
+<a href="#1324-jsonstringify-simplified" class="">13.24 JSON.stringify (simplified)</a>
+<a href="#1325-timers" class="">13.25 Timers</a>
+<a href="#1326-lodash-style-utilities" class="">13.26 Lodash-style utilities</a>
+<a href="#1327-sorting-and-searching-asked-with-implement-arrayprototypesort" class="">13.27 Sorting and searching (asked with &quot;implement Array.prototype.sort&quot;)</a>
+<a href="#1328-dom-polyfills-and-helpers" class="">13.28 DOM polyfills and helpers</a>
+<a href="#1329-storage-and-caching-helpers" class="">13.29 Storage and caching helpers</a>
+<a href="#1330-polyfill-checklist-practice-each-from-memory" class="">13.30 Polyfill checklist (practice each from memory)</a></aside></main>
+  </div>
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/nav.js"></script>
+  <script src="../assets/diagrams.js"></script>
+</body>
+</html>

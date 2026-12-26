@@ -10,6 +10,7 @@ const navLinks = [
   { label: 'Experience', href: '#experience' },
   // { label: 'Projects', href: '#projects' },
   { label: 'Education', href: '#education' },
+  { label: 'Guides', href: '/study-guides/index.html' },
   { label: 'Contact', href: '#contact' },
 ];
 
@@ -39,15 +40,17 @@ const Header = () => {
 
         {/* Desktop nav */}
         <nav className="hidden md:flex items-center gap-5">
-          {navLinks.map((link) => (
-            <a
-              key={link.href}
-              href={link.href}
-              className="relative text-sm text-gray-300 hover:text-white transition-colors"
-            >
-              {link.label}
-            </a>
-          ))}
+          {navLinks
+            .filter((link) => link.href !== '#contact')
+            .map((link) => (
+              <a
+                key={link.href}
+                href={link.href}
+                className="relative text-sm text-gray-300 hover:text-white transition-colors"
+              >
+                {link.label}
+              </a>
+            ))}
           <a
             href="#contact"
             className="ml-1 px-3.5 py-1.5 rounded-full bg-white text-black text-sm font-medium hover:bg-accent-soft transition-colors"

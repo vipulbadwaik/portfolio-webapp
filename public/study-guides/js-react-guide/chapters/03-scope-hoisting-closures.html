@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>3. Scope, hoisting &amp; closures — JavaScript &amp; React Guide</title>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <script>
+    (function(){
+      var t = localStorage.getItem('js-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+</head>
+<body data-chapter="03-scope-hoisting-closures">
+  <div class="reading-progress" id="reading-progress"></div>
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Toggle menu">☰</button>
+    <a class="topbar-brand" href="../index.html">
+      <span class="brand-badge">JS</span>
+      <span>JavaScript &amp; React · SDE-2</span>
+    </a>
+    <div class="topbar-spacer"></div>
+    <button class="search-trigger js-open-search" type="button" aria-label="Search chapters and diagrams">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Search chapters &amp; diagrams...</span>
+      <kbd>/</kbd>
+    </button>
+    <button class="icon-btn" id="theme-toggle" type="button">🌙 Dark</button>
+  </header>
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+  <div class="shell">
+    <nav class="sidebar" id="sidebar" aria-label="Chapters"></nav>
+    <main class="main">
+        <article class="article">
+          <div class="chapter-meta"><span class="pill">Chapter 3 of 31</span><span class="pill pill-muted">JavaScript Core</span><span class="pill pill-muted">⏱ 3 min read</span></div>
+          <h1>3. Scope, hoisting, closures</h1>
+          <h3 id="31-scope">3.1 Scope<a class="heading-anchor" href="#31-scope" aria-label="Link to section">#</a></h3>
+<ul>
+<li><strong>Global scope</strong>, <strong>function scope</strong> (<code>var</code>, function parameters), <strong>block scope</strong> (<code>let</code>, <code>const</code>, <code>class</code> inside <code>{}</code>).
+</li>
+<li><strong>Lexical scope:</strong> a function can access variables from where it was <strong>written</strong>, not where it is called.
+</li>
+<li><strong>Scope chain:</strong> lookup goes outward (inner → outer → global) until found, otherwise <code>ReferenceError</code>.
+</li></ul>
+<h3 id="32-hoisting">3.2 Hoisting<a class="heading-anchor" href="#32-hoisting" aria-label="Link to section">#</a></h3>
+<p>Declarations are processed before code runs.</p>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code>console.log(a);   <span class="tok-cm">// undefined (var hoisted and initialized)</span>
+<span class="tok-kw">var</span> a = <span class="tok-num">1</span>;
+
+console.log(b);   <span class="tok-cm">// ReferenceError: Cannot access &#x27;b&#x27; before initialization (TDZ)</span>
+<span class="tok-kw">let</span> b = <span class="tok-num">2</span>;
+
+greet();          <span class="tok-cm">// works: function declarations are hoisted with their body</span>
+<span class="tok-kw">function</span> greet() { console.log(<span class="tok-str">&#x27;hi&#x27;</span>); }
+
+sayHi();          <span class="tok-cm">// TypeError: sayHi is not a function (var hoisted as undefined)</span>
+<span class="tok-kw">var</span> sayHi = <span class="tok-kw">function</span> () {};</code></pre></div>
+<p><strong>Temporal Dead Zone (TDZ):</strong> the time between entering a block and the <code>let</code>/<code>const</code> declaration line, during which the variable exists but cannot be accessed.</p>
+<h3 id="33-closures-most-important-concept">3.3 Closures (most important concept)<a class="heading-anchor" href="#33-closures-most-important-concept" aria-label="Link to section">#</a></h3>
+<p>A <strong>closure</strong> is a function together with the variables from its outer scope that it remembers, even after the outer function has finished.</p>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">function</span> makeCounter() {
+  <span class="tok-kw">let</span> count = <span class="tok-num">0</span>;                         <span class="tok-cm">// private variable</span>
+  <span class="tok-kw">return</span> {
+    increment: () =&gt; ++count,
+    get: () =&gt; count,
+  };
+}
+<span class="tok-kw">const</span> c = makeCounter();
+c.increment(); c.increment();
+console.log(c.get());   <span class="tok-cm">// 2; `count` is not accessible directly from outside</span></code></pre></div>
+<p><strong>Why closures matter (real uses)</strong></p>
+<div class="table-wrap"><table><thead><tr><th>Use</th><th>Example</th></tr></thead><tbody><tr><td>Data privacy / module pattern</td><td><code>makeCounter</code>, API clients holding config</td></tr><tr><td>Function factories</td><td><code>const multiply = x =&gt; y =&gt; x * y; const double = multiply(2);</code></td></tr><tr><td>Callbacks and event handlers</td><td>Handler remembers the item ID it was created for</td></tr><tr><td>Debounce/throttle/memoize</td><td>They keep timers/caches in closure variables</td></tr><tr><td>React hooks</td><td>Every render&#x27;s handlers close over that render&#x27;s props and state</td></tr><tr><td>Partial application, currying</td><td><code>curry(fn)</code></td></tr></tbody></table></div>
+<p><strong>Classic loop bug</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">for</span> (<span class="tok-kw">var</span> i = <span class="tok-num">0</span>; i &lt; <span class="tok-num">3</span>; i++) setTimeout(() =&gt; console.log(i), <span class="tok-num">0</span>);   <span class="tok-cm">// 3 3 3 (one shared `i`)</span>
+<span class="tok-kw">for</span> (<span class="tok-kw">let</span> i = <span class="tok-num">0</span>; i &lt; <span class="tok-num">3</span>; i++) setTimeout(() =&gt; console.log(i), <span class="tok-num">0</span>);   <span class="tok-cm">// 0 1 2 (new `i` per iteration)</span>
+<span class="tok-cm">// Pre-ES6 fix: IIFE creates a new scope per iteration</span>
+<span class="tok-kw">for</span> (<span class="tok-kw">var</span> i = <span class="tok-num">0</span>; i &lt; <span class="tok-num">3</span>; i++) ((j) =&gt; setTimeout(() =&gt; console.log(j), <span class="tok-num">0</span>))(i);</code></pre></div>
+<p><strong>Closures and memory:</strong> a closure keeps its outer variables alive. A long-lived event listener that closes over a large array keeps that array in memory until the listener is removed (common leak).</p>
+<p><strong>Stale closures in React:</strong> a callback created in one render keeps that render&#x27;s state. If it runs later (interval, subscription), it sees old values unless you use functional updates or refs (section 16.2).</p>
+<h3 id="34-iife-immediately-invoked-function-expression">3.4 IIFE (Immediately Invoked Function Expression)<a class="heading-anchor" href="#34-iife-immediately-invoked-function-expression" aria-label="Link to section">#</a></h3>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">const</span> config = (() =&gt; { <span class="tok-kw">const</span> secret = load(); <span class="tok-kw">return</span> { get: () =&gt; secret }; })();</code></pre></div>
+<p>Used before ES modules to create private scope; now mostly replaced by modules.</p>
+<h3 id="35-scope-and-closure-interview-questions">3.5 Scope and closure interview questions<a class="heading-anchor" href="#35-scope-and-closure-interview-questions" aria-label="Link to section">#</a></h3>
+<p><strong>Q1. What is a closure? Give a practical example.</strong> A function that remembers variables from its lexical scope. Example: a <code>debounce</code> function keeps the timer ID in a closure between calls.</p>
+<p><strong>Q2. What is hoisting and the TDZ?</strong> Declarations are registered before execution; <code>var</code> is initialized to <code>undefined</code>, function declarations get their body, <code>let</code>/<code>const</code> are uninitialized until their line (TDZ), so early access throws.</p>
+<p><strong>Q3. Why does <code>for (var i...)</code> with <code>setTimeout</code> print the same number?</strong> <code>var</code> creates one function-scoped <code>i</code> shared by all callbacks; by the time they run, the loop finished. <code>let</code> creates a new binding per iteration.</p>
+<p><strong>Q4. Can closures cause memory leaks?</strong> Yes, if a long-lived function (listener, timer, cache) holds references to large objects or DOM nodes that are no longer needed.</p>
+<hr>
+          <footer class="chapter-footer">
+            <div class="complete-row"><span>Finished revising this chapter? Track your progress across the guide.</span><button class="complete-btn" id="complete-chapter-btn" type="button">○ Mark chapter complete</button></div>
+            <div class="prev-next"><a class="pn-card prev" href="02-javascript-fundamentals.html"><span class="pn-label">← Previous</span><span class="pn-title">2. JavaScript fundamentals</span></a><a class="pn-card next" href="04-this-prototypes-classes.html"><span class="pn-label">Next →</span><span class="pn-title">4. this, prototypes &amp; classes</span></a></div>
+          </footer>
+        </article><aside class="toc" aria-label="On this page"><div class="toc-title">On this page</div><a href="#31-scope" class="">3.1 Scope</a>
+<a href="#32-hoisting" class="">3.2 Hoisting</a>
+<a href="#33-closures-most-important-concept" class="">3.3 Closures (most important concept)</a>
+<a href="#34-iife-immediately-invoked-function-expression" class="">3.4 IIFE (Immediately Invoked Function Expression)</a>
+<a href="#35-scope-and-closure-interview-questions" class="">3.5 Scope and closure interview questions</a></aside></main>
+  </div>
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/nav.js"></script>
+  <script src="../assets/diagrams.js"></script>
+</body>
+</html>

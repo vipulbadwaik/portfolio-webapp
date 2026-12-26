@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>3. How the browser works — Frontend System Design Guide</title>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <script>
+    (function(){
+      var t = localStorage.getItem('fe-sd-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+</head>
+<body data-chapter="03-how-the-browser-works">
+  <div class="reading-progress" id="reading-progress"></div>
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Toggle menu">☰</button>
+    <a class="topbar-brand" href="../index.html">
+      <span class="brand-badge">FE</span>
+      <span>Frontend System Design · SDE-2</span>
+    </a>
+    <div class="topbar-spacer"></div>
+    <button class="search-trigger js-open-search" type="button" aria-label="Search chapters and diagrams">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Search chapters &amp; diagrams...</span>
+      <kbd>/</kbd>
+    </button>
+    <button class="icon-btn" id="theme-toggle" type="button">🌙 Dark</button>
+  </header>
+
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+  <div class="shell">
+    <nav class="sidebar" id="sidebar" aria-label="Chapters"></nav>
+    <main class="main">
+      
+        <article class="article">
+          <div class="chapter-meta">
+            <span class="pill">Chapter 3 of 29</span>
+            <span class="pill pill-muted">Foundations &amp; Browser</span>
+            <span class="pill pill-muted">⏱ 7 min read</span>
+            <span class="pill pill-success">⚡ 2 animated diagrams</span>
+          </div>
+          <h1>3. How the browser works</h1>
+          <h3 id="31-from-url-to-pixels-critical-rendering-path">3.1 From URL to pixels (critical rendering path)<a class="heading-anchor" href="#31-from-url-to-pixels-critical-rendering-path" aria-label="Link to section">#</a></h3>
+<ol>
+<li><strong>Navigation:</strong> DNS lookup → TCP/TLS (or QUIC) → HTTP request → HTML response streams in.
+</li>
+<li><strong>Parse HTML → DOM.</strong> The parser discovers resources (CSS, JS, images). A <strong>preload scanner</strong> fetches them early.
+</li>
+<li><strong>Parse CSS → CSSOM.</strong> CSS is <strong>render-blocking</strong>: the browser will not paint until CSS in <code>&lt;head&gt;</code> is loaded.
+</li>
+<li><strong>JavaScript:</strong> a classic <code>&lt;script&gt;</code> without <code>async</code>/<code>defer</code> <strong>blocks parsing</strong> (it may modify the DOM). <code>defer</code> runs after parsing in order; <code>async</code> runs as soon as it downloads (order not guaranteed); <code>type=&quot;module&quot;</code> is deferred by default.
+</li>
+<li><strong>Render tree</strong> = DOM + CSSOM (only visible nodes).
+</li>
+<li><strong>Layout (reflow):</strong> compute size and position of every box.
+</li>
+<li><strong>Paint:</strong> fill pixels (text, colors, borders, shadows) into layers.
+</li>
+<li><strong>Composite:</strong> the GPU combines layers into the final frame.
+</li></ol>
+<div class="diagram-mount" data-spec="{&quot;type&quot;: &quot;arch&quot;, &quot;title&quot;: &quot;Critical Rendering Path (URL to Pixels)&quot;, &quot;nodeW&quot;: 152, &quot;colGap&quot;: 40, &quot;rowGap&quot;: 44, &quot;nodes&quot;: [{&quot;id&quot;: &quot;html&quot;, &quot;label&quot;: &quot;HTML → DOM&quot;, &quot;sub&quot;: &quot;Incremental parse&quot;, &quot;role&quot;: &quot;client&quot;, &quot;col&quot;: 0, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;css&quot;, &quot;label&quot;: &quot;CSS → CSSOM&quot;, &quot;sub&quot;: &quot;Render-blocking&quot;, &quot;role&quot;: &quot;edge&quot;, &quot;col&quot;: 0, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;rt&quot;, &quot;label&quot;: &quot;Render Tree&quot;, &quot;sub&quot;: &quot;Visible nodes only&quot;, &quot;role&quot;: &quot;service&quot;, &quot;col&quot;: 1, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;lay&quot;, &quot;label&quot;: &quot;Layout&quot;, &quot;sub&quot;: &quot;Geometry &amp; sizes&quot;, &quot;role&quot;: &quot;worker&quot;, &quot;col&quot;: 2, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;pnt&quot;, &quot;label&quot;: &quot;Paint&quot;, &quot;sub&quot;: &quot;Pixels &amp; layers&quot;, &quot;role&quot;: &quot;queue&quot;, &quot;col&quot;: 3, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;cmp&quot;, &quot;label&quot;: &quot;Composite → Screen&quot;, &quot;sub&quot;: &quot;GPU layer blend&quot;, &quot;role&quot;: &quot;db&quot;, &quot;col&quot;: 4, &quot;row&quot;: 0}], &quot;edges&quot;: [{&quot;from&quot;: &quot;html&quot;, &quot;to&quot;: &quot;rt&quot;}, {&quot;from&quot;: &quot;css&quot;, &quot;to&quot;: &quot;rt&quot;}, {&quot;from&quot;: &quot;rt&quot;, &quot;to&quot;: &quot;lay&quot;}, {&quot;from&quot;: &quot;lay&quot;, &quot;to&quot;: &quot;pnt&quot;}, {&quot;from&quot;: &quot;pnt&quot;, &quot;to&quot;: &quot;cmp&quot;}], &quot;notes&quot;: [&quot;JavaScript can inspect/modify DOM &amp; CSSOM at any point and block parsing unless deferred/async.&quot;], &quot;steps&quot;: [{&quot;nodes&quot;: [&quot;html&quot;, &quot;css&quot;, &quot;rt&quot;], &quot;edges&quot;: [0, 1], &quot;text&quot;: &quot;Browser parses HTML into DOM and CSS into CSSOM, then combines visible nodes into the Render Tree.&quot;}, {&quot;nodes&quot;: [&quot;lay&quot;, &quot;pnt&quot;], &quot;edges&quot;: [2, 3], &quot;text&quot;: &quot;Layout calculates exact element geometry; Paint fills pixels into layers.&quot;}, {&quot;nodes&quot;: [&quot;cmp&quot;], &quot;edges&quot;: [4], &quot;text&quot;: &quot;Compositor merges GPU layers to display the frame smoothly on screen (transform/opacity skip layout &amp; paint!).&quot;}]}" data-ascii="HTML ─▶ DOM ─┐
+             ├─▶ Render tree ─▶ Layout ─▶ Paint ─▶ Composite ─▶ Screen
+CSS ─▶ CSSOM ┘
+JS can modify DOM/CSSOM at any point (and block parsing)"></div>
+<p><strong>What triggers what</strong></p>
+<div class="table-wrap"><table><thead><tr><th>Change</th><th>Layout</th><th>Paint</th><th>Composite</th><th>Cost</th></tr></thead><tbody><tr><td><code>width</code>, <code>height</code>, <code>top</code>, <code>margin</code>, font size, adding DOM nodes</td><td>Yes</td><td>Yes</td><td>Yes</td><td>Highest</td></tr><tr><td><code>color</code>, <code>background</code>, <code>box-shadow</code>, <code>visibility</code></td><td>No</td><td>Yes</td><td>Yes</td><td>Medium</td></tr><tr><td><code>transform</code>, <code>opacity</code> (on their own layer)</td><td>No</td><td>No</td><td>Yes</td><td>Lowest (animate these)</td></tr></tbody></table></div>
+<h3 id="32-layout-thrashing">3.2 Layout thrashing<a class="heading-anchor" href="#32-layout-thrashing" aria-label="Link to section">#</a></h3>
+<p>Reading layout properties (<code>offsetHeight</code>, <code>getBoundingClientRect</code>) right after writing styles forces the browser to do layout synchronously, again and again.</p>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-cm">// Bad: read-write-read-write in a loop → forced reflow each iteration</span>
+items.forEach(el =&gt; { el.style.height = el.offsetWidth + <span class="tok-str">&#x27;px&#x27;</span>; });
+
+<span class="tok-cm">// Good: batch reads, then batch writes</span>
+<span class="tok-kw">const</span> widths = items.map(el =&gt; el.offsetWidth);
+requestAnimationFrame(() =&gt; items.forEach((el, i) =&gt; { el.style.height = widths[i] + <span class="tok-str">&#x27;px&#x27;</span>; }));</code></pre></div>
+<h3 id="33-the-event-loop">3.3 The event loop<a class="heading-anchor" href="#33-the-event-loop" aria-label="Link to section">#</a></h3>
+<p>JavaScript runs on <strong>one main thread</strong> shared with rendering and input handling.</p>
+<div class="diagram-mount" data-spec="{&quot;type&quot;: &quot;arch&quot;, &quot;title&quot;: &quot;The Browser Event Loop (~16.7 ms / 60 Hz)&quot;, &quot;nodeW&quot;: 212, &quot;colGap&quot;: 76, &quot;rowGap&quot;: 56, &quot;nodes&quot;: [{&quot;id&quot;: &quot;cs&quot;, &quot;label&quot;: &quot;1. Call Stack&quot;, &quot;sub&quot;: &quot;Run current task to completion&quot;, &quot;role&quot;: &quot;service&quot;, &quot;col&quot;: 0, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;mic&quot;, &quot;label&quot;: &quot;2. Microtask Queue&quot;, &quot;sub&quot;: &quot;Promises, queueMicrotask, MO&quot;, &quot;role&quot;: &quot;cache&quot;, &quot;col&quot;: 1, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;mac&quot;, &quot;label&quot;: &quot;3. Macrotask Queue&quot;, &quot;sub&quot;: &quot;setTimeout, I/O, UI events&quot;, &quot;role&quot;: &quot;queue&quot;, &quot;col&quot;: 1, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;ren&quot;, &quot;label&quot;: &quot;4. Render Step (~16.7 ms)&quot;, &quot;sub&quot;: &quot;rAF → Style → Layout → Paint&quot;, &quot;role&quot;: &quot;db&quot;, &quot;col&quot;: 0, &quot;row&quot;: 1}], &quot;edges&quot;: [{&quot;from&quot;: &quot;cs&quot;, &quot;to&quot;: &quot;mic&quot;, &quot;label&quot;: &quot;drain all&quot;}, {&quot;from&quot;: &quot;mic&quot;, &quot;to&quot;: &quot;mac&quot;, &quot;label&quot;: &quot;frame / next&quot;}, {&quot;from&quot;: &quot;mac&quot;, &quot;to&quot;: &quot;ren&quot;, &quot;label&quot;: &quot;if due&quot;}, {&quot;from&quot;: &quot;ren&quot;, &quot;to&quot;: &quot;cs&quot;, &quot;dashed&quot;: true, &quot;label&quot;: &quot;next task&quot;}], &quot;steps&quot;: [{&quot;nodes&quot;: [&quot;cs&quot;], &quot;edges&quot;: [], &quot;text&quot;: &quot;JavaScript executes one synchronous task on the Call Stack to completion.&quot;}, {&quot;nodes&quot;: [&quot;cs&quot;, &quot;mic&quot;], &quot;edges&quot;: [0], &quot;text&quot;: &quot;All queued microtasks (Promises, MutationObserver) drain completely before anything else.&quot;}, {&quot;nodes&quot;: [&quot;mic&quot;, &quot;ren&quot;, &quot;mac&quot;], &quot;edges&quot;: [1, 2], &quot;text&quot;: &quot;When a frame is due (~16.7 ms at 60 Hz), rAF callbacks run followed by style, layout, and paint.&quot;}, {&quot;nodes&quot;: [&quot;ren&quot;, &quot;cs&quot;], &quot;edges&quot;: [3], &quot;text&quot;: &quot;The loop picks the next macrotask (timer, UI click, I/O) and repeats.&quot;}]}" data-ascii="┌─ Call stack (run current task to completion)
+│
+├─ Microtask queue: Promise callbacks, queueMicrotask, MutationObserver
+│     → drained completely after each task (before rendering)
+│
+├─ Task (macrotask) queue: setTimeout, setInterval, I/O, UI events, MessageChannel
+│
+└─ Rendering steps (about every 16.7 ms at 60 Hz): requestAnimationFrame callbacks → style → layout → paint"></div>
+<p>Order for one loop iteration: run one task → run all microtasks → (maybe) render: rAF callbacks, style, layout, paint → next task.</p>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code>console.log(<span class="tok-str">&#x27;1&#x27;</span>);
+setTimeout(() =&gt; console.log(<span class="tok-str">&#x27;timeout&#x27;</span>), <span class="tok-num">0</span>);
+Promise.resolve().then(() =&gt; console.log(<span class="tok-str">&#x27;microtask&#x27;</span>));
+requestAnimationFrame(() =&gt; console.log(<span class="tok-str">&#x27;rAF&#x27;</span>));
+console.log(<span class="tok-str">&#x27;2&#x27;</span>);
+<span class="tok-cm">// Output: 1, 2, microtask, then rAF and timeout (rAF is tied to the next frame, so the timeout often</span>
+<span class="tok-cm">// prints first, but the order between them is not guaranteed)</span></code></pre></div>
+<p><strong>Frame budget:</strong> at 60 fps, each frame has ~16.7 ms; after browser work, you have roughly ~10 ms for JS. A <strong>long task</strong> is anything over <strong>50 ms</strong> on the main thread; long tasks delay input handling (bad INP).</p>
+<p><strong>Breaking up long tasks</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">async</span> <span class="tok-kw">function</span> processInChunks(items, fn) {
+  <span class="tok-kw">for</span> (<span class="tok-kw">let</span> i = <span class="tok-num">0</span>; i &lt; items.length; i++) {
+    fn(items[i]);
+    <span class="tok-kw">if</span> (i % <span class="tok-num">100</span> === <span class="tok-num">0</span>) <span class="tok-kw">await</span> <span class="tok-kw">new</span> Promise(r =&gt; setTimeout(r, <span class="tok-num">0</span>));   <span class="tok-cm">// yield to the browser</span>
+    <span class="tok-cm">// newer API: await scheduler.yield() where supported</span>
+  }
+}</code></pre></div>
+<p>Other options: <code>requestIdleCallback</code> for low-priority work, Web Workers for heavy computation (off the main thread).</p>
+<h3 id="34-browser-architecture-multi-process">3.4 Browser architecture (multi-process)<a class="heading-anchor" href="#34-browser-architecture-multi-process" aria-label="Link to section">#</a></h3>
+<ul>
+<li>Browser process (UI, network), <strong>renderer process per site</strong> (DOM, JS, layout), GPU process, utility processes.
+</li>
+<li>Inside a renderer: <strong>main thread</strong> (JS, style, layout, paint recording), <strong>compositor thread</strong> (scrolling and transform/opacity animations can continue even when the main thread is busy), raster threads.
+</li>
+<li>Site isolation improves security (one tab cannot read another site&#x27;s memory).
+</li></ul>
+<h3 id="35-browser-interview-questions">3.5 Browser interview questions<a class="heading-anchor" href="#35-browser-interview-questions" aria-label="Link to section">#</a></h3>
+<p><strong>Q1. Why put scripts at the end of <code>&lt;body&gt;</code> or use <code>defer</code>?</strong> Classic scripts block HTML parsing. <code>defer</code> downloads in parallel and runs after parsing, in order, so the page renders sooner.</p>
+<p><strong>Q2. <code>async</code> vs <code>defer</code>?</strong> Both download in parallel. <code>async</code> executes as soon as it is ready (order not guaranteed), good for independent scripts like analytics. <code>defer</code> executes after parsing in document order, good for app scripts that depend on each other or the DOM.</p>
+<p><strong>Q3. Why animate <code>transform</code> and <code>opacity</code> instead of <code>top</code>/<code>left</code>?</strong> They can be handled by the compositor without layout or paint, so animations stay smooth even when the main thread is busy.</p>
+<p><strong>Q4. What is a reflow and how do you minimize it?</strong> Recomputing layout. Minimize by batching DOM reads and writes, avoiding layout properties in animations, using <code>transform</code>, reducing DOM size, and using CSS containment (<code>contain: layout</code>).</p>
+<p><strong>Q5. Microtasks vs macrotasks?</strong> Microtasks (promises) run right after the current task and before rendering; all of them are drained. Macrotasks (timers, events) run one per loop iteration. An infinite chain of microtasks can starve rendering.</p>
+<h3 id="36-browser-apis-toolbox-used-in-designs">3.6 Browser APIs toolbox (used in designs)<a class="heading-anchor" href="#36-browser-apis-toolbox-used-in-designs" aria-label="Link to section">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>API</th><th>What it does</th><th>Typical use</th></tr></thead><tbody><tr><td><code>IntersectionObserver</code></td><td>Notifies when elements enter/leave the viewport (asynchronous, no scroll listeners)</td><td>Infinite scroll, lazy loading, impressions analytics, pausing off-screen videos</td></tr><tr><td><code>ResizeObserver</code></td><td>Notifies when an element&#x27;s size changes</td><td>Virtualized lists with variable heights, responsive components, charts</td></tr><tr><td><code>MutationObserver</code></td><td>Watches DOM changes</td><td>Integrating third-party widgets, editors</td></tr><tr><td><code>PerformanceObserver</code></td><td>Receives performance entries (LCP, long tasks, layout shifts, resource timing)</td><td>RUM</td></tr><tr><td>Page Visibility (<code>document.visibilityState</code>)</td><td>Tab visible or hidden</td><td>Pause polling/animations/video, resync on return</td></tr><tr><td><code>BroadcastChannel</code></td><td>Message other tabs/windows of the same origin</td><td>Logout in all tabs, sync cart, leader-tab relay</td></tr><tr><td>Web Locks (<code>navigator.locks.request</code>)</td><td>Cross-tab mutual exclusion</td><td>Single token refresh across tabs, one tab owns the WebSocket</td></tr><tr><td><code>requestIdleCallback</code></td><td>Run work when the browser is idle</td><td>Prefetching, analytics, non-urgent indexing</td></tr><tr><td><code>navigator.sendBeacon</code></td><td>Send small data reliably when the page is unloading</td><td>Analytics, RUM on <code>pagehide</code> / <code>visibilitychange</code></td></tr><tr><td>Network Information (<code>navigator.connection</code>)</td><td>Effective connection type, save-data (Chromium)</td><td>Adaptive loading</td></tr><tr><td><code>navigator.onLine</code> + <code>online</code>/<code>offline</code> events</td><td>Connectivity hints</td><td>Offline banner, sync outbox</td></tr><tr><td>Clipboard API</td><td>Read/write clipboard (with permission)</td><td>Copy buttons, paste images</td></tr><tr><td>Notifications / Push API</td><td>System notifications (with permission)</td><td>Chat, reminders</td></tr><tr><td><code>AbortController</code></td><td>Cancel fetches, listeners, streams</td><td>Race conditions, cleanup</td></tr><tr><td><code>structuredClone</code></td><td>Deep copy including Maps, Dates</td><td>Undo snapshots, worker messages</td></tr></tbody></table></div>
+<h3 id="37-page-lifecycle-and-the-backforward-cache-bfcache">3.7 Page lifecycle and the back/forward cache (bfcache)<a class="heading-anchor" href="#37-page-lifecycle-and-the-backforward-cache-bfcache" aria-label="Link to section">#</a></h3>
+<ul>
+<li><strong>bfcache</strong> keeps a full snapshot of the page in memory when the user navigates away, so <strong>Back/Forward restores instantly</strong> (no reload, JS state intact). It is a big real-world performance win.
+</li>
+<li>Pages are often <strong>not eligible</strong> if they use <code>unload</code> handlers, have open connections that cannot be suspended, or (in some browsers) send <code>Cache-Control: no-store</code>. Chrome DevTools → Application → Back/forward cache shows why a page was blocked.
+</li>
+<li>Use <code>pagehide</code>/<code>pageshow</code> instead of <code>unload</code>; on <code>pageshow</code> with <code>event.persisted === true</code>, refresh stale data (e.g., cart count, notifications) because the page was restored from memory.
+</li></ul>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code>window.addEventListener(<span class="tok-str">&#x27;pageshow&#x27;</span>, (e) =&gt; { <span class="tok-kw">if</span> (e.persisted) refreshUserData(); });
+window.addEventListener(<span class="tok-str">&#x27;pagehide&#x27;</span>, () =&gt; navigator.sendBeacon(<span class="tok-str">&#x27;/rum&#x27;</span>, JSON.stringify(metrics)));</code></pre></div>
+<ul>
+<li><strong>Freeze/discard:</strong> browsers freeze background tabs and may discard them under memory pressure; save drafts and restore state on reload.
+</li>
+<li><strong>Production bug example:</strong> after a logout, pressing Back showed the logged-in page from bfcache. Fix: on <code>pageshow</code> with <code>persisted</code>, check the session and redirect; for very sensitive pages, mark them uncacheable.
+</li></ul>
+<h3 id="38-web-workers-and-multithreading-in-depth">3.8 Web Workers and multithreading in depth<a class="heading-anchor" href="#38-web-workers-and-multithreading-in-depth" aria-label="Link to section">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>Kind</th><th>Scope</th><th>Use</th></tr></thead><tbody><tr><td><strong>Dedicated Worker</strong></td><td>One page</td><td>Heavy computation off the main thread (parsing, sorting, diffing, image processing, search indexes)</td></tr><tr><td><strong>SharedWorker</strong></td><td>Shared by all same-origin tabs (not supported in some mobile browsers, e.g., Chrome on Android)</td><td>One WebSocket for all tabs, shared cache</td></tr><tr><td><strong>Service Worker</strong></td><td>Network proxy for the origin, runs without a page</td><td>Offline, caching, push, background sync (not for heavy computation)</td></tr><tr><td><strong>Worklets</strong> (Audio, Paint)</td><td>Specialized rendering pipelines</td><td>Audio processing, custom CSS painting</td></tr></tbody></table></div>
+<p><strong>Communication</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">ts</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-cm">// main.ts</span>
+<span class="tok-kw">const</span> worker = <span class="tok-kw">new</span> Worker(<span class="tok-kw">new</span> URL(<span class="tok-str">&#x27;./search.worker.ts&#x27;</span>, <span class="tok-kw">import</span>.meta.url), { <span class="tok-kw">type</span>: <span class="tok-str">&#x27;module&#x27;</span> });
+worker.postMessage({ <span class="tok-kw">type</span>: <span class="tok-str">&#x27;index&#x27;</span>, docs });
+worker.onmessage = (e) =&gt; setResults(e.data);
+
+<span class="tok-cm">// search.worker.ts</span>
+self.onmessage = (e) =&gt; {
+  <span class="tok-kw">if</span> (e.data.<span class="tok-kw">type</span> === <span class="tok-str">&#x27;index&#x27;</span>) buildIndex(e.data.docs);
+  <span class="tok-kw">if</span> (e.data.<span class="tok-kw">type</span> === <span class="tok-str">&#x27;query&#x27;</span>) self.postMessage(search(e.data.q));
+};</code></pre></div>
+<ul>
+<li>Messages are <strong>copied</strong> (structured clone). For large binary data, <strong>transfer</strong> ownership instead (<code>postMessage(buffer, [buffer])</code>), which is zero-copy.
+</li>
+<li><strong>Comlink</strong> wraps workers so you can call functions with <code>await worker.search(q)</code>.
+</li>
+<li><strong>OffscreenCanvas</strong> lets a worker render to a canvas (charts, games, whiteboards).
+</li>
+<li><strong>SharedArrayBuffer + Atomics</strong> allow true shared memory but require cross-origin isolation headers (<code>Cross-Origin-Opener-Policy: same-origin</code> and <code>Cross-Origin-Embedder-Policy: require-corp</code>), which can break third-party embeds.
+</li>
+<li>Workers have no DOM access; keep UI in the main thread and pure computation in workers.
+</li>
+<li><strong>Cost:</strong> startup time and message overhead; do not move tiny tasks to workers.
+</li></ul>
+<p><strong>Q. Users type in a search box over a 50 MB local dataset and the page freezes. Fix?</strong> Build and query the index in a Web Worker, send only the top results back, debounce input, and use <code>startTransition</code> for rendering results.</p>
+<hr>
+          <footer class="chapter-footer">
+            <div class="complete-row">
+              <span>Finished revising this chapter? Track your progress across the guide.</span>
+              <button class="complete-btn" id="complete-chapter-btn" type="button">○ Mark chapter complete</button>
+            </div>
+            <div class="prev-next"><a class="pn-card prev" href="02-interview-framework-radio.html"><span class="pn-label">← Previous</span><span class="pn-title">2. Interview framework (RADIO)</span></a><a class="pn-card next" href="04-networking-for-frontend.html"><span class="pn-label">Next →</span><span class="pn-title">4. Networking for frontend</span></a></div>
+          </footer>
+        </article>
+        <aside class="toc" aria-label="On this page"><div class="toc-title">On this page</div><a href="#31-from-url-to-pixels-critical-rendering-path" class="">3.1 From URL to pixels (critical rendering path)</a>
+<a href="#32-layout-thrashing" class="">3.2 Layout thrashing</a>
+<a href="#33-the-event-loop" class="">3.3 The event loop</a>
+<a href="#34-browser-architecture-multi-process" class="">3.4 Browser architecture (multi-process)</a>
+<a href="#35-browser-interview-questions" class="">3.5 Browser interview questions</a>
+<a href="#36-browser-apis-toolbox-used-in-designs" class="">3.6 Browser APIs toolbox (used in designs)</a>
+<a href="#37-page-lifecycle-and-the-backforward-cache-bfcache" class="">3.7 Page lifecycle and the back/forward cache (bfcache)</a>
+<a href="#38-web-workers-and-multithreading-in-depth" class="">3.8 Web Workers and multithreading in depth</a></aside>
+        
+    </main>
+  </div>
+
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/nav.js"></script>
+  <script src="../assets/diagrams.js"></script>
+</body>
+</html>

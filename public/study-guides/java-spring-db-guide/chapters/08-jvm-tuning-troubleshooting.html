@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>JVM tuning &amp; troubleshooting — Java, Spring Boot &amp; DB Guide</title>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <script>
+    (function(){
+      var t = localStorage.getItem('java-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+</head>
+<body data-chapter="08-jvm-tuning-troubleshooting">
+  <div class="reading-progress" id="reading-progress"></div>
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Toggle menu">☰</button>
+    <a class="topbar-brand" href="../index.html">
+      <span class="brand-badge">JVM</span>
+      <span>Java · Spring Boot · DB</span>
+    </a>
+    <div class="topbar-spacer"></div>
+    <button class="search-trigger js-open-search" type="button" aria-label="Search chapters and diagrams">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Search chapters &amp; diagrams...</span>
+      <kbd>/</kbd>
+    </button>
+    <button class="icon-btn" id="theme-toggle" type="button">🌙 Dark</button>
+  </header>
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+  <div class="shell">
+    <nav class="sidebar" id="sidebar" aria-label="Chapters"></nav>
+    <main class="main">
+        <article class="article">
+          <div class="chapter-meta"><span class="pill">Chapter 8 of 30</span><span class="pill pill-muted">Core Java &amp; JVM</span><span class="pill pill-muted">⏱ 2 min read</span></div>
+          <h1>8. JVM troubleshooting and tuning</h1>
+          <h3 id="81-tools">8.1 Tools<a class="heading-anchor" href="#81-tools" aria-label="Link to section">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>Tool</th><th>Use</th></tr></thead><tbody><tr><td><code>jcmd &lt;pid&gt; help</code></td><td>Swiss-army knife: <code>Thread.print</code>, <code>GC.heap_info</code>, <code>GC.class_histogram</code>, <code>VM.flags</code>, <code>JFR.start</code></td></tr><tr><td><code>jstack &lt;pid&gt;</code></td><td>Thread dump (states, locks, deadlocks)</td></tr><tr><td><code>jmap -dump:live,format=b,file=heap.hprof &lt;pid&gt;</code></td><td>Heap dump</td></tr><tr><td><code>jstat -gcutil &lt;pid&gt; 1000</code></td><td>Live GC statistics</td></tr><tr><td><strong>Java Flight Recorder (JFR)</strong> + JDK Mission Control</td><td>Low-overhead profiling: CPU hot methods, allocations, locks, GC, I/O</td></tr><tr><td>Eclipse MAT / VisualVM</td><td>Analyze heap dumps (dominator tree, leak suspects)</td></tr><tr><td>async-profiler</td><td>CPU/allocation flame graphs</td></tr><tr><td>Spring Boot Actuator</td><td><code>/actuator/threaddump</code>, <code>/actuator/heapdump</code>, <code>/actuator/metrics</code></td></tr><tr><td>GC logs (<code>-Xlog:gc*</code>)</td><td>Pause times, frequency, heap after GC</td></tr></tbody></table></div>
+<h3 id="82-playbooks">8.2 Playbooks<a class="heading-anchor" href="#82-playbooks" aria-label="Link to section">#</a></h3>
+<p><strong>High CPU</strong></p>
+<ol>
+<li><code>top -H -p &lt;pid&gt;</code> to find hot threads (thread IDs in decimal), convert to hex.
+</li>
+<li><code>jstack &lt;pid&gt;</code> and find the thread with that <code>nid</code> (hex) to see what it is running.
+</li>
+<li>Take several dumps a few seconds apart; repeated stack frames are the culprit.
+</li>
+<li>Or record JFR / async-profiler flame graph.
+</li>
+<li>Common causes: infinite loops, heavy regex (catastrophic backtracking), JSON serialization of huge objects, GC thrashing (check GC logs: if GC is constantly running, it is a memory problem), busy-wait loops, hot lock spinning.
+</li></ol>
+<p><strong>Memory leak / OutOfMemoryError</strong></p>
+<ol>
+<li>Check which OOM: heap space, metaspace, direct buffer, &quot;unable to create native thread&quot;, &quot;GC overhead limit exceeded&quot;.
+</li>
+<li>Enable <code>-XX:+HeapDumpOnOutOfMemoryError</code>; analyze in MAT: dominator tree shows which objects retain the most memory.
+</li>
+<li>Typical culprits: static maps/caches without eviction, unbounded queues, <code>ThreadLocal</code> in pools, listeners not removed, large query results loaded into memory, Hibernate session holding thousands of entities, class loader leaks on redeploy (metaspace).
+</li>
+<li>Watch &quot;heap after GC&quot; trend: rising baseline = leak; spikes = big allocations.
+</li></ol>
+<p><strong>Too many threads / thread pool exhaustion</strong></p>
+<ul>
+<li>Thread dump: count threads by state and stack; many <code>WAITING</code> on <code>HikariPool.getConnection</code> = DB pool exhaustion; many <code>TIMED_WAITING</code> in <code>SocketInputStream.read</code> = slow downstream without timeouts.
+</li></ul>
+<p><strong>Deadlock</strong></p>
+<ul>
+<li><code>jstack</code> prints &quot;Found one Java-level deadlock&quot; with the threads and locks involved.
+</li></ul>
+<p><strong>Long GC pauses</strong></p>
+<ul>
+<li>GC logs: full GCs, long pauses. Causes: heap too small, humongous allocations (G1: objects larger than half a region), memory leak, too much allocation. Fixes: increase heap, reduce allocation (reuse, streaming), switch to ZGC for latency-sensitive services, fix leaks.
+</li></ul>
+<h3 id="83-containers">8.3 Containers<a class="heading-anchor" href="#83-containers" aria-label="Link to section">#</a></h3>
+<ul>
+<li>Use container-aware JVMs (Java 10+): set <code>-XX:MaxRAMPercentage=70-80</code> instead of a fixed <code>-Xmx</code> that might exceed the container limit.
+</li>
+<li>Leave room for non-heap memory (metaspace, thread stacks, direct buffers, code cache), or the container gets <strong>OOMKilled</strong> without a Java OOM.
+</li>
+<li>CPU limits affect GC threads and <code>availableProcessors()</code>.
+</li></ul>
+<hr>
+          <footer class="chapter-footer">
+            <div class="complete-row"><span>Finished revising this chapter? Track your progress across the guide.</span><button class="complete-btn" id="complete-chapter-btn" type="button">○ Mark chapter complete</button></div>
+            <div class="prev-next"><a class="pn-card prev" href="07-concurrency-in-depth.html"><span class="pn-label">← Previous</span><span class="pn-title">Concurrency in depth</span></a><a class="pn-card next" href="09-spring-core-ioc-di-aop.html"><span class="pn-label">Next →</span><span class="pn-title">Spring Core: IoC, DI &amp; AOP</span></a></div>
+          </footer>
+        </article><aside class="toc" aria-label="On this page"><div class="toc-title">On this page</div><a href="#81-tools" class="">8.1 Tools</a>
+<a href="#82-playbooks" class="">8.2 Playbooks</a>
+<a href="#83-containers" class="">8.3 Containers</a></aside></main>
+  </div>
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/nav.js"></script>
+  <script src="../assets/diagrams.js"></script>
+</body>
+</html>

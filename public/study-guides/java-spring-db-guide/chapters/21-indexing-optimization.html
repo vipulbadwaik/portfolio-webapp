@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Indexing &amp; optimization — Java, Spring Boot &amp; DB Guide</title>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <script>
+    (function(){
+      var t = localStorage.getItem('java-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+</head>
+<body data-chapter="21-indexing-optimization">
+  <div class="reading-progress" id="reading-progress"></div>
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Toggle menu">☰</button>
+    <a class="topbar-brand" href="../index.html">
+      <span class="brand-badge">JVM</span>
+      <span>Java · Spring Boot · DB</span>
+    </a>
+    <div class="topbar-spacer"></div>
+    <button class="search-trigger js-open-search" type="button" aria-label="Search chapters and diagrams">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Search chapters &amp; diagrams...</span>
+      <kbd>/</kbd>
+    </button>
+    <button class="icon-btn" id="theme-toggle" type="button">🌙 Dark</button>
+  </header>
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+  <div class="shell">
+    <nav class="sidebar" id="sidebar" aria-label="Chapters"></nav>
+    <main class="main">
+        <article class="article">
+          <div class="chapter-meta"><span class="pill">Chapter 21 of 30</span><span class="pill pill-muted">Databases &amp; SQL</span><span class="pill pill-muted">⏱ 5 min read</span></div>
+          <h1>21. Indexing and query optimization</h1>
+          <h3 id="211-how-a-b-tree-index-works">21.1 How a B+ tree index works<a class="heading-anchor" href="#211-how-a-b-tree-index-works" aria-label="Link to section">#</a></h3>
+<ul>
+<li>A balanced tree; internal nodes guide the search; leaf nodes hold sorted keys with pointers to rows (or the row itself in a clustered index); leaves are linked for range scans.
+</li>
+<li>Lookup cost is O(log n) with a small height (3-4 levels for millions of rows), so a lookup reads only a few pages.
+</li>
+<li><strong>Clustered index:</strong> the table&#x27;s rows are stored in index order. In MySQL InnoDB, the <strong>primary key is the clustered index</strong>, and secondary indexes store the primary key (so lookups via a secondary index do a second lookup). PostgreSQL tables are heaps; all indexes point to row locations (TIDs).
+</li></ul>
+<h3 id="212-index-types">21.2 Index types<a class="heading-anchor" href="#212-index-types" aria-label="Link to section">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>Type</th><th>Good for</th></tr></thead><tbody><tr><td>B-tree (default)</td><td>Equality, ranges, sorting, prefix <code>LIKE &#x27;abc%&#x27;</code></td></tr><tr><td>Hash</td><td>Equality only</td></tr><tr><td>GIN (PostgreSQL)</td><td>Full-text search, JSONB containment, arrays</td></tr><tr><td>GiST / SP-GiST</td><td>Geospatial (PostGIS), ranges, nearest neighbor</td></tr><tr><td>BRIN</td><td>Huge append-only tables ordered by time (very small index)</td></tr><tr><td>Partial index</td><td>Subset of rows: <code>CREATE INDEX ON orders (created_at) WHERE status = &#x27;PENDING&#x27;</code></td></tr><tr><td>Expression index</td><td><code>CREATE INDEX ON users (lower(email))</code> for case-insensitive lookups</td></tr><tr><td>Unique index</td><td>Enforce uniqueness (and fast lookup)</td></tr><tr><td>Covering index</td><td><code>CREATE INDEX ON orders (customer_id, created_at) INCLUDE (status, total_paise)</code>: index-only scans</td></tr></tbody></table></div>
+<h3 id="213-composite-indexes-and-the-leftmost-prefix-rule">21.3 Composite indexes and the leftmost prefix rule<a class="heading-anchor" href="#213-composite-indexes-and-the-leftmost-prefix-rule" aria-label="Link to section">#</a></h3>
+<p>An index on <code>(customer_id, status, created_at)</code> can serve:</p>
+<ul>
+<li><code>WHERE customer_id = ?</code> ✅
+</li>
+<li><code>WHERE customer_id = ? AND status = ?</code> ✅
+</li>
+<li><code>WHERE customer_id = ? AND status = ? ORDER BY created_at DESC</code> ✅ (no sort needed)
+</li>
+<li><code>WHERE customer_id = ? ORDER BY created_at</code> ⚠️ partially (status is skipped; may need a sort)
+</li>
+<li><code>WHERE status = ?</code> ❌ (leftmost column missing; PostgreSQL may skip-scan in limited cases, MySQL 8 has skip scan; do not rely on it)
+</li></ul>
+<p><strong>Column order guideline:</strong> equality columns first, then range/sort columns; put highly selective columns early when it helps the common queries.</p>
+<h3 id="214-when-indexes-are-not-used">21.4 When indexes are not used<a class="heading-anchor" href="#214-when-indexes-are-not-used" aria-label="Link to section">#</a></h3>
+<ul>
+<li>Functions or casts on the column: <code>WHERE date(created_at) = &#x27;2025-01-01&#x27;</code> → use a range <code>created_at &gt;= &#x27;2025-01-01&#x27; AND created_at &lt; &#x27;2025-01-02&#x27;</code> or an expression index.
+</li>
+<li>Leading wildcard: <code>LIKE &#x27;%abc&#x27;</code> (use full-text/trigram indexes).
+</li>
+<li>Implicit type conversion (comparing a varchar column to a number in MySQL).
+</li>
+<li><code>OR</code> across different columns (may use bitmap OR or not), low selectivity (<code>WHERE is_active = true</code> on 95% of rows: a full scan is cheaper).
+</li>
+<li>Outdated statistics (run <code>ANALYZE</code>).
+</li>
+<li>Small tables (sequential scan is cheaper).
+</li></ul>
+<h3 id="215-costs-of-indexes">21.5 Costs of indexes<a class="heading-anchor" href="#215-costs-of-indexes" aria-label="Link to section">#</a></h3>
+<p>Every index slows <code>INSERT</code>/<code>UPDATE</code>/<code>DELETE</code> and uses storage and memory. Remove unused indexes (PostgreSQL <code>pg_stat_user_indexes.idx_scan = 0</code>).</p>
+<h3 id="216-reading-explain-plans">21.6 Reading EXPLAIN plans<a class="heading-anchor" href="#216-reading-explain-plans" aria-label="Link to section">#</a></h3>
+<div class="code-card"><div class="code-header"><span class="code-lang">sql</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">EXPLAIN</span> (<span class="tok-kw">ANALYZE</span>, BUFFERS)
+<span class="tok-kw">SELECT</span> * <span class="tok-kw">FROM</span> orders <span class="tok-kw">WHERE</span> customer_id = <span class="tok-num">42</span> <span class="tok-kw">AND</span> status = <span class="tok-str">&#x27;PAID&#x27;</span> <span class="tok-kw">ORDER BY</span> created_at <span class="tok-kw">DESC</span> <span class="tok-kw">LIMIT</span> <span class="tok-num">20</span>;</code></pre></div>
+<div class="table-wrap"><table><thead><tr><th>Node</th><th>Meaning</th></tr></thead><tbody><tr><td>Seq Scan</td><td>Full table scan (fine for small tables; red flag for large selective queries)</td></tr><tr><td>Index Scan</td><td>Uses index, then fetches rows</td></tr><tr><td>Index Only Scan</td><td>All needed columns in the index (fastest)</td></tr><tr><td>Bitmap Index/Heap Scan</td><td>Collects many matching row locations, then reads pages in order</td></tr><tr><td>Nested Loop</td><td>For each outer row, look up inner rows (good with small outer side + index)</td></tr><tr><td>Hash Join</td><td>Builds a hash table of one side (good for large unsorted joins)</td></tr><tr><td>Merge Join</td><td>Both sides sorted (good for large sorted inputs)</td></tr><tr><td>Sort (external merge Disk)</td><td>Sorting spilled to disk: increase <code>work_mem</code> or add an index for ORDER BY</td></tr></tbody></table></div>
+<p>Check: estimated vs actual rows (big differences → stale statistics), time per node, buffers read from disk vs cache, loops count. MySQL: <code>EXPLAIN</code> / <code>EXPLAIN ANALYZE</code> (8.0.18+), look at <code>type</code> (<code>ALL</code> = full scan, <code>ref</code>, <code>range</code>, <code>const</code>), <code>key</code>, <code>rows</code>, <code>Extra</code> (<code>Using filesort</code>, <code>Using temporary</code>, <code>Using index</code>).</p>
+<h3 id="217-query-optimization-checklist">21.7 Query optimization checklist<a class="heading-anchor" href="#217-query-optimization-checklist" aria-label="Link to section">#</a></h3>
+<ol>
+<li>Find slow queries: <code>pg_stat_statements</code> (by total time), MySQL slow query log / Performance Schema, APM traces.
+</li>
+<li><code>EXPLAIN ANALYZE</code> the worst ones.
+</li>
+<li>Add or fix indexes matching <code>WHERE</code> + <code>ORDER BY</code>; use covering indexes for hot queries.
+</li>
+<li>Select only needed columns (no <code>SELECT *</code> on wide tables).
+</li>
+<li>Use keyset pagination instead of large <code>OFFSET</code> (OFFSET 100000 reads and discards 100k rows).
+</li>
+<li>Avoid N+1 from the ORM; batch queries.
+</li>
+<li>Rewrite correlated subqueries, avoid functions on indexed columns, avoid <code>OR</code> chains (use <code>IN</code> or <code>UNION</code>).
+</li>
+<li>Pre-aggregate (summary tables, materialized views) for dashboards.
+</li>
+<li>Keep statistics fresh, tune memory (<code>shared_buffers</code>, <code>work_mem</code>, InnoDB buffer pool).
+</li>
+<li>Partition very large tables by time.
+</li></ol>
+<h3 id="218-indexing-interview-questions">21.8 Indexing interview questions<a class="heading-anchor" href="#218-indexing-interview-questions" aria-label="Link to section">#</a></h3>
+<p><strong>Q1. How does an index speed up queries?</strong> A B+ tree lets the DB find matching rows in O(log n) page reads instead of scanning the whole table; sorted order also helps ORDER BY and ranges.</p>
+<p><strong>Q2. Clustered vs non-clustered index?</strong> Clustered: rows stored in index order (InnoDB primary key). Non-clustered/secondary: separate structure pointing to rows (or to the primary key in InnoDB).</p>
+<p><strong>Q3. Why might the database ignore my index?</strong> Low selectivity, function on the column, leading wildcard, type mismatch, stale statistics, or the planner estimating a scan is cheaper.</p>
+<p><strong>Q4. What is a covering index?</strong> An index containing all columns a query needs, so the DB answers from the index alone (index-only scan).</p>
+<p><strong>Q5. Why is <code>OFFSET</code> pagination slow on large tables?</strong> The DB must read and skip all preceding rows. Keyset pagination seeks directly with the index.</p>
+<hr>
+          <footer class="chapter-footer">
+            <div class="complete-row"><span>Finished revising this chapter? Track your progress across the guide.</span><button class="complete-btn" id="complete-chapter-btn" type="button">○ Mark chapter complete</button></div>
+            <div class="prev-next"><a class="pn-card prev" href="20-sql-interview-queries.html"><span class="pn-label">← Previous</span><span class="pn-title">SQL interview queries</span></a><a class="pn-card next" href="22-mvcc-isolation-locking.html"><span class="pn-label">Next →</span><span class="pn-title">MVCC, isolation &amp; locking</span></a></div>
+          </footer>
+        </article><aside class="toc" aria-label="On this page"><div class="toc-title">On this page</div><a href="#211-how-a-b-tree-index-works" class="">21.1 How a B+ tree index works</a>
+<a href="#212-index-types" class="">21.2 Index types</a>
+<a href="#213-composite-indexes-and-the-leftmost-prefix-rule" class="">21.3 Composite indexes and the leftmost prefix rule</a>
+<a href="#214-when-indexes-are-not-used" class="">21.4 When indexes are not used</a>
+<a href="#215-costs-of-indexes" class="">21.5 Costs of indexes</a>
+<a href="#216-reading-explain-plans" class="">21.6 Reading EXPLAIN plans</a>
+<a href="#217-query-optimization-checklist" class="">21.7 Query optimization checklist</a>
+<a href="#218-indexing-interview-questions" class="">21.8 Indexing interview questions</a></aside></main>
+  </div>
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/nav.js"></script>
+  <script src="../assets/diagrams.js"></script>
+</body>
+</html>

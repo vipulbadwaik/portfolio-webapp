@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Spring Core: IoC, DI &amp; AOP — Java, Spring Boot &amp; DB Guide</title>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <script>
+    (function(){
+      var t = localStorage.getItem('java-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+</head>
+<body data-chapter="09-spring-core-ioc-di-aop">
+  <div class="reading-progress" id="reading-progress"></div>
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Toggle menu">☰</button>
+    <a class="topbar-brand" href="../index.html">
+      <span class="brand-badge">JVM</span>
+      <span>Java · Spring Boot · DB</span>
+    </a>
+    <div class="topbar-spacer"></div>
+    <button class="search-trigger js-open-search" type="button" aria-label="Search chapters and diagrams">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Search chapters &amp; diagrams...</span>
+      <kbd>/</kbd>
+    </button>
+    <button class="icon-btn" id="theme-toggle" type="button">🌙 Dark</button>
+  </header>
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+  <div class="shell">
+    <nav class="sidebar" id="sidebar" aria-label="Chapters"></nav>
+    <main class="main">
+        <article class="article">
+          <div class="chapter-meta"><span class="pill">Chapter 9 of 30</span><span class="pill pill-muted">Spring &amp; Spring Boot</span><span class="pill pill-muted">⏱ 5 min read</span><span class="pill pill-success">⚡ 1 animated diagram</span></div>
+          <h1>9. Spring core: IoC, DI, beans, AOP</h1>
+          <h3 id="91-inversion-of-control-and-dependency-injection">9.1 Inversion of Control and Dependency Injection<a class="heading-anchor" href="#91-inversion-of-control-and-dependency-injection" aria-label="Link to section">#</a></h3>
+<ul>
+<li><strong>IoC:</strong> the framework (Spring container) creates and wires objects instead of your code calling <code>new</code>.
+</li>
+<li><strong>DI:</strong> dependencies are provided from outside (constructor, setter, or field) instead of created inside the class.
+</li></ul>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code>@Service
+<span class="tok-kw">public</span> <span class="tok-kw">class</span> OrderService {
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> OrderRepository repo;
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> PaymentGateway gateway;
+
+    <span class="tok-kw">public</span> OrderService(OrderRepository repo, PaymentGateway gateway) {   <span class="tok-cm">// constructor injection</span>
+        <span class="tok-kw">this</span>.repo = repo; <span class="tok-kw">this</span>.gateway = gateway;
+    }
+}</code></pre></div>
+<p><strong>Why constructor injection is preferred:</strong> dependencies are explicit and <code>final</code>, objects are always fully initialized, easy to test with <code>new OrderService(fakeRepo, fakeGateway)</code>, and circular dependencies fail fast. Field injection (<code>@Autowired private X x;</code>) hides dependencies and needs reflection in tests.</p>
+<h3 id="92-the-applicationcontext-and-bean-definitions">9.2 The ApplicationContext and bean definitions<a class="heading-anchor" href="#92-the-applicationcontext-and-bean-definitions" aria-label="Link to section">#</a></h3>
+<ul>
+<li><strong>Bean:</strong> an object managed by the Spring container.
+</li>
+<li>Ways to define beans:
+<ul>
+<li><strong>Component scanning:</strong> <code>@Component</code>, <code>@Service</code>, <code>@Repository</code> (adds persistence exception translation), <code>@Controller</code>/<code>@RestController</code>.
+</li>
+<li><strong>Java configuration:</strong> <code>@Configuration</code> class with <code>@Bean</code> methods (for third-party classes or custom setup).
+</li></ul>
+</li></ul>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code>@Configuration
+<span class="tok-kw">public</span> <span class="tok-kw">class</span> HttpConfig {
+    @Bean
+    RestClient paymentClient(RestClient.Builder builder, @Value(<span class="tok-str">&quot;${payments.base-url}&quot;</span>) String baseUrl) {
+        <span class="tok-kw">return</span> builder.baseUrl(baseUrl).build();
+    }
+}</code></pre></div>
+<ul>
+<li><strong><code>@Configuration</code> vs <code>@Component</code> with <code>@Bean</code>:</strong> <code>@Configuration</code> classes are proxied (CGLIB) so calling one <code>@Bean</code> method from another returns the same singleton; in &quot;lite mode&quot; (<code>@Component</code>) it would create a new object.
+</li></ul>
+<h3 id="93-resolving-multiple-candidates">9.3 Resolving multiple candidates<a class="heading-anchor" href="#93-resolving-multiple-candidates" aria-label="Link to section">#</a></h3>
+<ul>
+<li><code>@Primary</code> marks the default implementation.
+</li>
+<li><code>@Qualifier(&quot;razorpay&quot;)</code> selects a specific bean.
+</li>
+<li>Inject all implementations: <code>List&lt;PaymentGateway&gt;</code> or <code>Map&lt;String, PaymentGateway&gt;</code> (bean name → bean), useful for Strategy/Factory patterns:
+</li></ul>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code>@Service
+<span class="tok-kw">class</span> PaymentRouter {
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> Map&lt;String, PaymentGateway&gt; gateways;     <span class="tok-cm">// {&quot;razorpayGateway&quot;: ..., &quot;stripeGateway&quot;: ...}</span>
+    PaymentRouter(Map&lt;String, PaymentGateway&gt; gateways) { <span class="tok-kw">this</span>.gateways = gateways; }
+    PaymentGateway forMethod(String name) { <span class="tok-kw">return</span> Optional.ofNullable(gateways.get(name)).orElseThrow(); }
+}</code></pre></div>
+<h3 id="94-bean-scopes">9.4 Bean scopes<a class="heading-anchor" href="#94-bean-scopes" aria-label="Link to section">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>Scope</th><th>Instances</th><th>Use</th></tr></thead><tbody><tr><td><code>singleton</code> (default)</td><td>One per container</td><td>Stateless services, repositories</td></tr><tr><td><code>prototype</code></td><td>New instance each time it is requested</td><td>Stateful helpers (note: Spring does not manage their destruction)</td></tr><tr><td><code>request</code></td><td>One per HTTP request (web)</td><td>Request-scoped data</td></tr><tr><td><code>session</code></td><td>One per HTTP session</td><td>Session data</td></tr><tr><td><code>application</code></td><td>One per ServletContext</td><td>Rare</td></tr></tbody></table></div>
+<p><strong>Prototype inside singleton problem:</strong> a prototype injected into a singleton is created once. Use <code>ObjectProvider&lt;T&gt;</code>/<code>Provider&lt;T&gt;</code> to get a new instance each time, or method injection.</p>
+<h3 id="95-bean-lifecycle">9.5 Bean lifecycle<a class="heading-anchor" href="#95-bean-lifecycle" aria-label="Link to section">#</a></h3>
+<div class="diagram-mount" data-spec="{&quot;type&quot;: &quot;arch&quot;, &quot;title&quot;: &quot;Spring Bean Lifecycle (8 Stages)&quot;, &quot;nodeW&quot;: 176, &quot;colGap&quot;: 48, &quot;rowGap&quot;: 44, &quot;nodes&quot;: [{&quot;id&quot;: &quot;b1&quot;, &quot;label&quot;: &quot;1. Instantiate&quot;, &quot;sub&quot;: &quot;Constructor call&quot;, &quot;role&quot;: &quot;client&quot;, &quot;col&quot;: 0, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;b2&quot;, &quot;label&quot;: &quot;2. Populate Props&quot;, &quot;sub&quot;: &quot;Inject dependencies&quot;, &quot;role&quot;: &quot;service&quot;, &quot;col&quot;: 1, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;b3&quot;, &quot;label&quot;: &quot;3. Aware Callbacks&quot;, &quot;sub&quot;: &quot;BeanName / ContextAware&quot;, &quot;role&quot;: &quot;edge&quot;, &quot;col&quot;: 2, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;b4&quot;, &quot;label&quot;: &quot;4. BPP BeforeInit&quot;, &quot;sub&quot;: &quot;BeanPostProcessor hook&quot;, &quot;role&quot;: &quot;worker&quot;, &quot;col&quot;: 3, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;b5&quot;, &quot;label&quot;: &quot;5. Init Callbacks&quot;, &quot;sub&quot;: &quot;@PostConstruct / init()&quot;, &quot;role&quot;: &quot;queue&quot;, &quot;col&quot;: 3, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;b6&quot;, &quot;label&quot;: &quot;6. BPP AfterInit&quot;, &quot;sub&quot;: &quot;AOP &amp; @Transactional proxy!&quot;, &quot;role&quot;: &quot;cache&quot;, &quot;col&quot;: 2, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;b7&quot;, &quot;label&quot;: &quot;7. Bean Ready&quot;, &quot;sub&quot;: &quot;In ApplicationContext&quot;, &quot;role&quot;: &quot;db&quot;, &quot;col&quot;: 1, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;b8&quot;, &quot;label&quot;: &quot;8. Shutdown&quot;, &quot;sub&quot;: &quot;@PreDestroy / destroy()&quot;, &quot;role&quot;: &quot;storage&quot;, &quot;col&quot;: 0, &quot;row&quot;: 1}], &quot;edges&quot;: [{&quot;from&quot;: &quot;b1&quot;, &quot;to&quot;: &quot;b2&quot;}, {&quot;from&quot;: &quot;b2&quot;, &quot;to&quot;: &quot;b3&quot;}, {&quot;from&quot;: &quot;b3&quot;, &quot;to&quot;: &quot;b4&quot;}, {&quot;from&quot;: &quot;b4&quot;, &quot;to&quot;: &quot;b5&quot;}, {&quot;from&quot;: &quot;b5&quot;, &quot;to&quot;: &quot;b6&quot;}, {&quot;from&quot;: &quot;b6&quot;, &quot;to&quot;: &quot;b7&quot;}, {&quot;from&quot;: &quot;b7&quot;, &quot;to&quot;: &quot;b8&quot;}], &quot;steps&quot;: [{&quot;nodes&quot;: [&quot;b1&quot;, &quot;b2&quot;, &quot;b3&quot;], &quot;edges&quot;: [0, 1], &quot;text&quot;: &quot;Spring constructs the bean, injects its dependencies, and fires Aware interfaces.&quot;}, {&quot;nodes&quot;: [&quot;b4&quot;, &quot;b5&quot;, &quot;b6&quot;], &quot;edges&quot;: [2, 3, 4], &quot;text&quot;: &quot;@PostConstruct runs before postProcessAfterInitialization wraps the bean in AOP/@Transactional proxies.&quot;}, {&quot;nodes&quot;: [&quot;b7&quot;, &quot;b8&quot;], &quot;edges&quot;: [5, 6], &quot;text&quot;: &quot;The bean serves requests until shutdown triggers @PreDestroy and destroy callbacks.&quot;}]}" data-ascii="1. Instantiate (constructor)
+2. Populate dependencies (setters/fields)
+3. Aware callbacks (BeanNameAware, ApplicationContextAware)
+4. BeanPostProcessor.postProcessBeforeInitialization
+5. Initialization: @PostConstruct → InitializingBean.afterPropertiesSet → custom init-method
+6. BeanPostProcessor.postProcessAfterInitialization   ← proxies (AOP, @Transactional) are created here
+7. Bean ready for use
+8. On shutdown: @PreDestroy → DisposableBean.destroy → custom destroy-method"></div>
+<ul>
+<li><code>@PostConstruct</code> is for initialization that needs dependencies (warm caches, validate config). Avoid long blocking work (slows startup).
+</li>
+<li><code>ApplicationRunner</code>/<code>CommandLineRunner</code> run after the context starts; <code>@EventListener(ApplicationReadyEvent.class)</code> runs when the app is ready to serve.
+</li></ul>
+<h3 id="96-circular-dependencies">9.6 Circular dependencies<a class="heading-anchor" href="#96-circular-dependencies" aria-label="Link to section">#</a></h3>
+<p>A needs B and B needs A. With constructor injection, Spring fails at startup (Spring Boot 2.6+ also prohibits circular references by default). Fix the design: extract a third bean, use events, or rethink responsibilities. <code>@Lazy</code> is a workaround, not a fix.</p>
+<h3 id="97-configuration-and-profiles">9.7 Configuration and profiles<a class="heading-anchor" href="#97-configuration-and-profiles" aria-label="Link to section">#</a></h3>
+<div class="code-card"><div class="code-header"><span class="code-lang">yaml</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-cm"># application.yml</span>
+payments:
+  base-url: https://api.payments.example
+  timeout: 2s
+  retry:
+    max-attempts: <span class="tok-num">3</span>
+spring:
+  profiles:
+    active: dev
+---
+spring:
+  config:
+    activate:
+      on-profile: prod
+payments:
+  base-url: https://api.payments.prod</code></pre></div>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code>@ConfigurationProperties(prefix = <span class="tok-str">&quot;payments&quot;</span>)
+@Validated
+<span class="tok-kw">public</span> <span class="tok-kw">record</span> PaymentProperties(@NotBlank String baseUrl, Duration timeout, Retry retry) {
+    <span class="tok-kw">public</span> <span class="tok-kw">record</span> Retry(@Min(<span class="tok-num">1</span>) <span class="tok-kw">int</span> maxAttempts) {}
+}
+<span class="tok-cm">// enable with @EnableConfigurationProperties(PaymentProperties.class) or @ConfigurationPropertiesScan</span></code></pre></div>
+<ul>
+<li><strong>Property source order (high → low precedence, simplified):</strong> command-line args → environment variables → profile-specific config files → <code>application.yml</code> → defaults. Environment variables override files (useful in containers).
+</li>
+<li>Prefer <code>@ConfigurationProperties</code> (typed, validated, grouped) over many <code>@Value</code> annotations.
+</li>
+<li>Secrets come from environment variables, a vault, or a secrets manager, never committed files.
+</li></ul>
+<h3 id="98-aop-aspect-oriented-programming">9.8 AOP (Aspect-Oriented Programming)<a class="heading-anchor" href="#98-aop-aspect-oriented-programming" aria-label="Link to section">#</a></h3>
+<ul>
+<li>Adds cross-cutting behavior (transactions, security, caching, logging, metrics, retries) around methods without changing them.
+</li>
+<li>Spring AOP uses <strong>proxies</strong>: <strong>JDK dynamic proxies</strong> (if the bean implements an interface and proxying by interface is configured) or <strong>CGLIB subclasses</strong> (default in Spring Boot).
+</li></ul>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code>@Aspect
+@Component
+<span class="tok-kw">class</span> TimingAspect {
+    @Around(<span class="tok-str">&quot;@annotation(Timed)&quot;</span>)
+    Object time(ProceedingJoinPoint pjp) <span class="tok-kw">throws</span> Throwable {
+        <span class="tok-kw">long</span> start = System.nanoTime();
+        <span class="tok-kw">try</span> { <span class="tok-kw">return</span> pjp.proceed(); }
+        <span class="tok-kw">finally</span> { log.info(<span class="tok-str">&quot;{} took {} ms&quot;</span>, pjp.getSignature(), (System.nanoTime() - start) / 1_000_000); }
+    }
+}</code></pre></div>
+<p><strong>Proxy limitations (very commonly asked)</strong></p>
+<ol>
+<li><strong>Self-invocation:</strong> calling an annotated method from another method of the same class (<code>this.method()</code>) bypasses the proxy, so <code>@Transactional</code>, <code>@Async</code>, <code>@Cacheable</code> do not apply.
+</li>
+<li><strong><code>private</code> methods</strong> are not intercepted; <code>final</code> methods/classes cannot be proxied by CGLIB.
+</li>
+<li>Only Spring-managed beans are proxied (objects created with <code>new</code> are not).
+</li></ol>
+<p>Fixes: move the method to another bean, inject the bean&#x27;s own proxy (<code>@Lazy</code> self-injection or <code>ObjectProvider</code>), or use AspectJ weaving.</p>
+<h3 id="99-spring-core-interview-questions">9.9 Spring core interview questions<a class="heading-anchor" href="#99-spring-core-interview-questions" aria-label="Link to section">#</a></h3>
+<p><strong>Q1. What is the difference between <code>@Component</code>, <code>@Service</code>, <code>@Repository</code>, <code>@Controller</code>?</strong> All are component-scanned beans. <code>@Repository</code> adds translation of persistence exceptions to Spring&#x27;s <code>DataAccessException</code>; <code>@Controller</code> marks web controllers; <code>@Service</code> documents intent.</p>
+<p><strong>Q2. Why constructor injection?</strong> Immutable, explicit dependencies, easier testing, fail-fast for missing or circular dependencies.</p>
+<p><strong>Q3. Default bean scope and its implication?</strong> Singleton: one shared instance, so beans must be stateless or thread-safe.</p>
+<p><strong>Q4. What is a BeanPostProcessor?</strong> A hook to modify beans before/after initialization; Spring uses it to create AOP proxies (transactions, async, security).</p>
+<p><strong>Q5. Why does <code>@Transactional</code> not work when calling a method in the same class?</strong> The call does not go through the Spring proxy, so no transaction interceptor runs.</p>
+<p><strong>Q6. JDK proxy vs CGLIB proxy?</strong> JDK proxies implement interfaces only; CGLIB creates a subclass of the class (cannot proxy final classes/methods). Spring Boot uses CGLIB by default.</p>
+<hr>
+          <footer class="chapter-footer">
+            <div class="complete-row"><span>Finished revising this chapter? Track your progress across the guide.</span><button class="complete-btn" id="complete-chapter-btn" type="button">○ Mark chapter complete</button></div>
+            <div class="prev-next"><a class="pn-card prev" href="08-jvm-tuning-troubleshooting.html"><span class="pn-label">← Previous</span><span class="pn-title">JVM tuning &amp; troubleshooting</span></a><a class="pn-card next" href="10-spring-boot.html"><span class="pn-label">Next →</span><span class="pn-title">Spring Boot</span></a></div>
+          </footer>
+        </article><aside class="toc" aria-label="On this page"><div class="toc-title">On this page</div><a href="#91-inversion-of-control-and-dependency-injection" class="">9.1 Inversion of Control and Dependency Injection</a>
+<a href="#92-the-applicationcontext-and-bean-definitions" class="">9.2 The ApplicationContext and bean definitions</a>
+<a href="#93-resolving-multiple-candidates" class="">9.3 Resolving multiple candidates</a>
+<a href="#94-bean-scopes" class="">9.4 Bean scopes</a>
+<a href="#95-bean-lifecycle" class="">9.5 Bean lifecycle</a>
+<a href="#96-circular-dependencies" class="">9.6 Circular dependencies</a>
+<a href="#97-configuration-and-profiles" class="">9.7 Configuration and profiles</a>
+<a href="#98-aop-aspect-oriented-programming" class="">9.8 AOP (Aspect-Oriented Programming)</a>
+<a href="#99-spring-core-interview-questions" class="">9.9 Spring core interview questions</a></aside></main>
+  </div>
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/nav.js"></script>
+  <script src="../assets/diagrams.js"></script>
+</body>
+</html>

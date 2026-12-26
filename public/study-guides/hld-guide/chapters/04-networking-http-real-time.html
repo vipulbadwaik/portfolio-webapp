@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>4. Networking, HTTP &amp; real-time — HLD SDE-2 Study Guide</title>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <script>
+    (function(){
+      var t = localStorage.getItem('hld-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+</head>
+<body data-chapter="04-networking-http-real-time">
+  <div class="reading-progress" id="reading-progress"></div>
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Toggle menu">☰</button>
+    <a class="topbar-brand" href="../index.html">
+      <span class="brand-badge">HLD</span>
+      <span>System Design Guide · SDE-2</span>
+    </a>
+    <div class="topbar-spacer"></div>
+    <button class="search-trigger js-open-search" type="button" aria-label="Search chapters and diagrams">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Search chapters &amp; diagrams...</span>
+      <kbd>/</kbd>
+    </button>
+    <button class="icon-btn" id="theme-toggle" type="button">🌙 Dark</button>
+  </header>
+
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+  <div class="shell">
+    <nav class="sidebar" id="sidebar" aria-label="Chapters"></nav>
+    <main class="main">
+      
+        <article class="article">
+          <div class="chapter-meta">
+            <span class="pill">Chapter 4 of 30</span>
+            <span class="pill pill-muted">Foundations</span>
+            <span class="pill pill-muted">⏱ 20 min read</span>
+            <span class="pill pill-success">⚡ 4 animated diagrams</span>
+          </div>
+          <h1>4. Networking, HTTP, and real-time communication (polling, SSE, WebSocket, WebRTC)</h1>
+          <h3 id="41-what-happens-when-you-type-a-url">4.1 What happens when you type a URL<a class="heading-anchor" href="#41-what-happens-when-you-type-a-url" aria-label="Link to section">#</a></h3>
+<ol>
+<li>Browser checks its cache, then the OS resolves the domain via <strong>DNS</strong> (recursive resolver → root → TLD → authoritative server).
+</li>
+<li>TCP connection (3-way handshake: SYN, SYN-ACK, ACK).
+</li>
+<li>TLS handshake for HTTPS (certificate check, key exchange).
+</li>
+<li>HTTP request sent, possibly through a CDN and load balancer.
+</li>
+<li>Server processes, returns a response.
+</li>
+<li>Browser renders HTML, fetches CSS/JS/images (often from a CDN).
+</li></ol>
+<h3 id="42-osi-tcp-ip-layers-just-enough">4.2 OSI / TCP-IP layers (just enough)<a class="heading-anchor" href="#42-osi-tcp-ip-layers-just-enough" aria-label="Link to section">#</a></h3>
+<ul>
+<li><strong>L3 (network):</strong> IP addresses, routing.
+</li>
+<li><strong>L4 (transport):</strong> TCP (reliable, ordered, connection) vs UDP (fast, no guarantees).
+</li>
+<li><strong>L7 (application):</strong> HTTP, gRPC, WebSocket, DNS.
+</li></ul>
+<h3 id="43-tcp-vs-udp">4.3 TCP vs UDP<a class="heading-anchor" href="#43-tcp-vs-udp" aria-label="Link to section">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th></th><th>TCP</th><th>UDP</th></tr></thead><tbody><tr><td>Reliability</td><td>Guaranteed delivery, retransmit</td><td>None</td></tr><tr><td>Ordering</td><td>Yes</td><td>No</td></tr><tr><td>Overhead</td><td>Higher</td><td>Lower</td></tr><tr><td>Use</td><td>Web, APIs, DB, file transfer</td><td>Video calls, gaming, DNS, live streaming</td></tr></tbody></table></div>
+<h3 id="44-http-in-depth">4.4 HTTP in depth<a class="heading-anchor" href="#44-http-in-depth" aria-label="Link to section">#</a></h3>
+<h4 id="441-what-an-http-request-and-response-look-like">4.4.1 What an HTTP request and response look like<a class="heading-anchor" href="#441-what-an-http-request-and-response-look-like" aria-label="Link to section">#</a></h4>
+<div class="schema-card"><div class="code-header"><span class="code-lang">HTTP / API Example</span><button class="copy-btn" type="button">Copy</button></div><pre><code>GET /v1/products/42?fields=name,price HTTP/1.1        ← method, path + query, version
+Host: api.shop.com
+Accept: application/json
+Authorization: Bearer eyJhbGciOi...
+If-None-Match: &quot;v7&quot;                                    ← conditional request (cache check)
+
+HTTP/1.1 200 OK                                        ← version, status code
+Content-Type: application/json
+Cache-Control: public, max-age=60
+ETag: &quot;v8&quot;
+
+{&quot;id&quot;:42,&quot;name&quot;:&quot;Shoes&quot;,&quot;price&quot;:1999}                  ← body</code></pre></div>
+<p>HTTP is <strong>stateless</strong>: each request carries everything the server needs (auth token, cookies). State lives in the client, a database, or a session store. This is what makes horizontal scaling easy.</p>
+<h4 id="442-http-methods">4.4.2 HTTP methods<a class="heading-anchor" href="#442-http-methods" aria-label="Link to section">#</a></h4>
+<div class="table-wrap"><table><thead><tr><th>Method</th><th>Purpose</th><th>Safe (no side effects)</th><th>Idempotent</th><th>Cacheable</th><th>Has body</th></tr></thead><tbody><tr><td><code>GET</code></td><td>Read a resource</td><td>Yes</td><td>Yes</td><td>Yes</td><td>No (should not)</td></tr><tr><td><code>HEAD</code></td><td>Same as GET but headers only (check existence/size)</td><td>Yes</td><td>Yes</td><td>Yes</td><td>No</td></tr><tr><td><code>POST</code></td><td>Create a resource, or trigger an action</td><td>No</td><td><strong>No</strong></td><td>Rarely</td><td>Yes</td></tr><tr><td><code>PUT</code></td><td>Replace a resource entirely (create if client picks the ID)</td><td>No</td><td>Yes</td><td>No</td><td>Yes</td></tr><tr><td><code>PATCH</code></td><td>Partially update a resource</td><td>No</td><td>Not guaranteed</td><td>No</td><td>Yes</td></tr><tr><td><code>DELETE</code></td><td>Delete a resource</td><td>No</td><td>Yes</td><td>No</td><td>Optional</td></tr><tr><td><code>OPTIONS</code></td><td>Ask which methods/headers are allowed (used by CORS preflight)</td><td>Yes</td><td>Yes</td><td>No</td><td>No</td></tr></tbody></table></div>
+<p><strong>Idempotent</strong> means doing it twice has the same effect as once. <code>DELETE /orders/7</code> twice leaves the order deleted (second call may return 404, but the state is the same). <code>POST /orders</code> twice creates two orders, which is why POST needs an <strong>idempotency key</strong> for safe retries.</p>
+<p><strong>GET vs POST (common question)</strong></p>
+<div class="table-wrap"><table><thead><tr><th></th><th>GET</th><th>POST</th></tr></thead><tbody><tr><td>Data location</td><td>URL query string</td><td>Request body</td></tr><tr><td>Caching</td><td>Cached by browsers, CDNs, proxies</td><td>Not cached by default</td></tr><tr><td>Bookmark / share</td><td>Yes</td><td>No</td></tr><tr><td>Length limit</td><td>URLs are limited in practice (~2-8 KB by browsers/servers)</td><td>Large bodies OK</td></tr><tr><td>Security</td><td>Query strings end up in logs and browser history; never put secrets/passwords there</td><td>Body not logged by default (still needs HTTPS)</td></tr><tr><td>Retry safety</td><td>Safe to retry</td><td>Not safe without idempotency key</td></tr><tr><td>Use</td><td>Fetch data, search</td><td>Create, submit forms, actions</td></tr></tbody></table></div>
+<p><strong>PUT vs PATCH vs POST</strong></p>
+<ul>
+<li><code>POST /users</code> → server creates and assigns ID.
+</li>
+<li><code>PUT /users/42</code> → replace user 42 with this full representation.
+</li>
+<li><code>PATCH /users/42 {&quot;email&quot;: &quot;new@x.com&quot;}</code> → change only email.
+</li></ul>
+<h4 id="443-status-codes-and-when-to-use-each">4.4.3 Status codes (and when to use each)<a class="heading-anchor" href="#443-status-codes-and-when-to-use-each" aria-label="Link to section">#</a></h4>
+<div class="table-wrap"><table><thead><tr><th>Class</th><th>Codes</th></tr></thead><tbody><tr><td><strong>1xx Informational</strong></td><td><code>101 Switching Protocols</code> (WebSocket upgrade)</td></tr><tr><td><strong>2xx Success</strong></td><td><code>200 OK</code>, <code>201 Created</code> (+ <code>Location</code> header), <code>202 Accepted</code> (async processing started), <code>204 No Content</code> (success, empty body)</td></tr><tr><td><strong>3xx Redirect</strong></td><td><code>301 Moved Permanently</code> (cached by browsers), <code>302 Found</code> / <code>307 Temporary Redirect</code> (not cached; 307 keeps the method), <code>308 Permanent Redirect</code> (keeps method), <code>304 Not Modified</code> (use your cached copy)</td></tr><tr><td><strong>4xx Client error</strong></td><td><code>400 Bad Request</code> (invalid input), <code>401 Unauthorized</code> (not authenticated), <code>403 Forbidden</code> (authenticated but not allowed), <code>404 Not Found</code>, <code>405 Method Not Allowed</code>, <code>409 Conflict</code> (version conflict, duplicate), <code>412 Precondition Failed</code> (<code>If-Match</code> failed), <code>413 Payload Too Large</code>, <code>415 Unsupported Media Type</code>, <code>422 Unprocessable Entity</code> (valid JSON but fails business validation), <code>429 Too Many Requests</code> (+ <code>Retry-After</code>)</td></tr><tr><td><strong>5xx Server error</strong></td><td><code>500 Internal Server Error</code>, <code>502 Bad Gateway</code> (bad response from upstream), <code>503 Service Unavailable</code> (overloaded/maintenance, + <code>Retry-After</code>), <code>504 Gateway Timeout</code> (upstream too slow)</td></tr></tbody></table></div>
+<p>Retry rule: retry <code>429</code>, <code>502</code>, <code>503</code>, <code>504</code> and network timeouts (with backoff, and only for idempotent requests). Do not retry most <code>4xx</code>.</p>
+<h4 id="444-important-headers">4.4.4 Important headers<a class="heading-anchor" href="#444-important-headers" aria-label="Link to section">#</a></h4>
+<div class="table-wrap"><table><thead><tr><th>Header</th><th>Purpose</th></tr></thead><tbody><tr><td><code>Content-Type</code> / <code>Accept</code></td><td>Format of body / format the client wants (<code>application/json</code>)</td></tr><tr><td><code>Authorization</code></td><td>Credentials (<code>Bearer &lt;token&gt;</code>)</td></tr><tr><td><code>Cookie</code> / <code>Set-Cookie</code></td><td>Session cookies. Flags: <code>HttpOnly</code> (JS cannot read, protects from XSS), <code>Secure</code> (HTTPS only), <code>SameSite=Lax/Strict</code> (CSRF protection)</td></tr><tr><td><code>Cache-Control</code></td><td>Caching rules (see 4.4.5)</td></tr><tr><td><code>ETag</code> / <code>If-None-Match</code></td><td>Version tag for conditional GET (→ <code>304</code>)</td></tr><tr><td><code>If-Match</code></td><td>Optimistic concurrency on writes: update only if version matches (→ <code>412</code> if not)</td></tr><tr><td><code>Last-Modified</code> / <code>If-Modified-Since</code></td><td>Time-based conditional requests</td></tr><tr><td><code>Content-Encoding</code> / <code>Accept-Encoding</code></td><td>Compression (<code>gzip</code>, <code>br</code>)</td></tr><tr><td><code>Connection: keep-alive</code></td><td>Reuse TCP connection</td></tr><tr><td><code>Upgrade</code></td><td>Switch protocol (WebSocket)</td></tr><tr><td><code>Retry-After</code></td><td>When to retry after <code>429</code>/<code>503</code></td></tr><tr><td><code>Idempotency-Key</code></td><td>Dedupe retried POSTs</td></tr><tr><td><code>X-Forwarded-For</code>, <code>X-Request-ID</code> / <code>traceparent</code></td><td>Real client IP behind proxies; request tracing</td></tr><tr><td><code>Access-Control-Allow-Origin</code> etc.</td><td>CORS (see 4.4.6)</td></tr><tr><td><code>Strict-Transport-Security</code> (HSTS)</td><td>Force browsers to always use HTTPS</td></tr></tbody></table></div>
+<h4 id="445-http-caching">4.4.5 HTTP caching<a class="heading-anchor" href="#445-http-caching" aria-label="Link to section">#</a></h4>
+<ul>
+<li><code>Cache-Control: public, max-age=31536000, immutable</code> → static assets with versioned file names; cache for a year.
+</li>
+<li><code>Cache-Control: private, max-age=60</code> → only the browser may cache (user-specific data).
+</li>
+<li><code>Cache-Control: no-cache</code> → may store, but must revalidate with the server before use.
+</li>
+<li><code>Cache-Control: no-store</code> → never store (sensitive data).
+</li>
+<li><code>s-maxage</code> → TTL for shared caches (CDN) separately from browsers.
+</li>
+<li><code>stale-while-revalidate=30</code> → serve stale while fetching fresh in the background.
+</li></ul>
+<p><strong>Revalidation flow</strong></p>
+<div class="schema-card"><div class="code-header"><span class="code-lang">Formula / Pseudocode</span><button class="copy-btn" type="button">Copy</button></div><pre><code>1st request:  GET /logo.png              → 200 OK, ETag: &quot;abc&quot;, max-age=60
+after 60 s:   GET /logo.png
+              If-None-Match: &quot;abc&quot;       → 304 Not Modified (no body, saves bandwidth)</code></pre></div>
+<h4 id="446-cors-cross-origin-resource-sharing">4.4.6 CORS (Cross-Origin Resource Sharing)<a class="heading-anchor" href="#446-cors-cross-origin-resource-sharing" aria-label="Link to section">#</a></h4>
+<ul>
+<li>Browsers block JavaScript on <code>app.com</code> from reading responses from <code>api.other.com</code> unless the server allows it.
+</li>
+<li>Server sends <code>Access-Control-Allow-Origin: https://app.com</code> (plus allowed methods/headers).
+</li>
+<li>&quot;Non-simple&quot; requests (e.g., <code>PUT</code>, custom headers, JSON content type) trigger a <strong>preflight</strong> <code>OPTIONS</code> request first. Cache it with <code>Access-Control-Max-Age</code> to save round trips.
+</li>
+<li>CORS is a browser protection. It does not protect your API from servers or curl; you still need auth.
+</li></ul>
+<h4 id="447-http-versions">4.4.7 HTTP versions<a class="heading-anchor" href="#447-http-versions" aria-label="Link to section">#</a></h4>
+<div class="table-wrap"><table><thead><tr><th>Version</th><th>Key features</th><th>Problems it solved / left</th></tr></thead><tbody><tr><td>HTTP/1.0</td><td>New TCP connection per request</td><td>Very slow (handshake every time)</td></tr><tr><td>HTTP/1.1</td><td><strong>Keep-alive</strong> (reuse connections), chunked transfer, <code>Host</code> header</td><td>One request at a time per connection → browsers open ~6 connections per host; <strong>head-of-line blocking</strong></td></tr><tr><td>HTTP/2</td><td>Binary framing, <strong>multiplexing</strong> many streams on one TCP connection, header compression (HPACK), stream priorities</td><td>Fixes HTTP-level HOL blocking, but a lost TCP packet still stalls all streams</td></tr><tr><td>HTTP/3</td><td>Runs over <strong>QUIC (UDP)</strong>: per-stream loss recovery, faster handshake (1-RTT, 0-RTT resumption), <strong>connection migration</strong> (switch Wi-Fi → 4G without reconnecting)</td><td>Some networks block/limit UDP (falls back to HTTP/2)</td></tr></tbody></table></div>
+<p>gRPC uses HTTP/2. Most CDNs and browsers support HTTP/3 today.</p>
+<h4 id="448-https-and-tls">4.4.8 HTTPS and TLS<a class="heading-anchor" href="#448-https-and-tls" aria-label="Link to section">#</a></h4>
+<ul>
+<li>TLS encrypts traffic (confidentiality), verifies the server identity via a <strong>certificate</strong> signed by a trusted CA (authentication), and detects tampering (integrity).
+</li>
+<li><strong>TLS 1.3 handshake:</strong> 1 round trip (0-RTT for resumed sessions, with replay caveats). TLS 1.2 needed 2.
+</li>
+<li>Asymmetric crypto (key exchange, e.g., ECDHE) sets up a shared secret; symmetric crypto (AES-GCM, ChaCha20) encrypts the data because it is fast.
+</li>
+<li><strong>TLS termination</strong> at the LB/CDN/Nginx; re-encrypt to backends (or mTLS in a service mesh) for zero-trust networks.
+</li>
+<li>Automate certificate renewal (Let&#x27;s Encrypt, AWS ACM).
+</li></ul>
+<h4 id="449-connection-reuse-and-pooling">4.4.9 Connection reuse and pooling<a class="heading-anchor" href="#449-connection-reuse-and-pooling" aria-label="Link to section">#</a></h4>
+<ul>
+<li>Each new HTTPS connection costs DNS + TCP handshake + TLS handshake (several round trips; ~100+ ms across regions).
+</li>
+<li>Reuse connections (keep-alive, HTTP/2) and use <strong>connection pools</strong> in HTTP clients for service-to-service calls.
+</li>
+<li>Set pool size, connect timeout, read timeout, and idle timeout explicitly.
+</li></ul>
+<hr>
+<h3 id="45-real-time-communication-in-depth">4.5 Real-time communication in depth<a class="heading-anchor" href="#45-real-time-communication-in-depth" aria-label="Link to section">#</a></h3>
+<p>&quot;Real-time&quot; means the user sees new data without refreshing. The main question is <strong>who starts the communication and how often data changes.</strong></p>
+<div class="diagram-mount" data-spec="{&quot;type&quot;: &quot;arch&quot;, &quot;title&quot;: &quot;Real-Time Communication Spectrum&quot;, &quot;banner&quot;: {&quot;left&quot;: &quot;Client pulls&quot;, &quot;right&quot;: &quot;Server pushes&quot;}, &quot;nodeW&quot;: 152, &quot;colGap&quot;: 34, &quot;nodes&quot;: [{&quot;id&quot;: &quot;sp&quot;, &quot;label&quot;: &quot;Short Polling&quot;, &quot;sub&quot;: &quot;Timer requests&quot;, &quot;role&quot;: &quot;client&quot;, &quot;col&quot;: 0, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;lp&quot;, &quot;label&quot;: &quot;Long Polling&quot;, &quot;sub&quot;: &quot;Hold until event&quot;, &quot;role&quot;: &quot;edge&quot;, &quot;col&quot;: 1, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;sse&quot;, &quot;label&quot;: &quot;SSE&quot;, &quot;sub&quot;: &quot;One-way push (HTTP)&quot;, &quot;role&quot;: &quot;service&quot;, &quot;col&quot;: 2, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;ws&quot;, &quot;label&quot;: &quot;WebSocket&quot;, &quot;sub&quot;: &quot;Two-way full duplex&quot;, &quot;role&quot;: &quot;worker&quot;, &quot;col&quot;: 3, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;rtc&quot;, &quot;label&quot;: &quot;WebRTC&quot;, &quot;sub&quot;: &quot;P2P audio / video&quot;, &quot;role&quot;: &quot;storage&quot;, &quot;col&quot;: 4, &quot;row&quot;: 0}], &quot;edges&quot;: [{&quot;from&quot;: &quot;sp&quot;, &quot;to&quot;: &quot;lp&quot;}, {&quot;from&quot;: &quot;lp&quot;, &quot;to&quot;: &quot;sse&quot;}, {&quot;from&quot;: &quot;sse&quot;, &quot;to&quot;: &quot;ws&quot;}, {&quot;from&quot;: &quot;ws&quot;, &quot;to&quot;: &quot;rtc&quot;}], &quot;steps&quot;: [{&quot;nodes&quot;: [&quot;sp&quot;], &quot;edges&quot;: [], &quot;text&quot;: &quot;Short polling asks the server on a fixed interval even when nothing changed.&quot;}, {&quot;nodes&quot;: [&quot;lp&quot;], &quot;edges&quot;: [0], &quot;text&quot;: &quot;Long polling keeps the HTTP request open until new data arrives or a timeout hits.&quot;}, {&quot;nodes&quot;: [&quot;sse&quot;], &quot;edges&quot;: [1], &quot;text&quot;: &quot;SSE keeps one HTTP stream open so the server can push live updates one way.&quot;}, {&quot;nodes&quot;: [&quot;ws&quot;], &quot;edges&quot;: [2], &quot;text&quot;: &quot;WebSocket upgrades to a persistent two-way connection for chat, games, and live sync.&quot;}, {&quot;nodes&quot;: [&quot;rtc&quot;], &quot;edges&quot;: [3], &quot;text&quot;: &quot;WebRTC streams real-time media peer-to-peer with ultra-low latency.&quot;}]}" data-ascii="Client pulls                                           Server pushes
+───────────────────────────────────────────────────────────────────────▶
+Short polling → Long polling → SSE (one-way push) → WebSocket (two-way) → WebRTC (peer-to-peer media)"></div>
+<h4 id="451-short-polling">4.5.1 Short polling<a class="heading-anchor" href="#451-short-polling" aria-label="Link to section">#</a></h4>
+<p>The client asks on a timer: &quot;anything new?&quot;</p>
+<div class="code-card"><div class="code-header"><span class="code-lang">javascript</span><button class="copy-btn" type="button">Copy</button></div><pre><code>setInterval(<span class="tok-kw">async</span> () =&gt; {
+  <span class="tok-kw">const</span> res = <span class="tok-kw">await</span> fetch(<span class="tok-str">&#x27;/v1/orders/123/status&#x27;</span>);
+  render(<span class="tok-kw">await</span> res.json());
+}, <span class="tok-num">5000</span>);   <span class="tok-cm">// every 5 s</span></code></pre></div>
+<ul>
+<li><strong>Pros:</strong> simplest; works everywhere; stateless servers; easy to cache (CDN can serve identical responses).
+</li>
+<li><strong>Cons:</strong> wasted requests when nothing changed; latency up to the interval; heavy load at scale.
+</li>
+<li><strong>Cost math:</strong> 1M users polling every 5 s = <strong>200k requests/s</strong>, most returning &quot;no change&quot;.
+</li>
+<li><strong>Use for:</strong> order status every 10-30 s, dashboards that refresh every minute, job progress, and data that is identical for everyone (live score JSON cached on a CDN with a 2-5 s TTL scales extremely well).
+</li></ul>
+<h4 id="452-long-polling">4.5.2 Long polling<a class="heading-anchor" href="#452-long-polling" aria-label="Link to section">#</a></h4>
+<p>The client sends a request; the server <strong>holds it open</strong> until there is new data or a timeout (e.g., 30 s), then responds. The client immediately sends the next request.</p>
+<div class="diagram-mount" data-spec="{&quot;type&quot;: &quot;sequence&quot;, &quot;title&quot;: &quot;Long Polling Request &amp; Timeout Flow&quot;, &quot;actors&quot;: [{&quot;id&quot;: &quot;c&quot;, &quot;label&quot;: &quot;Client&quot;, &quot;sub&quot;: &quot;Browser / App&quot;, &quot;role&quot;: &quot;client&quot;}, {&quot;id&quot;: &quot;s&quot;, &quot;label&quot;: &quot;Server&quot;, &quot;sub&quot;: &quot;Holds connection&quot;, &quot;role&quot;: &quot;service&quot;}], &quot;messages&quot;: [{&quot;tag&quot;: &quot;1&quot;, &quot;from&quot;: &quot;c&quot;, &quot;to&quot;: &quot;s&quot;, &quot;label&quot;: &quot;GET /updates?cursor=105&quot;}, {&quot;tag&quot;: &quot;2&quot;, &quot;note&quot;: true, &quot;label&quot;: &quot;Server waits... new message 106 arrives&quot;}, {&quot;tag&quot;: &quot;3&quot;, &quot;from&quot;: &quot;s&quot;, &quot;to&quot;: &quot;c&quot;, &quot;label&quot;: &quot;200 OK  [msg 106]&quot;, &quot;dashed&quot;: true}, {&quot;tag&quot;: &quot;4&quot;, &quot;from&quot;: &quot;c&quot;, &quot;to&quot;: &quot;s&quot;, &quot;label&quot;: &quot;GET /updates?cursor=106 (immediately reconnects)&quot;}, {&quot;tag&quot;: &quot;5&quot;, &quot;note&quot;: true, &quot;label&quot;: &quot;Server waits 30 s — nothing arrives (timeout)&quot;, &quot;kind&quot;: &quot;warn&quot;}, {&quot;tag&quot;: &quot;6&quot;, &quot;from&quot;: &quot;s&quot;, &quot;to&quot;: &quot;c&quot;, &quot;label&quot;: &quot;204 No Content  → client reconnects&quot;, &quot;dashed&quot;: true}], &quot;steps&quot;: [{&quot;nodes&quot;: [&quot;c&quot;, &quot;s&quot;], &quot;edges&quot;: [0], &quot;text&quot;: &quot;Client asks for updates after cursor 105.&quot;}, {&quot;nodes&quot;: [&quot;s&quot;], &quot;edges&quot;: [1], &quot;text&quot;: &quot;Instead of replying empty, the server holds the connection open until data arrives.&quot;}, {&quot;nodes&quot;: [&quot;c&quot;, &quot;s&quot;], &quot;edges&quot;: [2], &quot;text&quot;: &quot;As soon as message 106 lands, the server responds with 200 OK.&quot;}, {&quot;nodes&quot;: [&quot;c&quot;, &quot;s&quot;], &quot;edges&quot;: [3], &quot;text&quot;: &quot;Client immediately opens a new request with cursor 106.&quot;}, {&quot;nodes&quot;: [&quot;c&quot;, &quot;s&quot;], &quot;edges&quot;: [4, 5], &quot;text&quot;: &quot;If 30 seconds pass with no events, server sends 204 and the client reconnects.&quot;}]}" data-ascii="Client ── GET /updates?cursor=105 ──▶ Server (waits...)
+                                       new message arrives
+Client ◀── 200 [msg 106] ─────────────
+Client ── GET /updates?cursor=106 ──▶ Server (waits... 30 s, nothing)
+Client ◀── 204 No Content ────────────  (timeout, reconnect)"></div>
+<ul>
+<li><strong>Pros:</strong> near real-time over plain HTTP; works through most proxies and firewalls; fewer empty responses than short polling.
+</li>
+<li><strong>Cons:</strong> each waiting client holds a connection on the server; reconnect overhead after every message; message ordering and gaps need a <strong>cursor</strong> (last seen ID) so nothing is lost between requests.
+</li>
+<li><strong>Use for:</strong> fallback when WebSockets are blocked, moderate real-time needs (early Facebook chat, Dropbox file change notifications used long polling).
+</li></ul>
+<h4 id="453-server-sent-events-sse">4.5.3 Server-Sent Events (SSE)<a class="heading-anchor" href="#453-server-sent-events-sse" aria-label="Link to section">#</a></h4>
+<p>A single long-lived HTTP response where the server keeps writing events. One-way: <strong>server → client</strong>.</p>
+<div class="code-card"><div class="code-header"><span class="code-lang">javascript</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-cm">// Browser</span>
+<span class="tok-kw">const</span> es = <span class="tok-kw">new</span> EventSource(<span class="tok-str">&#x27;/v1/notifications/stream&#x27;</span>);
+es.onmessage = (e) =&gt; showNotification(JSON.parse(e.data));
+es.addEventListener(<span class="tok-str">&#x27;price&#x27;</span>, (e) =&gt; updatePrice(JSON.parse(e.data)));</code></pre></div>
+<div class="schema-card"><div class="code-header"><span class="code-lang">HTTP / API Example</span><button class="copy-btn" type="button">Copy</button></div><pre><code>HTTP/1.1 200 OK
+Content-Type: text/event-stream
+Cache-Control: no-cache
+
+id: 101
+event: price
+data: {&quot;symbol&quot;:&quot;INFY&quot;,&quot;price&quot;:1520.5}
+
+id: 102
+data: {&quot;type&quot;:&quot;notification&quot;,&quot;text&quot;:&quot;Order shipped&quot;}
+
+retry: 5000</code></pre></div>
+<ul>
+<li><strong>Auto-reconnect is built in.</strong> On reconnect the browser sends <code>Last-Event-ID: 102</code>, so the server can resend missed events.
+</li>
+<li><strong>Pros:</strong> very simple; plain HTTP (works with existing LBs, auth cookies, HTTP/2); automatic reconnection and resume; low overhead.
+</li>
+<li><strong>Cons:</strong> one-way only (client sends data via normal HTTP POSTs); text only (UTF-8; binary must be encoded); with HTTP/1.1 browsers allow only ~6 connections per domain (HTTP/2 removes this limit); proxies must not buffer the response (Nginx: <code>proxy_buffering off;</code>).
+</li>
+<li><strong>Use for:</strong> notifications, live feeds, stock tickers, sports scores, progress updates, <strong>AI/LLM token streaming</strong> (ChatGPT-style responses use SSE), dashboards.
+</li></ul>
+<h4 id="454-websocket">4.5.4 WebSocket<a class="heading-anchor" href="#454-websocket" aria-label="Link to section">#</a></h4>
+<p>A persistent, <strong>full-duplex</strong> (both directions at any time) connection over a single TCP connection. Starts as HTTP, then upgrades.</p>
+<p><strong>Handshake</strong></p>
+<div class="schema-card"><div class="code-header"><span class="code-lang">HTTP / API Example</span><button class="copy-btn" type="button">Copy</button></div><pre><code>GET /chat HTTP/1.1
+Host: chat.example.com
+Upgrade: websocket
+Connection: Upgrade
+Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==
+Sec-WebSocket-Version: 13
+
+HTTP/1.1 101 Switching Protocols
+Upgrade: websocket
+Connection: Upgrade
+Sec-WebSocket-Accept: s3pPLMBiTxaQ9kYGzzhZRbK+xOo=</code></pre></div>
+<p>After this, both sides exchange lightweight <strong>frames</strong> (text or binary, a few bytes of overhead each). <code>ws://</code> is plain, <code>wss://</code> is over TLS (always use <code>wss://</code>).</p>
+<p><strong>Client example</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">javascript</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">let</span> ws, retry = <span class="tok-num">0</span>;
+<span class="tok-kw">function</span> connect() {
+  ws = <span class="tok-kw">new</span> WebSocket(`wss:<span class="tok-cm">//chat.example.com/ws?token=${shortLivedToken}`);</span>
+  ws.onopen = () =&gt; { retry = <span class="tok-num">0</span>; ws.send(JSON.stringify({ type: <span class="tok-str">&#x27;resume&#x27;</span>, lastMsgId })); };
+  ws.onmessage = (e) =&gt; handle(JSON.parse(e.data));
+  ws.onclose = () =&gt; {                                   <span class="tok-cm">// reconnect with backoff + jitter</span>
+    <span class="tok-kw">const</span> delay = Math.min(<span class="tok-num">30000</span>, <span class="tok-num">1000</span> * <span class="tok-num">2</span> ** retry++) * (<span class="tok-num">0.5</span> + Math.random());
+    setTimeout(connect, delay);
+  };
+}
+connect();
+ws.send(JSON.stringify({ type: <span class="tok-str">&#x27;message&#x27;</span>, convId: <span class="tok-str">&#x27;c1&#x27;</span>, clientMsgId: <span class="tok-str">&#x27;uuid-1&#x27;</span>, text: <span class="tok-str">&#x27;hi&#x27;</span> }));</code></pre></div>
+<ul>
+<li><strong>Pros:</strong> lowest latency for two-way messaging; tiny per-message overhead; binary support.
+</li>
+<li><strong>Cons:</strong> <strong>stateful</strong> connections make scaling, load balancing, and deploys harder; needs custom reconnection, heartbeats, and resume logic; some corporate proxies break it; no built-in HTTP caching.
+</li>
+<li><strong>Use for:</strong> chat, multiplayer games, collaborative editing (Google Docs, Figma), live trading terminals, presence/typing indicators, live auctions.
+</li></ul>
+<p><strong>Scaling WebSockets (very common deep dive)</strong></p>
+<div class="diagram-mount" data-spec="{&quot;type&quot;: &quot;arch&quot;, &quot;title&quot;: &quot;Scaling WebSocket Gateways&quot;, &quot;nodeW&quot;: 188, &quot;colGap&quot;: 74, &quot;rowGap&quot;: 56, &quot;nodes&quot;: [{&quot;id&quot;: &quot;cli&quot;, &quot;label&quot;: &quot;Clients&quot;, &quot;sub&quot;: &quot;Millions of sockets&quot;, &quot;role&quot;: &quot;client&quot;, &quot;col&quot;: 0, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;lb&quot;, &quot;label&quot;: &quot;L4/L7 Load Balancer&quot;, &quot;sub&quot;: &quot;Least-conn, long timeout&quot;, &quot;role&quot;: &quot;edge&quot;, &quot;col&quot;: 1, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;gw&quot;, &quot;label&quot;: &quot;WebSocket Gateways&quot;, &quot;sub&quot;: &quot;Hold sockets, stateless logic&quot;, &quot;role&quot;: &quot;service&quot;, &quot;col&quot;: 2, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;reg&quot;, &quot;label&quot;: &quot;Redis Registry&quot;, &quot;sub&quot;: &quot;user_id → gateway_id&quot;, &quot;role&quot;: &quot;cache&quot;, &quot;col&quot;: 3, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;bus&quot;, &quot;label&quot;: &quot;Redis Pub/Sub / Kafka&quot;, &quot;sub&quot;: &quot;Per-gateway routing channel&quot;, &quot;role&quot;: &quot;queue&quot;, &quot;col&quot;: 2, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;be&quot;, &quot;label&quot;: &quot;Backend Services&quot;, &quot;sub&quot;: &quot;Chat, notifications&quot;, &quot;role&quot;: &quot;worker&quot;, &quot;col&quot;: 3, &quot;row&quot;: 1}], &quot;edges&quot;: [{&quot;from&quot;: &quot;cli&quot;, &quot;to&quot;: &quot;lb&quot;, &quot;bi&quot;: true, &quot;label&quot;: &quot;WSS&quot;}, {&quot;from&quot;: &quot;lb&quot;, &quot;to&quot;: &quot;gw&quot;, &quot;bi&quot;: true}, {&quot;from&quot;: &quot;gw&quot;, &quot;to&quot;: &quot;reg&quot;, &quot;label&quot;: &quot;register&quot;}, {&quot;from&quot;: &quot;be&quot;, &quot;to&quot;: &quot;reg&quot;, &quot;label&quot;: &quot;lookup user X&quot;, &quot;dashed&quot;: true}, {&quot;from&quot;: &quot;be&quot;, &quot;to&quot;: &quot;bus&quot;, &quot;label&quot;: &quot;publish&quot;}, {&quot;from&quot;: &quot;bus&quot;, &quot;to&quot;: &quot;gw&quot;, &quot;label&quot;: &quot;deliver&quot;}], &quot;steps&quot;: [{&quot;nodes&quot;: [&quot;cli&quot;, &quot;lb&quot;, &quot;gw&quot;], &quot;edges&quot;: [0, 1], &quot;text&quot;: &quot;Clients keep long-lived WebSocket connections through a least-connections load balancer.&quot;}, {&quot;nodes&quot;: [&quot;gw&quot;, &quot;reg&quot;], &quot;edges&quot;: [2], &quot;text&quot;: &quot;Each gateway registers which users are connected to it in Redis.&quot;}, {&quot;nodes&quot;: [&quot;be&quot;, &quot;reg&quot;], &quot;edges&quot;: [3], &quot;text&quot;: &quot;When a backend service must reach user X, it looks up user X&#x27;s gateway.&quot;}, {&quot;nodes&quot;: [&quot;be&quot;, &quot;bus&quot;, &quot;gw&quot;, &quot;cli&quot;], &quot;edges&quot;: [4, 5, 1, 0], &quot;text&quot;: &quot;The event is published to that gateway&#x27;s channel and pushed straight to the socket.&quot;}]}" data-ascii="Clients ⇄ L4/L7 LB (least connections, long idle timeout)
+          ⇄ WebSocket gateway servers (hold connections, no business logic)
+               │ register user → gateway in Redis (connection registry)
+               │ subscribe to Redis Pub/Sub / Kafka for messages destined to their users
+               ▼
+          Backend services (chat, notifications) publish &quot;deliver message to user X&quot;
+               → lookup gateway for user X → route to that gateway → push to socket"></div>
+<ul>
+<li><strong>Connection registry:</strong> <code>user_id → gateway_id</code> (Redis with TTL refreshed by heartbeats). Multi-device users have several entries.
+</li>
+<li><strong>Cross-gateway delivery:</strong> pub/sub channel per gateway, or per user/room; the sender&#x27;s gateway does not need to hold the receiver&#x27;s connection.
+</li>
+<li><strong>Capacity:</strong> one tuned server can hold ~100k to 1M mostly idle connections (limits: memory per connection, file descriptors <code>ulimit -n</code>, kernel TCP buffers, ephemeral ports at the LB). Mostly idle connections are cheap; message rate is the real CPU cost.
+</li>
+<li><strong>Heartbeats:</strong> ping/pong every 20-30 s to detect dead connections and keep NAT/LB idle timeouts from closing the socket.
+</li>
+<li><strong>Authentication:</strong> validate a short-lived token during the handshake (query param or cookie; browsers cannot set custom headers on WebSocket), re-check on token expiry.
+</li>
+<li><strong>Reliability:</strong> connections drop all the time (mobile networks). Messages are persisted first; on reconnect the client sends the last received message ID and the server replays what was missed. Use client message IDs for dedupe.
+</li>
+<li><strong>Deploys:</strong> draining a gateway disconnects thousands of clients at once; reconnect with <strong>jitter</strong> to avoid a reconnect storm; roll gateways slowly.
+</li>
+<li><strong>Backpressure:</strong> if a client reads slowly, its outbound buffer grows; cap the buffer and drop or disconnect slow consumers.
+</li>
+<li><strong>Mobile background:</strong> OSes kill background sockets, so use <strong>push notifications (APNs/FCM)</strong> to wake the app or show alerts when the socket is gone.
+</li></ul>
+<h4 id="455-webrtc">4.5.5 WebRTC<a class="heading-anchor" href="#455-webrtc" aria-label="Link to section">#</a></h4>
+<p>WebRTC lets browsers and apps send <strong>audio, video, and arbitrary data directly peer-to-peer</strong> with very low latency (typically under ~500 ms, often ~100-200 ms).</p>
+<p><strong>Pieces</strong></p>
+<ul>
+<li><strong>Media channels:</strong> audio/video over <strong>SRTP</strong> (encrypted RTP) on <strong>UDP</strong>. Late packets are dropped rather than retransmitted, so latency stays low.
+</li>
+<li><strong>Data channels:</strong> arbitrary data over SCTP/DTLS; can be reliable or unreliable (good for game state, file transfer).
+</li>
+<li><strong>Encryption is mandatory</strong> (DTLS-SRTP).
+</li>
+<li><strong>Signaling:</strong> WebRTC does <strong>not</strong> define how peers find each other. You build a signaling server (usually WebSocket) to exchange:
+<ul>
+<li><strong>SDP offer/answer:</strong> which codecs, media, and settings each peer supports.
+</li>
+<li><strong>ICE candidates:</strong> possible network addresses to reach each peer.
+</li></ul>
+</li>
+<li><strong>NAT traversal:</strong> most devices sit behind NAT/firewalls.
+<ul>
+<li><strong>STUN server:</strong> tells a peer its public IP/port so peers can try to connect directly.
+</li>
+<li><strong>TURN server:</strong> relays media when a direct connection is impossible (symmetric NAT, strict firewalls). Costly bandwidth; needed for a meaningful share of calls.
+</li>
+<li><strong>ICE:</strong> the process that tries all candidates (local, STUN-derived, TURN relay) and picks the best working path.
+</li></ul>
+</li></ul>
+<p><strong>Call setup flow</strong></p>
+<div class="diagram-mount" data-spec="{&quot;type&quot;: &quot;sequence&quot;, &quot;title&quot;: &quot;WebRTC Signaling &amp; P2P Media Handshake&quot;, &quot;actors&quot;: [{&quot;id&quot;: &quot;a&quot;, &quot;label&quot;: &quot;Alice&quot;, &quot;sub&quot;: &quot;Caller&quot;, &quot;role&quot;: &quot;client&quot;}, {&quot;id&quot;: &quot;sig&quot;, &quot;label&quot;: &quot;Signaling Server&quot;, &quot;sub&quot;: &quot;WebSocket relay&quot;, &quot;role&quot;: &quot;edge&quot;}, {&quot;id&quot;: &quot;b&quot;, &quot;label&quot;: &quot;Bob&quot;, &quot;sub&quot;: &quot;Callee&quot;, &quot;role&quot;: &quot;client&quot;}], &quot;messages&quot;: [{&quot;tag&quot;: &quot;1&quot;, &quot;from&quot;: &quot;a&quot;, &quot;to&quot;: &quot;sig&quot;, &quot;label&quot;: &quot;createOffer (SDP)&quot;}, {&quot;tag&quot;: &quot;2&quot;, &quot;from&quot;: &quot;sig&quot;, &quot;to&quot;: &quot;b&quot;, &quot;label&quot;: &quot;forward offer (SDP)&quot;}, {&quot;tag&quot;: &quot;3&quot;, &quot;from&quot;: &quot;b&quot;, &quot;to&quot;: &quot;sig&quot;, &quot;label&quot;: &quot;answer (SDP)&quot;}, {&quot;tag&quot;: &quot;4&quot;, &quot;from&quot;: &quot;sig&quot;, &quot;to&quot;: &quot;a&quot;, &quot;label&quot;: &quot;forward answer (SDP)&quot;}, {&quot;tag&quot;: &quot;5&quot;, &quot;from&quot;: &quot;a&quot;, &quot;to&quot;: &quot;b&quot;, &quot;label&quot;: &quot;ICE candidates ⇄ via signaling&quot;, &quot;bi&quot;: true, &quot;dashed&quot;: true}, {&quot;tag&quot;: &quot;6&quot;, &quot;from&quot;: &quot;a&quot;, &quot;to&quot;: &quot;b&quot;, &quot;label&quot;: &quot;Direct P2P media (UDP, SRTP) or TURN relay&quot;, &quot;bi&quot;: true}], &quot;steps&quot;: [{&quot;nodes&quot;: [&quot;a&quot;, &quot;sig&quot;, &quot;b&quot;], &quot;edges&quot;: [0, 1], &quot;text&quot;: &quot;Alice sends her media capabilities (SDP offer) through the signaling server to Bob.&quot;}, {&quot;nodes&quot;: [&quot;b&quot;, &quot;sig&quot;, &quot;a&quot;], &quot;edges&quot;: [2, 3], &quot;text&quot;: &quot;Bob responds with his SDP answer via the same signaling channel.&quot;}, {&quot;nodes&quot;: [&quot;a&quot;, &quot;b&quot;], &quot;edges&quot;: [4], &quot;text&quot;: &quot;Both peers exchange ICE network candidates to discover the best path through NAT/firewalls.&quot;}, {&quot;nodes&quot;: [&quot;a&quot;, &quot;b&quot;], &quot;edges&quot;: [5], &quot;text&quot;: &quot;Once connected, encrypted audio/video flows directly peer-to-peer (or via TURN if blocked).&quot;}]}" data-ascii="Alice                     Signaling server (WebSocket)                 Bob
+  │ createOffer (SDP) ───────────────▶ │ ───────────────▶ offer          │
+  │                                     │ ◀─────────────── answer (SDP)   │
+  │ ◀──────────────── answer ────────── │                                 │
+  │ ICE candidates  ⇄  exchanged via signaling  ⇄  ICE candidates         │
+  │ ═══════════ direct P2P media (UDP, SRTP) or via TURN relay ═══════════ │"></div>
+<p><strong>Group call topologies</strong></p>
+<div class="table-wrap"><table><thead><tr><th>Topology</th><th>How</th><th>Pros</th><th>Cons</th><th>Use</th></tr></thead><tbody><tr><td><strong>Mesh (P2P)</strong></td><td>Every participant sends to every other</td><td>No media servers</td><td>Upload grows with N; breaks above ~4-5 people</td><td>1:1 calls, tiny groups</td></tr><tr><td><strong>SFU (Selective Forwarding Unit)</strong></td><td>Each client sends one stream to the server; server forwards streams to others without decoding</td><td>Scales to large meetings, low server CPU, flexible layouts</td><td>Server bandwidth; clients download several streams</td><td>Zoom, Google Meet, most modern conferencing</td></tr><tr><td><strong>MCU (Multipoint Control Unit)</strong></td><td>Server decodes, mixes all streams into one, re-encodes</td><td>Clients receive a single stream (good for weak devices)</td><td>Very CPU-heavy, adds latency, expensive</td><td>Legacy systems, phone dial-in bridges</td></tr></tbody></table></div>
+<ul>
+<li><strong>Simulcast:</strong> each sender uploads multiple qualities (e.g., 180p, 360p, 720p); the SFU forwards the right one to each receiver based on their bandwidth and layout.
+</li>
+<li><strong>Recording / live broadcast:</strong> an SFU forwards streams to a recorder or transcoder, which produces HLS for large audiences (WebRTC to thousands of passive viewers is expensive; HLS via CDN is cheaper but has seconds of delay).
+</li></ul>
+<p><strong>Use WebRTC for:</strong> video/voice calls, conferencing, screen sharing, cloud gaming, peer-to-peer file transfer, ultra-low-latency live streaming to small audiences. <strong>Do not use it for:</strong> chat messages and notifications (WebSocket/SSE are simpler), broadcasting to millions (use HLS/DASH via CDN).</p>
+<h4 id="456-other-real-time-options">4.5.6 Other real-time options<a class="heading-anchor" href="#456-other-real-time-options" aria-label="Link to section">#</a></h4>
+<div class="table-wrap"><table><thead><tr><th>Option</th><th>What it is</th><th>Use for</th></tr></thead><tbody><tr><td><strong>gRPC streaming</strong></td><td>Server streaming, client streaming, or bidirectional streams over HTTP/2</td><td>Service-to-service real-time feeds, mobile apps with gRPC</td></tr><tr><td><strong>MQTT</strong></td><td>Lightweight pub/sub protocol over TCP with QoS levels 0/1/2, tiny headers, designed for unreliable networks</td><td>IoT devices, sensors, connected cars, some mobile messaging</td></tr><tr><td><strong>Push notifications (APNs, FCM)</strong></td><td>OS-level push to mobile devices, works when the app is closed</td><td>Alerts, waking the app, re-engagement</td></tr><tr><td><strong>Webhooks</strong></td><td>Server-to-server HTTP callbacks when an event happens</td><td>Payment status, Git events, SaaS integrations</td></tr><tr><td><strong>WebTransport</strong></td><td>Newer API over HTTP/3 (QUIC) with streams and unreliable datagrams</td><td>Games and media needing low latency in the browser (emerging)</td></tr><tr><td><strong>HLS / DASH (LL-HLS)</strong></td><td>Segmented HTTP video streaming via CDN</td><td>Live and on-demand video to large audiences (seconds of delay)</td></tr></tbody></table></div>
+<h4 id="457-comparison-table">4.5.7 Comparison table<a class="heading-anchor" href="#457-comparison-table" aria-label="Link to section">#</a></h4>
+<div class="table-wrap"><table><thead><tr><th></th><th>Short polling</th><th>Long polling</th><th>SSE</th><th>WebSocket</th><th>WebRTC</th></tr></thead><tbody><tr><td>Direction</td><td>Client → server (pull)</td><td>Pull, server delays answer</td><td>Server → client</td><td>Both ways</td><td>Peer ↔ peer (both ways)</td></tr><tr><td>Transport</td><td>HTTP</td><td>HTTP</td><td>HTTP (stream)</td><td>TCP after HTTP upgrade</td><td>UDP (SRTP/SCTP), TCP fallback via TURN</td></tr><tr><td>Latency</td><td>Up to interval</td><td>Low</td><td>Low</td><td>Very low</td><td>Lowest (sub-second media)</td></tr><tr><td>Overhead per message</td><td>Full HTTP request</td><td>Full HTTP request</td><td>Small</td><td>Very small</td><td>Small</td></tr><tr><td>Server state</td><td>None</td><td>Held request</td><td>Open connection</td><td>Open connection</td><td>Signaling + optional SFU/TURN</td></tr><tr><td>Reconnect/resume</td><td>N/A</td><td>Manual (cursor)</td><td>Built in (<code>Last-Event-ID</code>)</td><td>Manual</td><td>ICE restart</td></tr><tr><td>Binary data</td><td>Yes (HTTP)</td><td>Yes</td><td>No (text)</td><td>Yes</td><td>Yes</td></tr><tr><td>Works through proxies/firewalls</td><td>Best</td><td>Good</td><td>Good</td><td>Usually (wss on 443)</td><td>Needs STUN/TURN</td></tr><tr><td>Scaling difficulty</td><td>Easy (stateless, cacheable)</td><td>Medium</td><td>Medium</td><td>Hard (stateful)</td><td>Hard (media servers, bandwidth)</td></tr><tr><td>Typical use</td><td>Status checks</td><td>Fallback, simple notifications</td><td>Feeds, notifications, LLM streaming</td><td>Chat, games, collaboration</td><td>Video/voice calls, conferencing</td></tr></tbody></table></div>
+<h4 id="458-which-one-should-i-use">4.5.8 Which one should I use?<a class="heading-anchor" href="#458-which-one-should-i-use" aria-label="Link to section">#</a></h4>
+<div class="table-wrap"><table><thead><tr><th>Scenario</th><th>Best choice</th><th>Why</th></tr></thead><tbody><tr><td>Chat app (WhatsApp, Slack)</td><td><strong>WebSocket</strong> (+ push notifications when app is backgrounded)</td><td>Two-way, low latency, typing indicators</td></tr><tr><td>Notification bell on a website</td><td><strong>SSE</strong> (or WebSocket if already present)</td><td>One-way push, simple, auto-reconnect</td></tr><tr><td>Live cricket score / election results to millions</td><td><strong>Short polling a CDN-cached JSON</strong> every few seconds, or SSE</td><td>Same data for everyone; CDN absorbs load</td></tr><tr><td>Stock ticker in a trading app</td><td><strong>WebSocket</strong> (or SSE for view-only)</td><td>High-frequency updates; orders sent back</td></tr><tr><td>Collaborative editor (Google Docs)</td><td><strong>WebSocket</strong></td><td>Two-way operations, cursors</td></tr><tr><td>Multiplayer game</td><td><strong>WebSocket</strong> (casual) or <strong>UDP/WebRTC data channels/WebTransport</strong> (fast-paced)</td><td>Fast games prefer unreliable, low-latency transport</td></tr><tr><td>Video call / meeting</td><td><strong>WebRTC</strong> with SFU, signaling over WebSocket, STUN/TURN</td><td>Real-time media needs UDP and NAT traversal</td></tr><tr><td>Live streaming to millions (IPL, YouTube Live)</td><td><strong>HLS/DASH via CDN</strong> (LL-HLS for lower delay)</td><td>Scales cheaply; a few seconds of delay is fine</td></tr><tr><td>ChatGPT-style streaming response</td><td><strong>SSE</strong></td><td>One-way token stream over HTTP</td></tr><tr><td>Order/delivery status</td><td><strong>Polling</strong> every 10-30 s or <strong>SSE</strong>; driver map via WebSocket/SSE</td><td>Low update rate except live map</td></tr><tr><td>Uber driver location to rider</td><td><strong>WebSocket or SSE</strong> from server, driver app sends GPS via HTTP/WebSocket/MQTT</td><td>Frequent small updates</td></tr><tr><td>IoT sensors (thousands of devices)</td><td><strong>MQTT</strong></td><td>Lightweight, unreliable networks</td></tr><tr><td>Payment status to a merchant&#x27;s server</td><td><strong>Webhooks</strong></td><td>Server-to-server event callback</td></tr><tr><td>Background job progress (export, upload processing)</td><td><strong>Polling</strong> with <code>202 Accepted</code> + status URL, or SSE</td><td>Simple; updates are infrequent</td></tr><tr><td>Mobile alerts when app is closed</td><td><strong>APNs / FCM</strong></td><td>Only the OS can deliver</td></tr></tbody></table></div>
+<p><strong>Decision questions:</strong> Does the client need to send data often (→ WebSocket)? Is it only server → client (→ SSE)? Is it audio/video (→ WebRTC)? Is it the same data for everyone (→ CDN + polling)? How many concurrent users and how often does data change (cost)?</p>
+<h4 id="459-real-time-interview-questions">4.5.9 Real-time interview questions<a class="heading-anchor" href="#459-real-time-interview-questions" aria-label="Link to section">#</a></h4>
+<p><strong>Q1. WebSocket vs SSE: how do you choose?</strong> SSE if updates only flow from server to client (notifications, feeds, LLM streaming); it is simpler, uses plain HTTP, and reconnects automatically. WebSocket if the client also sends frequent messages (chat, games, collaboration) or needs binary data.</p>
+<p><strong>Q2. How do you scale WebSockets to 10 million concurrent users?</strong> Dedicated gateway servers (~100k-500k connections each → tens to hundreds of servers) behind L4/L7 LBs with least-connections; a Redis connection registry (<code>user → gateway</code>); pub/sub for cross-gateway delivery; heartbeats; reconnect with jittered backoff and resume by last message ID; graceful draining during deploys; push notifications for offline users.</p>
+<p><strong>Q3. Long polling vs WebSocket?</strong> Long polling works over plain HTTP everywhere but re-sends a full request after every message and holds requests open. WebSocket keeps one connection with tiny frames, better for frequent two-way traffic, but needs more work to scale and operate.</p>
+<p><strong>Q4. A user&#x27;s WebSocket disconnects for 30 seconds. How do they not lose messages?</strong> Messages are persisted server-side before delivery. The client remembers the last message ID it processed and sends it on reconnect; the server replays everything after it. Client message IDs dedupe resends.</p>
+<p><strong>Q5. Why does WebRTC use UDP?</strong> For live media, a late packet is useless. TCP retransmissions and head-of-line blocking add delay; UDP lets the app drop late packets and keep latency low, with codecs that tolerate loss.</p>
+<p><strong>Q6. What are STUN and TURN?</strong> STUN tells a client its public IP/port so peers can connect directly through NAT. TURN relays media when direct connection fails. ICE tries candidates and picks the best path.</p>
+<p><strong>Q7. Mesh vs SFU vs MCU for a 20-person meeting?</strong> SFU: each client uploads once and the server forwards selected streams (with simulcast for quality per receiver). Mesh would need 19 uploads per person; MCU is CPU-expensive.</p>
+<p><strong>Q8. How would you stream a live match to 20 million viewers?</strong> Ingest via RTMP/SRT, transcode to multiple bitrates, package HLS/DASH segments, distribute via multiple CDNs, adaptive bitrate on clients. WebRTC is not cost-effective for millions of passive viewers. Live comments and reactions are a separate system with sampling and aggregation.</p>
+<p><strong>Q9. Why might SSE have connection limits in browsers?</strong> With HTTP/1.1, browsers allow about 6 connections per domain, and each SSE stream uses one. HTTP/2 multiplexes streams over one connection, which removes the issue.</p>
+<p><strong>Q10. GET vs POST: can a GET have a body? Why use POST for search?</strong> A GET body has no defined meaning and many servers and proxies ignore it. Use GET with query parameters for cacheable, shareable searches. Use POST for very complex or sensitive search criteria, accepting that it is not cached by default.</p>
+<p><strong>Q11. PUT vs PATCH?</strong> PUT replaces the whole resource and is idempotent. PATCH updates specific fields and is not guaranteed idempotent (e.g., &quot;increment by 1&quot;).</p>
+<p><strong>Q12. 401 vs 403?</strong> 401: not authenticated (missing or invalid credentials). 403: authenticated but not allowed to access this resource.</p>
+<p><strong>Q13. What happens on a WebSocket connection when the server is deployed?</strong> Connections on drained instances close. Clients reconnect (with jitter) to new instances and resume from their last message ID. Deploy gradually to avoid a reconnect storm.</p>
+<p><strong>Q14. How does a mobile chat app get messages when it is closed?</strong> The server sees no active socket for that device and sends a push notification via APNs/FCM. When the user opens the app, it reconnects the WebSocket and syncs missed messages.</p>
+<h3 id="46-dns">4.6 DNS<a class="heading-anchor" href="#46-dns" aria-label="Link to section">#</a></h3>
+<ul>
+<li>Maps names to IPs. Records: <code>A</code> (IPv4), <code>AAAA</code> (IPv6), <code>CNAME</code> (alias), <code>MX</code> (mail), <code>NS</code>, <code>TXT</code>.
+</li>
+<li>TTL controls caching. Low TTL allows fast failover but more DNS traffic.
+</li>
+<li>GeoDNS can route users to the nearest region.
+</li></ul>
+<h3 id="47-networking-interview-questions">4.7 Networking interview questions<a class="heading-anchor" href="#47-networking-interview-questions" aria-label="Link to section">#</a></h3>
+<p><strong>Q1. Why is WebSocket better than polling for chat?</strong> One persistent connection, low latency, server can push instantly, no repeated HTTP overhead. Cost: stateful connections are harder to load balance and scale.</p>
+<p><strong>Q2. TCP vs UDP for a video call?</strong> UDP. A late packet is useless, so retransmitting it (TCP) adds lag. The app tolerates some loss.</p>
+<p><strong>Q3. What is head-of-line blocking?</strong> A lost or slow packet blocks everything behind it. HTTP/2 fixes it at the HTTP layer but TCP still has it. HTTP/3 over QUIC fixes it at transport.</p>
+<p><strong>Q4. What does a 502 vs 504 mean?</strong> 502: the gateway got an invalid response from upstream. 504: the gateway timed out waiting for upstream.</p>
+<hr>
+          <footer class="chapter-footer">
+            <div class="complete-row">
+              <span>Finished revising this chapter? Track your progress across the guide.</span>
+              <button class="complete-btn" id="complete-chapter-btn" type="button">○ Mark chapter complete</button>
+            </div>
+            <div class="prev-next"><a class="pn-card prev" href="03-back-of-the-envelope-math.html"><span class="pn-label">← Previous</span><span class="pn-title">3. Back-of-the-envelope math</span></a><a class="pn-card next" href="05-api-design.html"><span class="pn-label">Next →</span><span class="pn-title">5. API design</span></a></div>
+          </footer>
+        </article>
+        <aside class="toc" aria-label="On this page"><div class="toc-title">On this page</div><a href="#41-what-happens-when-you-type-a-url" class="">4.1 What happens when you type a URL</a>
+<a href="#42-osi-tcp-ip-layers-just-enough" class="">4.2 OSI / TCP-IP layers (just enough)</a>
+<a href="#43-tcp-vs-udp" class="">4.3 TCP vs UDP</a>
+<a href="#44-http-in-depth" class="">4.4 HTTP in depth</a>
+<a href="#441-what-an-http-request-and-response-look-like" class="toc-h4">4.4.1 What an HTTP request and response look like</a>
+<a href="#442-http-methods" class="toc-h4">4.4.2 HTTP methods</a>
+<a href="#443-status-codes-and-when-to-use-each" class="toc-h4">4.4.3 Status codes (and when to use each)</a>
+<a href="#444-important-headers" class="toc-h4">4.4.4 Important headers</a>
+<a href="#445-http-caching" class="toc-h4">4.4.5 HTTP caching</a>
+<a href="#446-cors-cross-origin-resource-sharing" class="toc-h4">4.4.6 CORS (Cross-Origin Resource Sharing)</a>
+<a href="#447-http-versions" class="toc-h4">4.4.7 HTTP versions</a>
+<a href="#448-https-and-tls" class="toc-h4">4.4.8 HTTPS and TLS</a>
+<a href="#449-connection-reuse-and-pooling" class="toc-h4">4.4.9 Connection reuse and pooling</a>
+<a href="#45-real-time-communication-in-depth" class="">4.5 Real-time communication in depth</a>
+<a href="#451-short-polling" class="toc-h4">4.5.1 Short polling</a>
+<a href="#452-long-polling" class="toc-h4">4.5.2 Long polling</a>
+<a href="#453-server-sent-events-sse" class="toc-h4">4.5.3 Server-Sent Events (SSE)</a>
+<a href="#454-websocket" class="toc-h4">4.5.4 WebSocket</a>
+<a href="#455-webrtc" class="toc-h4">4.5.5 WebRTC</a>
+<a href="#456-other-real-time-options" class="toc-h4">4.5.6 Other real-time options</a>
+<a href="#457-comparison-table" class="toc-h4">4.5.7 Comparison table</a>
+<a href="#458-which-one-should-i-use" class="toc-h4">4.5.8 Which one should I use?</a>
+<a href="#459-real-time-interview-questions" class="toc-h4">4.5.9 Real-time interview questions</a>
+<a href="#46-dns" class="">4.6 DNS</a>
+<a href="#47-networking-interview-questions" class="">4.7 Networking interview questions</a></aside>
+        
+    </main>
+  </div>
+
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/nav.js"></script>
+  <script src="../assets/diagrams.js"></script>
+</body>
+</html>

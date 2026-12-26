@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Database operations — Java, Spring Boot &amp; DB Guide</title>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <script>
+    (function(){
+      var t = localStorage.getItem('java-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+</head>
+<body data-chapter="24-database-operations">
+  <div class="reading-progress" id="reading-progress"></div>
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Toggle menu">☰</button>
+    <a class="topbar-brand" href="../index.html">
+      <span class="brand-badge">JVM</span>
+      <span>Java · Spring Boot · DB</span>
+    </a>
+    <div class="topbar-spacer"></div>
+    <button class="search-trigger js-open-search" type="button" aria-label="Search chapters and diagrams">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Search chapters &amp; diagrams...</span>
+      <kbd>/</kbd>
+    </button>
+    <button class="icon-btn" id="theme-toggle" type="button">🌙 Dark</button>
+  </header>
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+  <div class="shell">
+    <nav class="sidebar" id="sidebar" aria-label="Chapters"></nav>
+    <main class="main">
+        <article class="article">
+          <div class="chapter-meta"><span class="pill">Chapter 24 of 30</span><span class="pill pill-muted">Databases &amp; SQL</span><span class="pill pill-muted">⏱ 3 min read</span></div>
+          <h1>24. Database operations: pooling, migrations, replicas, PostgreSQL vs MySQL</h1>
+          <h3 id="241-connection-pooling-hikaricp">24.1 Connection pooling (HikariCP)<a class="heading-anchor" href="#241-connection-pooling-hikaricp" aria-label="Link to section">#</a></h3>
+<ul>
+<li>Opening a connection is expensive; Hikari (Spring Boot default) keeps a pool.
+</li>
+<li>Key settings: <code>maximum-pool-size</code> (default 10), <code>minimum-idle</code>, <code>connection-timeout</code> (wait for a free connection, default 30 s; lower it, e.g., 2-5 s, to fail fast), <code>max-lifetime</code> (shorter than DB/proxy idle timeouts), <code>leak-detection-threshold</code> (log connections held too long).
+</li>
+<li><strong>Sizing:</strong> more is not better. A common starting point is around <code>cores × 2</code> connections per DB server shared across all app instances; total connections = pods × pool size must stay under the DB limit. Use PgBouncer (transaction mode) with many pods.
+</li>
+<li>Pool exhaustion symptoms: <code>Connection is not available, request timed out after 30000ms</code>, threads waiting in <code>HikariPool.getConnection</code>. Causes: long transactions, slow queries, external calls inside transactions, leaks, <code>REQUIRES_NEW</code> nesting, pool too small for the concurrency.
+</li></ul>
+<h3 id="242-schema-migrations-flywayliquibase">24.2 Schema migrations (Flyway/Liquibase)<a class="heading-anchor" href="#242-schema-migrations-flywayliquibase" aria-label="Link to section">#</a></h3>
+<ul>
+<li>Versioned SQL migrations (<code>V1__create_orders.sql</code>, <code>V2__add_index.sql</code>) applied at startup or in CI/CD; never edit applied migrations.
+</li>
+<li><strong>Zero-downtime changes (expand-contract):</strong> add nullable column → deploy code writing both → backfill in batches → switch reads → drop old column later. Create indexes concurrently (PostgreSQL <code>CREATE INDEX CONCURRENTLY</code>, which Flyway must run outside a transaction). Avoid long locks on big tables (MySQL: online DDL, gh-ost, pt-online-schema-change).
+</li>
+<li>In multi-pod deployments, ensure only one instance runs migrations (Flyway uses a lock table; or run migrations as a separate job).
+</li></ul>
+<h3 id="243-read-replicas-and-routing">24.3 Read replicas and routing<a class="heading-anchor" href="#243-read-replicas-and-routing" aria-label="Link to section">#</a></h3>
+<ul>
+<li>Asynchronous replicas serve reads; replication lag means stale reads.
+</li>
+<li>Spring: <code>AbstractRoutingDataSource</code> keyed on <code>@Transactional(readOnly = true)</code>, or a proxy (ProxySQL, Aurora reader endpoints).
+</li>
+<li>Read-your-writes: after a write, read from the primary for that user/request.
+</li></ul>
+<h3 id="244-postgresql-vs-mysql-innodb-differences-worth-knowing">24.4 PostgreSQL vs MySQL (InnoDB) differences worth knowing<a class="heading-anchor" href="#244-postgresql-vs-mysql-innodb-differences-worth-knowing" aria-label="Link to section">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>Topic</th><th>PostgreSQL</th><th>MySQL InnoDB</th></tr></thead><tbody><tr><td>Default isolation</td><td>Read Committed</td><td>Repeatable Read</td></tr><tr><td>Storage</td><td>Heap tables + indexes; MVCC with dead tuples, VACUUM</td><td>Clustered PK index; MVCC via undo logs; purge</td></tr><tr><td>Primary key choice impact</td><td>Less critical</td><td>Critical: random UUID PKs fragment the clustered index; prefer sequential keys</td></tr><tr><td>Indexes</td><td>B-tree, GIN, GiST, BRIN, partial, expression, INCLUDE</td><td>B-tree, full-text, spatial; functional indexes (8.0), invisible indexes</td></tr><tr><td>JSON</td><td>JSONB with GIN indexes, rich operators</td><td>JSON type with generated-column indexes</td></tr><tr><td>Upsert</td><td><code>ON CONFLICT DO UPDATE</code></td><td><code>ON DUPLICATE KEY UPDATE</code></td></tr><tr><td>DDL</td><td>Transactional DDL; <code>CREATE INDEX CONCURRENTLY</code></td><td>Online DDL for many operations; DDL is not transactional</td></tr><tr><td>Extensions</td><td>PostGIS, pg_trgm, pgvector, Timescale</td><td>Fewer</td></tr><tr><td>Replication</td><td>Streaming (physical), logical</td><td>Binlog-based (row/statement), group replication</td></tr><tr><td>Sharding</td><td>Citus, app-level</td><td>Vitess, app-level</td></tr></tbody></table></div>
+<h3 id="245-nosql-quick-reference-for-java-developers">24.5 NoSQL quick reference for Java developers<a class="heading-anchor" href="#245-nosql-quick-reference-for-java-developers" aria-label="Link to section">#</a></h3>
+<ul>
+<li><strong>Redis</strong> (Spring Data Redis, Lettuce): caching, sessions, rate limits, locks (details in the HLD guide 9.5).
+</li>
+<li><strong>MongoDB</strong> (Spring Data MongoDB): document storage, flexible schemas, embedded vs referenced documents.
+</li>
+<li><strong>Cassandra/DynamoDB:</strong> query-first modeling for huge write volumes (HLD guide 6.8).
+</li>
+<li><strong>Elasticsearch:</strong> search via CDC from the primary DB.
+</li></ul>
+<hr>
+          <footer class="chapter-footer">
+            <div class="complete-row"><span>Finished revising this chapter? Track your progress across the guide.</span><button class="complete-btn" id="complete-chapter-btn" type="button">○ Mark chapter complete</button></div>
+            <div class="prev-next"><a class="pn-card prev" href="23-schema-normalization.html"><span class="pn-label">← Previous</span><span class="pn-title">Schema &amp; normalization</span></a><a class="pn-card next" href="25-production-scenarios.html"><span class="pn-label">Next →</span><span class="pn-title">Production scenarios</span></a></div>
+          </footer>
+        </article><aside class="toc" aria-label="On this page"><div class="toc-title">On this page</div><a href="#241-connection-pooling-hikaricp" class="">24.1 Connection pooling (HikariCP)</a>
+<a href="#242-schema-migrations-flywayliquibase" class="">24.2 Schema migrations (Flyway/Liquibase)</a>
+<a href="#243-read-replicas-and-routing" class="">24.3 Read replicas and routing</a>
+<a href="#244-postgresql-vs-mysql-innodb-differences-worth-knowing" class="">24.4 PostgreSQL vs MySQL (InnoDB) differences worth knowing</a>
+<a href="#245-nosql-quick-reference-for-java-developers" class="">24.5 NoSQL quick reference for Java developers</a></aside></main>
+  </div>
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/nav.js"></script>
+  <script src="../assets/diagrams.js"></script>
+</body>
+</html>

@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Production scenarios — Java, Spring Boot &amp; DB Guide</title>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <script>
+    (function(){
+      var t = localStorage.getItem('java-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+</head>
+<body data-chapter="25-production-scenarios">
+  <div class="reading-progress" id="reading-progress"></div>
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Toggle menu">☰</button>
+    <a class="topbar-brand" href="../index.html">
+      <span class="brand-badge">JVM</span>
+      <span>Java · Spring Boot · DB</span>
+    </a>
+    <div class="topbar-spacer"></div>
+    <button class="search-trigger js-open-search" type="button" aria-label="Search chapters and diagrams">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Search chapters &amp; diagrams...</span>
+      <kbd>/</kbd>
+    </button>
+    <button class="icon-btn" id="theme-toggle" type="button">🌙 Dark</button>
+  </header>
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+  <div class="shell">
+    <nav class="sidebar" id="sidebar" aria-label="Chapters"></nav>
+    <main class="main">
+        <article class="article">
+          <div class="chapter-meta"><span class="pill">Chapter 25 of 30</span><span class="pill pill-muted">Scenarios &amp; Prep</span><span class="pill pill-muted">⏱ 7 min read</span></div>
+          <h1>25. Production scenarios and debugging</h1>
+          <p>Format: <strong>symptoms → investigation → root cause → fix → prevention.</strong> Start with &quot;what changed?&quot; (deploy, config, traffic, data volume, dependency).</p>
+<h4 id="scenario-1-api-latency-jumped-from-100-ms-to-5-s-after-a-release">Scenario 1: API latency jumped from 100 ms to 5 s after a release<a class="heading-anchor" href="#scenario-1-api-latency-jumped-from-100-ms-to-5-s-after-a-release" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Investigate:</strong> APM traces show 300 SQL queries per request on <code>GET /orders</code>; SQL logs show repeated <code>select ... from customer where id=?</code>.
+</li>
+<li><strong>Root cause:</strong> a new DTO field <code>customerName</code> accessed a lazy <code>@ManyToOne</code> for every order (N+1), and OSIV hid it during serialization.
+</li>
+<li><strong>Fix:</strong> fetch join / <code>@EntityGraph</code> or DTO projection; set <code>spring.jpa.open-in-view=false</code>.
+</li>
+<li><strong>Prevention:</strong> query-count assertions in integration tests (datasource-proxy), Hibernate statistics in staging, APM alerts on query count per request.
+</li></ul>
+<h4 id="scenario-2-connection-is-not-available-request-timed-out-after-30000ms">Scenario 2: &quot;Connection is not available, request timed out after 30000ms&quot;<a class="heading-anchor" href="#scenario-2-connection-is-not-available-request-timed-out-after-30000ms" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Investigate:</strong> Hikari metrics show active = max, pending high; thread dump shows request threads waiting in <code>HikariPool.getConnection</code>, and others inside an HTTP call to a payment provider <strong>within</strong> <code>@Transactional</code>.
+</li>
+<li><strong>Root cause:</strong> slow external call (8 s) inside a transaction holds connections; under load the pool (10) empties.
+</li>
+<li><strong>Fix:</strong> move the external call outside the transaction (two short transactions with a state machine or outbox), add HTTP timeouts, lower Hikari <code>connection-timeout</code> to fail fast, right-size the pool.
+</li>
+<li><strong>Prevention:</strong> alert on pending connections and <code>hikaricp.connections.timeout</code>, code review rule: no remote calls in transactions, <code>leak-detection-threshold</code>.
+</li></ul>
+<h4 id="scenario-3-outofmemoryerror-java-heap-space-in-production">Scenario 3: OutOfMemoryError: Java heap space in production<a class="heading-anchor" href="#scenario-3-outofmemoryerror-java-heap-space-in-production" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Investigate:</strong> heap dump (<code>-XX:+HeapDumpOnOutOfMemoryError</code>) analyzed in Eclipse MAT; dominator tree shows a <code>ConcurrentHashMap</code> in a <code>@Component</code> holding 4 GB of <code>ReportRow</code> objects; or a single request loading 2 million entities.
+</li>
+<li><strong>Root causes (common):</strong> unbounded in-memory cache; <code>findAll()</code> on a huge table; export endpoint building the whole file in memory; ThreadLocal values in pooled threads; large Hibernate persistence context in batch jobs.
+</li>
+<li><strong>Fix:</strong> bounded caches (Caffeine with size + TTL), pagination/streaming (<code>Stream&lt;T&gt;</code> with fetch size, <code>ScrollableResults</code>, chunked processing with <code>clear()</code>), stream responses (<code>StreamingResponseBody</code>), remove ThreadLocals in <code>finally</code>.
+</li>
+<li><strong>Prevention:</strong> heap usage after GC alerts, load tests with production-size data, memory limits per request (max page size).
+</li></ul>
+<h4 id="scenario-4-container-restarts-with-oomkilled-but-no-java-oom-in-logs">Scenario 4: Container restarts with OOMKilled but no Java OOM in logs<a class="heading-anchor" href="#scenario-4-container-restarts-with-oomkilled-but-no-java-oom-in-logs" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Root cause:</strong> total memory (heap + metaspace + thread stacks + direct buffers + code cache) exceeded the container limit; <code>-Xmx</code> set close to the container limit, or many threads.
+</li>
+<li><strong>Fix:</strong> <code>-XX:MaxRAMPercentage=70</code>, cap direct memory (<code>-XX:MaxDirectMemorySize</code>), reduce thread counts, monitor native memory (<code>-XX:NativeMemoryTracking=summary</code> + <code>jcmd VM.native_memory</code>).
+</li></ul>
+<h4 id="scenario-5-cpu-at-100-on-all-pods">Scenario 5: CPU at 100% on all pods<a class="heading-anchor" href="#scenario-5-cpu-at-100-on-all-pods" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Investigate:</strong> <code>top -H</code> → hot thread IDs → <code>jstack</code> → stack shows <code>java.util.regex.Pattern$Loop.match</code> repeatedly; or JFR/async-profiler flame graph.
+</li>
+<li><strong>Root causes (common):</strong> catastrophic regex backtracking on user input, infinite loop on bad data, huge JSON serialization, GC thrashing (heap nearly full), hot spin locks, logging at DEBUG in a tight loop.
+</li>
+<li><strong>Fix:</strong> fix the regex (possessive quantifiers/atomic groups, input length limits), fix the loop, increase heap or fix the leak if GC-bound.
+</li>
+<li><strong>Prevention:</strong> CPU profiling in load tests, input size limits, GC alerts.
+</li></ul>
+<h4 id="scenario-6-transactional-changes-not-rolled-back-after-an-exception">Scenario 6: <code>@Transactional</code> changes not rolled back after an exception<a class="heading-anchor" href="#scenario-6-transactional-changes-not-rolled-back-after-an-exception" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Root causes:</strong> checked exception thrown (default no rollback), exception caught inside the method, self-invocation (method called from the same class), private method, <code>REQUIRES_NEW</code> inner transaction already committed.
+</li>
+<li><strong>Fix:</strong> <code>rollbackFor = Exception.class</code> or unchecked domain exceptions, do not swallow exceptions, move the transactional method to another bean, review propagation.
+</li>
+<li><strong>Prevention:</strong> integration tests that assert rollback behavior.
+</li></ul>
+<h4 id="scenario-7-lazyinitializationexception-could-not-initialize-proxy-no-session">Scenario 7: <code>LazyInitializationException: could not initialize proxy - no Session</code><a class="heading-anchor" href="#scenario-7-lazyinitializationexception-could-not-initialize-proxy-no-session" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Root cause:</strong> accessing a lazy association outside a transaction (in a controller, async thread, or Jackson serialization) after disabling OSIV.
+</li>
+<li><strong>Fix:</strong> fetch needed associations in the service (fetch join, entity graph), map to DTOs inside the transaction.
+</li></ul>
+<h4 id="scenario-8-deadlocks-in-the-database-during-peak">Scenario 8: Deadlocks in the database during peak<a class="heading-anchor" href="#scenario-8-deadlocks-in-the-database-during-peak" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Investigate:</strong> DB logs (<code>deadlock detected</code> with the two statements), application logs with <code>CannotAcquireLockException</code>/<code>DeadlockLoserDataAccessException</code>.
+</li>
+<li><strong>Root cause:</strong> two code paths update the same rows in different orders (transfer A→B and B→A), or InnoDB gap locks on range updates without a proper index.
+</li>
+<li><strong>Fix:</strong> lock rows in a consistent order (sort IDs), add indexes so updates lock fewer rows, shorten transactions, retry on deadlock with backoff (<code>@Retryable</code> on the service method, idempotent).
+</li></ul>
+<h4 id="scenario-9-duplicate-orders-created-when-the-client-retries">Scenario 9: Duplicate orders created when the client retries<a class="heading-anchor" href="#scenario-9-duplicate-orders-created-when-the-client-retries" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Root cause:</strong> POST not idempotent; client timed out but the first request succeeded.
+</li>
+<li><strong>Fix:</strong> <code>Idempotency-Key</code> header stored with a unique constraint; return the original response for repeated keys; handle <code>DataIntegrityViolationException</code> for the race.
+</li></ul>
+<h4 id="scenario-10-lost-updates-stock-goes-negative-counters-wrong">Scenario 10: Lost updates: stock goes negative / counters wrong<a class="heading-anchor" href="#scenario-10-lost-updates-stock-goes-negative-counters-wrong" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Root cause:</strong> read-modify-write in Java (<code>product.setStock(product.getStock() - qty)</code>) by concurrent requests without locking.
+</li>
+<li><strong>Fix:</strong> atomic SQL update with condition, <code>@Version</code> optimistic locking with retry, or <code>PESSIMISTIC_WRITE</code> for hot rows; DB <code>CHECK (stock &gt;= 0)</code> as a safety net.
+</li></ul>
+<h4 id="scenario-11-scheduled-job-runs-multiple-times-once-per-pod">Scenario 11: Scheduled job runs multiple times (once per pod)<a class="heading-anchor" href="#scenario-11-scheduled-job-runs-multiple-times-once-per-pod" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Root cause:</strong> <code>@Scheduled</code> executes on every instance.
+</li>
+<li><strong>Fix:</strong> ShedLock (DB/Redis lock), a leader-elected scheduler, Kubernetes CronJob, or <code>SELECT ... FOR UPDATE SKIP LOCKED</code> job claiming.
+</li></ul>
+<h4 id="scenario-12-kafka-consumer-lag-growing-same-messages-processed-repeatedly">Scenario 12: Kafka consumer lag growing; same messages processed repeatedly<a class="heading-anchor" href="#scenario-12-kafka-consumer-lag-growing-same-messages-processed-repeatedly" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Investigate:</strong> logs show <code>CommitFailedException</code> / rebalances; processing a batch takes longer than <code>max.poll.interval.ms</code>.
+</li>
+<li><strong>Root cause:</strong> slow processing per message (DB calls) with large <code>max.poll.records</code>; consumer kicked from the group, partitions reassigned, uncommitted messages reprocessed.
+</li>
+<li><strong>Fix:</strong> smaller batches, faster processing (batch DB writes), increase <code>max.poll.interval.ms</code>, idempotent consumers, more partitions/consumers, DLQ for poison messages.
+</li></ul>
+<h4 id="scenario-13-slow-query-after-data-grew-10">Scenario 13: Slow query after data grew 10×<a class="heading-anchor" href="#scenario-13-slow-query-after-data-grew-10" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Investigate:</strong> <code>pg_stat_statements</code> top query; <code>EXPLAIN ANALYZE</code> shows Seq Scan + Sort on 20M rows for <code>WHERE customer_id = ? ORDER BY created_at DESC LIMIT 20</code>.
+</li>
+<li><strong>Fix:</strong> composite index <code>(customer_id, created_at DESC)</code> created concurrently; keyset pagination; <code>ANALYZE</code>.
+</li>
+<li><strong>Broader playbook:</strong> see the HLD guide, section 22.6 (10× users and DB latency 20 ms → 2 s).
+</li></ul>
+<h4 id="scenario-14-thread-pool-exhaustion-and-cascading-failure-from-a-slow-downstream">Scenario 14: Thread pool exhaustion and cascading failure from a slow downstream<a class="heading-anchor" href="#scenario-14-thread-pool-exhaustion-and-cascading-failure-from-a-slow-downstream" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Investigate:</strong> thread dump: all Tomcat threads in <code>SocketInputStream.read</code> calling the inventory service; no timeouts configured.
+</li>
+<li><strong>Fix:</strong> connect/read timeouts on all HTTP clients, circuit breaker (Resilience4j) with fallback, bulkhead (separate pool per dependency), async where appropriate.
+</li></ul>
+<h4 id="scenario-15-wrong-user-data-appears-in-logsrequests-threadlocal-leak">Scenario 15: Wrong user data appears in logs/requests (ThreadLocal leak)<a class="heading-anchor" href="#scenario-15-wrong-user-data-appears-in-logsrequests-threadlocal-leak" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Root cause:</strong> custom <code>ThreadLocal</code> request context (or MDC) not cleared; pooled threads reuse previous values.
+</li>
+<li><strong>Fix:</strong> clear in <code>finally</code> (filter), use framework-provided context propagation, test with concurrent requests.
+</li></ul>
+<h4 id="scenario-16-application-fails-to-start-the-dependencies-of-some-of-the-beans-form-a-cycle">Scenario 16: Application fails to start: &quot;The dependencies of some of the beans form a cycle&quot;<a class="heading-anchor" href="#scenario-16-application-fails-to-start-the-dependencies-of-some-of-the-beans-form-a-cycle" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Fix:</strong> break the cycle by extracting a shared component or using events; avoid <code>@Lazy</code> band-aids.
+</li></ul>
+<h4 id="scenario-17-times-off-by-55-hours-in-reports">Scenario 17: Times off by 5.5 hours in reports<a class="heading-anchor" href="#scenario-17-times-off-by-55-hours-in-reports" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Root cause:</strong> <code>LocalDateTime</code> stored without zone; server in UTC, users in IST; JDBC/Jackson time zone defaults differ.
+</li>
+<li><strong>Fix:</strong> store <code>Instant</code>/<code>timestamptz</code>, set <code>spring.jpa.properties.hibernate.jdbc.time_zone=UTC</code>, convert at the edges with explicit zones, Jackson <code>JavaTimeModule</code>.
+</li></ul>
+<h4 id="scenario-18-long-gc-pauses-causing-request-timeouts">Scenario 18: Long GC pauses causing request timeouts<a class="heading-anchor" href="#scenario-18-long-gc-pauses-causing-request-timeouts" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Investigate:</strong> GC logs show frequent full GCs or long G1 mixed pauses; heap after GC near max.
+</li>
+<li><strong>Fix:</strong> fix leaks/allocation hotspots (JFR allocation profiling), increase heap, tune pause targets, consider ZGC for latency-sensitive services.
+</li></ul>
+<h4 id="scenario-19-migration-locked-a-production-table-for-minutes">Scenario 19: Migration locked a production table for minutes<a class="heading-anchor" href="#scenario-19-migration-locked-a-production-table-for-minutes" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Root cause:</strong> <code>ALTER TABLE ... ADD COLUMN ... DEFAULT</code> on an old MySQL version or index creation without <code>CONCURRENTLY</code>.
+</li>
+<li><strong>Fix:</strong> expand-contract migrations, <code>CREATE INDEX CONCURRENTLY</code>, online schema change tools, run heavy migrations off-peak with lock timeouts (<code>SET lock_timeout = &#x27;5s&#x27;</code>).
+</li></ul>
+<h4 id="scenario-20-memory-and-latency-spike-from-logging">Scenario 20: Memory and latency spike from logging<a class="heading-anchor" href="#scenario-20-memory-and-latency-spike-from-logging" aria-label="Link to section">#</a></h4>
+<ul>
+<li><strong>Root cause:</strong> logging large request/response bodies or string concatenation in DEBUG logs (<code>log.debug(&quot;x=&quot; + bigObject)</code>), synchronous file appenders.
+</li>
+<li><strong>Fix:</strong> parameterized logging, log sampling, async appenders, never log full payloads/PII.
+</li></ul>
+<h3 id="251-production-readiness-checklist-spring-service">25.1 Production readiness checklist (Spring service)<a class="heading-anchor" href="#251-production-readiness-checklist-spring-service" aria-label="Link to section">#</a></h3>
+<ul>
+<li class="checklist-item"><input type="checkbox" data-check-id="25-production-scenarios-c1"><span>Timeouts on all outbound calls; circuit breakers for critical dependencies</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="25-production-scenarios-c2"><span>Hikari pool sized and monitored; no remote calls inside transactions</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="25-production-scenarios-c3"><span>OSIV disabled; N+1 checked; pagination enforced with max page size</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="25-production-scenarios-c4"><span>Idempotency for create/payment endpoints; unique constraints for natural keys</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="25-production-scenarios-c5"><span>Optimistic locking for concurrently edited entities</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="25-production-scenarios-c6"><span>Structured logs with trace IDs; metrics (HTTP, JVM, Hikari, Kafka); tracing</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="25-production-scenarios-c7"><span>Liveness/readiness probes; graceful shutdown</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="25-production-scenarios-c8"><span>JVM memory settings for containers; heap dump on OOM</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="25-production-scenarios-c9"><span>Security: auth, method-level authorization, secrets in a vault, actuator secured</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="25-production-scenarios-c10"><span>Zero-downtime migrations; backward-compatible API changes</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="25-production-scenarios-c11"><span>Load test with production-like data volume</span>
+</li></ul>
+<hr>
+          <footer class="chapter-footer">
+            <div class="complete-row"><span>Finished revising this chapter? Track your progress across the guide.</span><button class="complete-btn" id="complete-chapter-btn" type="button">○ Mark chapter complete</button></div>
+            <div class="prev-next"><a class="pn-card prev" href="24-database-operations.html"><span class="pn-label">← Previous</span><span class="pn-title">Database operations</span></a><a class="pn-card next" href="26-interview-question-bank.html"><span class="pn-label">Next →</span><span class="pn-title">Interview question bank</span></a></div>
+          </footer>
+        </article><aside class="toc" aria-label="On this page"><div class="toc-title">On this page</div><a href="#scenario-1-api-latency-jumped-from-100-ms-to-5-s-after-a-release" class="toc-h4">Scenario 1: API latency jumped from 100 ms to 5 s after a release</a>
+<a href="#scenario-2-connection-is-not-available-request-timed-out-after-30000ms" class="toc-h4">Scenario 2: &quot;Connection is not available, request timed out after 30000ms&quot;</a>
+<a href="#scenario-3-outofmemoryerror-java-heap-space-in-production" class="toc-h4">Scenario 3: OutOfMemoryError: Java heap space in production</a>
+<a href="#scenario-4-container-restarts-with-oomkilled-but-no-java-oom-in-logs" class="toc-h4">Scenario 4: Container restarts with OOMKilled but no Java OOM in logs</a>
+<a href="#scenario-5-cpu-at-100-on-all-pods" class="toc-h4">Scenario 5: CPU at 100% on all pods</a>
+<a href="#scenario-6-transactional-changes-not-rolled-back-after-an-exception" class="toc-h4">Scenario 6: @Transactional changes not rolled back after an exception</a>
+<a href="#scenario-7-lazyinitializationexception-could-not-initialize-proxy-no-session" class="toc-h4">Scenario 7: LazyInitializationException: could not initialize proxy - no Session</a>
+<a href="#scenario-8-deadlocks-in-the-database-during-peak" class="toc-h4">Scenario 8: Deadlocks in the database during peak</a>
+<a href="#scenario-9-duplicate-orders-created-when-the-client-retries" class="toc-h4">Scenario 9: Duplicate orders created when the client retries</a>
+<a href="#scenario-10-lost-updates-stock-goes-negative-counters-wrong" class="toc-h4">Scenario 10: Lost updates: stock goes negative / counters wrong</a>
+<a href="#scenario-11-scheduled-job-runs-multiple-times-once-per-pod" class="toc-h4">Scenario 11: Scheduled job runs multiple times (once per pod)</a>
+<a href="#scenario-12-kafka-consumer-lag-growing-same-messages-processed-repeatedly" class="toc-h4">Scenario 12: Kafka consumer lag growing; same messages processed repeatedly</a>
+<a href="#scenario-13-slow-query-after-data-grew-10" class="toc-h4">Scenario 13: Slow query after data grew 10×</a>
+<a href="#scenario-14-thread-pool-exhaustion-and-cascading-failure-from-a-slow-downstream" class="toc-h4">Scenario 14: Thread pool exhaustion and cascading failure from a slow downstream</a>
+<a href="#scenario-15-wrong-user-data-appears-in-logsrequests-threadlocal-leak" class="toc-h4">Scenario 15: Wrong user data appears in logs/requests (ThreadLocal leak)</a>
+<a href="#scenario-16-application-fails-to-start-the-dependencies-of-some-of-the-beans-form-a-cycle" class="toc-h4">Scenario 16: Application fails to start: &quot;The dependencies of some of the beans form a cycle&quot;</a>
+<a href="#scenario-17-times-off-by-55-hours-in-reports" class="toc-h4">Scenario 17: Times off by 5.5 hours in reports</a>
+<a href="#scenario-18-long-gc-pauses-causing-request-timeouts" class="toc-h4">Scenario 18: Long GC pauses causing request timeouts</a>
+<a href="#scenario-19-migration-locked-a-production-table-for-minutes" class="toc-h4">Scenario 19: Migration locked a production table for minutes</a>
+<a href="#scenario-20-memory-and-latency-spike-from-logging" class="toc-h4">Scenario 20: Memory and latency spike from logging</a>
+<a href="#251-production-readiness-checklist-spring-service" class="">25.1 Production readiness checklist (Spring service)</a></aside></main>
+  </div>
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/nav.js"></script>
+  <script src="../assets/diagrams.js"></script>
+</body>
+</html>

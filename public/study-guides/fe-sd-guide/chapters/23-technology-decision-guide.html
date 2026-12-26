@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>23. Technology decision guide — Frontend System Design Guide</title>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <script>
+    (function(){
+      var t = localStorage.getItem('fe-sd-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+</head>
+<body data-chapter="23-technology-decision-guide">
+  <div class="reading-progress" id="reading-progress"></div>
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Toggle menu">☰</button>
+    <a class="topbar-brand" href="../index.html">
+      <span class="brand-badge">FE</span>
+      <span>Frontend System Design · SDE-2</span>
+    </a>
+    <div class="topbar-spacer"></div>
+    <button class="search-trigger js-open-search" type="button" aria-label="Search chapters and diagrams">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Search chapters &amp; diagrams...</span>
+      <kbd>/</kbd>
+    </button>
+    <button class="icon-btn" id="theme-toggle" type="button">🌙 Dark</button>
+  </header>
+
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+  <div class="shell">
+    <nav class="sidebar" id="sidebar" aria-label="Chapters"></nav>
+    <main class="main">
+      
+        <article class="article">
+          <div class="chapter-meta">
+            <span class="pill">Chapter 23 of 29</span>
+            <span class="pill pill-muted">Decision Guide &amp; Prep</span>
+            <span class="pill pill-muted">⏱ 4 min read</span>
+            
+          </div>
+          <h1>23. Technology decision guide: where to use what</h1>
+          <h3 id="231-frameworks-and-meta-frameworks">23.1 Frameworks and meta-frameworks<a class="heading-anchor" href="#231-frameworks-and-meta-frameworks" aria-label="Link to section">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>Choice</th><th>Use when</th></tr></thead><tbody><tr><td><strong>React + Next.js</strong></td><td>Most product apps needing SSR/SSG/ISR/RSC, big ecosystem, hiring</td></tr><tr><td><strong>React + Vite (SPA)</strong></td><td>Logged-in apps, dashboards, internal tools without SEO needs</td></tr><tr><td><strong>Remix / React Router framework mode</strong></td><td>Web-standards-focused data loading, forms, nested routes with SSR</td></tr><tr><td><strong>Vue + Nuxt</strong></td><td>Teams preferring Vue; similar SSR/SSG capabilities</td></tr><tr><td><strong>Angular</strong></td><td>Large enterprise apps wanting an opinionated, batteries-included framework (DI, forms, router)</td></tr><tr><td><strong>Svelte/SvelteKit, SolidJS</strong></td><td>Smaller bundles and fine-grained reactivity; performance-focused apps</td></tr><tr><td><strong>Astro</strong></td><td>Content-heavy sites with islands of interactivity</td></tr><tr><td><strong>Qwik</strong></td><td>Extreme startup performance via resumability</td></tr><tr><td><strong>Plain HTML + light JS (htmx, Alpine)</strong></td><td>Mostly server-rendered apps with small interactive parts</td></tr></tbody></table></div>
+<h3 id="232-rendering">23.2 Rendering<a class="heading-anchor" href="#232-rendering" aria-label="Link to section">#</a></h3>
+<p>See 5.3. Summary: SSG for static content, ISR for large catalogs, SSR (streaming) for SEO + personalization, CSR for logged-in apps, islands/RSC for content with interactivity.</p>
+<h3 id="233-state-and-data">23.3 State and data<a class="heading-anchor" href="#233-state-and-data" aria-label="Link to section">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>Need</th><th>Choice</th></tr></thead><tbody><tr><td>Server data (REST)</td><td>TanStack Query or SWR</td></tr><tr><td>GraphQL data with normalized cache</td><td>Apollo Client or Relay (Relay for very large apps with strict patterns)</td></tr><tr><td>Small global UI state</td><td>Context (rarely changing) or Zustand</td></tr><tr><td>Large app, strict conventions, devtools</td><td>Redux Toolkit (+ RTK Query)</td></tr><tr><td>Complex flows</td><td>XState / state machines</td></tr><tr><td>Forms</td><td>React Hook Form + Zod</td></tr><tr><td>URL state</td><td>Router search params (nuqs or router utilities)</td></tr><tr><td>Offline/local-first</td><td>IndexedDB (Dexie), Yjs/Automerge for CRDT, sync engines (Replicache, ElectricSQL, etc.)</td></tr></tbody></table></div>
+<h3 id="234-styling">23.4 Styling<a class="heading-anchor" href="#234-styling" aria-label="Link to section">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>Option</th><th>Pros</th><th>Cons</th><th>Use when</th></tr></thead><tbody><tr><td>CSS Modules</td><td>Scoped, zero runtime, plain CSS</td><td>Less dynamic theming</td><td>Most apps</td></tr><tr><td>Tailwind CSS</td><td>Fast development, consistent design tokens, small CSS output</td><td>Long class lists, learning curve</td><td>Product teams wanting speed and consistency</td></tr><tr><td>CSS-in-JS runtime (styled-components, Emotion)</td><td>Dynamic styles, colocated</td><td>Runtime cost, SSR complexity, issues with RSC</td><td>Existing codebases; less recommended for new perf-critical apps</td></tr><tr><td>Zero-runtime CSS-in-JS (vanilla-extract, Linaria, Panda)</td><td>Type-safe, no runtime</td><td>Build setup</td><td>Design systems needing type-safe tokens</td></tr><tr><td>Design system component library (MUI, Chakra, Mantine, shadcn/ui, Radix)</td><td>Speed, accessibility</td><td>Bundle size, customization limits</td><td>Teams without a custom design system</td></tr></tbody></table></div>
+<h3 id="235-tooling">23.5 Tooling<a class="heading-anchor" href="#235-tooling" aria-label="Link to section">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>Need</th><th>Choice</th></tr></thead><tbody><tr><td>Bundler/dev server</td><td>Vite (default for new SPAs), Next.js built-in (Turbopack/webpack), Rspack for webpack compatibility at speed</td></tr><tr><td>Monorepo</td><td>Turborepo or Nx with pnpm workspaces</td></tr><tr><td>Unit/component tests</td><td>Vitest/Jest + React Testing Library + MSW</td></tr><tr><td>E2E</td><td>Playwright (multi-browser, parallel) or Cypress</td></tr><tr><td>Visual regression</td><td>Chromatic (Storybook), Percy, Playwright screenshots</td></tr><tr><td>Error tracking / RUM</td><td>Sentry, Datadog RUM, New Relic</td></tr><tr><td>Feature flags</td><td>LaunchDarkly, Unleash, GrowthBook, Statsig</td></tr></tbody></table></div>
+<h3 id="236-real-time-and-transport">23.6 Real-time and transport<a class="heading-anchor" href="#236-real-time-and-transport" aria-label="Link to section">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>Need</th><th>Choice</th></tr></thead><tbody><tr><td>Server → client updates only</td><td>SSE</td></tr><tr><td>Two-way messaging</td><td>WebSocket (Socket.IO if you need fallbacks/rooms out of the box)</td></tr><tr><td>Audio/video</td><td>WebRTC</td></tr><tr><td>Rare updates</td><td>Polling with <code>refetchInterval</code></td></tr></tbody></table></div>
+<h3 id="237-common-bad-choices">23.7 Common bad choices<a class="heading-anchor" href="#237-common-bad-choices" aria-label="Link to section">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>Bad choice</th><th>Better</th></tr></thead><tbody><tr><td>Redux for all server data</td><td>TanStack Query / RTK Query</td></tr><tr><td>Context for high-frequency state (mouse position, input text across app)</td><td>Local state or a store with selectors</td></tr><tr><td>CSR for a public, SEO-critical product catalog</td><td>SSR/ISR</td></tr><tr><td>Micro-frontends for a 6-person team</td><td>Modular monolith with feature folders</td></tr><tr><td>Rendering 10k DOM rows</td><td>Virtualization</td></tr><tr><td>Storing JWT in localStorage for a high-risk app</td><td>HttpOnly cookie / BFF</td></tr><tr><td><code>moment.js</code> for date formatting</td><td><code>Intl</code> / date-fns / dayjs</td></tr><tr><td>Polling every second for chat</td><td>WebSocket</td></tr><tr><td>SVG for 1M chart points</td><td>Canvas/WebGL with downsampling</td></tr></tbody></table></div>
+<hr>
+          <footer class="chapter-footer">
+            <div class="complete-row">
+              <span>Finished revising this chapter? Track your progress across the guide.</span>
+              <button class="complete-btn" id="complete-chapter-btn" type="button">○ Mark chapter complete</button>
+            </div>
+            <div class="prev-next"><a class="pn-card prev" href="22-production-scenarios.html"><span class="pn-label">← Previous</span><span class="pn-title">22. Production scenarios</span></a><a class="pn-card next" href="24-interview-question-bank.html"><span class="pn-label">Next →</span><span class="pn-title">24. Interview question bank</span></a></div>
+          </footer>
+        </article>
+        <aside class="toc" aria-label="On this page"><div class="toc-title">On this page</div><a href="#231-frameworks-and-meta-frameworks" class="">23.1 Frameworks and meta-frameworks</a>
+<a href="#232-rendering" class="">23.2 Rendering</a>
+<a href="#233-state-and-data" class="">23.3 State and data</a>
+<a href="#234-styling" class="">23.4 Styling</a>
+<a href="#235-tooling" class="">23.5 Tooling</a>
+<a href="#236-real-time-and-transport" class="">23.6 Real-time and transport</a>
+<a href="#237-common-bad-choices" class="">23.7 Common bad choices</a></aside>
+        
+    </main>
+  </div>
+
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/nav.js"></script>
+  <script src="../assets/diagrams.js"></script>
+</body>
+</html>

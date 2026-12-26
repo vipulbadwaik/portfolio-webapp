@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>13. Distributed systems concepts — HLD SDE-2 Study Guide</title>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <script>
+    (function(){
+      var t = localStorage.getItem('hld-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+</head>
+<body data-chapter="13-distributed-systems-concepts">
+  <div class="reading-progress" id="reading-progress"></div>
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Toggle menu">☰</button>
+    <a class="topbar-brand" href="../index.html">
+      <span class="brand-badge">HLD</span>
+      <span>System Design Guide · SDE-2</span>
+    </a>
+    <div class="topbar-spacer"></div>
+    <button class="search-trigger js-open-search" type="button" aria-label="Search chapters and diagrams">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Search chapters &amp; diagrams...</span>
+      <kbd>/</kbd>
+    </button>
+    <button class="icon-btn" id="theme-toggle" type="button">🌙 Dark</button>
+  </header>
+
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+  <div class="shell">
+    <nav class="sidebar" id="sidebar" aria-label="Chapters"></nav>
+    <main class="main">
+      
+        <article class="article">
+          <div class="chapter-meta">
+            <span class="pill">Chapter 13 of 30</span>
+            <span class="pill pill-muted">Data &amp; Distributed Core</span>
+            <span class="pill pill-muted">⏱ 4 min read</span>
+            
+          </div>
+          <h1>13. Distributed systems concepts</h1>
+          <h3 id="131-unique-id-generation">13.1 Unique ID generation<a class="heading-anchor" href="#131-unique-id-generation" aria-label="Link to section">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>Approach</th><th>Pros</th><th>Cons</th></tr></thead><tbody><tr><td>DB auto-increment</td><td>Simple, ordered</td><td>Single point of failure, does not scale across shards</td></tr><tr><td>UUID v4</td><td>No coordination</td><td>128 bits, not sortable, poor index locality</td></tr><tr><td>UUID v7 / ULID</td><td>Time-ordered, no coordination</td><td>128 bits</td></tr><tr><td>Snowflake (64-bit)</td><td>Sortable by time, compact, no coordination</td><td>Needs worker ID assignment, clock skew issues</td></tr><tr><td>Ticket server / range allocation</td><td>Simple, compact</td><td>Extra service</td></tr></tbody></table></div>
+<p><strong>Snowflake layout (64 bits):</strong> 1 sign bit, 41 bits timestamp (ms, ~69 years), 10 bits machine ID (1024 machines), 12 bits sequence (4096 IDs per ms per machine).</p>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">class</span> Snowflake {
+    <span class="tok-kw">private</span> <span class="tok-kw">static</span> <span class="tok-kw">final</span> <span class="tok-kw">long</span> EPOCH = 1700000000000L;
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> <span class="tok-kw">long</span> machineId;          <span class="tok-cm">// 0..1023</span>
+    <span class="tok-kw">private</span> <span class="tok-kw">long</span> lastTs = -<span class="tok-num">1</span>, seq = <span class="tok-num">0</span>;
+
+    Snowflake(<span class="tok-kw">long</span> machineId) { this.machineId = machineId; }
+
+    synchronized <span class="tok-kw">long</span> nextId() {
+        <span class="tok-kw">long</span> ts = System.currentTimeMillis();
+        <span class="tok-kw">if</span> (ts &lt; lastTs) <span class="tok-kw">throw</span> <span class="tok-kw">new</span> IllegalStateException(<span class="tok-str">&quot;clock moved backwards&quot;</span>);
+        <span class="tok-kw">if</span> (ts == lastTs) {
+            seq = (seq + <span class="tok-num">1</span>) &amp; 0xFFF;
+            <span class="tok-kw">if</span> (seq == <span class="tok-num">0</span>) <span class="tok-kw">while</span> ((ts = System.currentTimeMillis()) &lt;= lastTs) { }   <span class="tok-cm">// wait for next ms</span>
+        } <span class="tok-kw">else</span> seq = <span class="tok-num">0</span>;
+        lastTs = ts;
+        <span class="tok-kw">return</span> ((ts - EPOCH) &lt;&lt; <span class="tok-num">22</span>) | (machineId &lt;&lt; <span class="tok-num">12</span>) | seq;
+    }
+}</code></pre></div>
+<h3 id="132-consensus-and-leader-election">13.2 Consensus and leader election<a class="heading-anchor" href="#132-consensus-and-leader-election" aria-label="Link to section">#</a></h3>
+<ul>
+<li><strong>Problem:</strong> nodes must agree on a value (who is leader, what is committed) despite failures.
+</li>
+<li><strong>Raft</strong> (etcd, Consul) and <strong>Paxos</strong> (Chubby, Spanner) solve this with a majority quorum. A cluster of 2f+1 nodes tolerates f failures (5 nodes tolerate 2).
+</li>
+<li><strong>ZooKeeper / etcd</strong> provide leader election, distributed locks, config, and service discovery to other systems.
+</li></ul>
+<h3 id="133-distributed-locks">13.3 Distributed locks<a class="heading-anchor" href="#133-distributed-locks" aria-label="Link to section">#</a></h3>
+<ul>
+<li>Redis <code>SET key value NX PX 30000</code> (set if not exists with expiry). Release only if the value matches (Lua script).
+</li>
+<li>ZooKeeper ephemeral sequential nodes.
+</li>
+<li>Danger: a lock holder pauses (GC), the lock expires, another takes it, both write. Use <strong>fencing tokens</strong>: the lock service gives an increasing number, and the storage rejects writes with an older token.
+</li></ul>
+<h3 id="134-distributed-transactions">13.4 Distributed transactions<a class="heading-anchor" href="#134-distributed-transactions" aria-label="Link to section">#</a></h3>
+<ul>
+<li><strong>Two-phase commit (2PC):</strong> coordinator asks all to prepare, then commit. Strong consistency, but blocking if the coordinator fails, and slow.
+</li>
+<li><strong>Saga:</strong> a sequence of local transactions, each with a <strong>compensating action</strong> on failure (book flight → book hotel → charge card; if charging fails, cancel hotel and flight).
+<ul>
+<li><strong>Choreography:</strong> services react to each other&#x27;s events. Loose coupling, harder to trace.
+</li>
+<li><strong>Orchestration:</strong> a central orchestrator tells each service what to do. Easier to reason about.
+</li></ul>
+</li>
+<li>Prefer sagas in microservices.
+</li>
+<li><strong>TCC (Try-Confirm-Cancel)</strong> and cross-shard transactions are covered in detail in 7.5.4.
+</li></ul>
+<h3 id="135-time-and-ordering">13.5 Time and ordering<a class="heading-anchor" href="#135-time-and-ordering" aria-label="Link to section">#</a></h3>
+<ul>
+<li>Physical clocks drift. NTP helps but is not perfect.
+</li>
+<li><strong>Lamport clocks:</strong> logical counters giving a partial order of events.
+</li>
+<li><strong>Vector clocks:</strong> detect concurrent updates (used for conflict detection in Dynamo-style stores).
+</li>
+<li><strong>Conflict resolution:</strong> last-write-wins (simple, loses data), merge in app, or CRDTs (data types that merge automatically, e.g., counters, sets).
+</li></ul>
+<h3 id="136-failure-handling">13.6 Failure handling<a class="heading-anchor" href="#136-failure-handling" aria-label="Link to section">#</a></h3>
+<ul>
+<li><strong>Timeouts</strong> on every network call.
+</li>
+<li><strong>Retries</strong> with exponential backoff and jitter, only for idempotent operations.
+</li>
+<li><strong>Circuit breaker:</strong> after repeated failures, stop calling the dependency for a while (closed → open → half-open).
+</li>
+<li><strong>Bulkhead:</strong> isolate resources (separate thread pools per dependency) so one failure does not sink everything.
+</li>
+<li><strong>Fallbacks / graceful degradation:</strong> show cached or default data.
+</li>
+<li><strong>Rate limiting and load shedding:</strong> reject excess traffic early to protect the system.
+</li></ul>
+<h3 id="137-gossip-heartbeats-failure-detection">13.7 Gossip, heartbeats, failure detection<a class="heading-anchor" href="#137-gossip-heartbeats-failure-detection" aria-label="Link to section">#</a></h3>
+<ul>
+<li><strong>Heartbeats:</strong> nodes ping a monitor or each other. Missing N heartbeats means suspected failure.
+</li>
+<li><strong>Gossip protocol:</strong> nodes share state with random peers. Information spreads like an epidemic. Used by Cassandra for membership.
+</li></ul>
+<h3 id="138-bloom-filter">13.8 Bloom filter<a class="heading-anchor" href="#138-bloom-filter" aria-label="Link to section">#</a></h3>
+<p>Probabilistic set: answers &quot;definitely not present&quot; or &quot;maybe present&quot;. Small memory, false positives possible, no false negatives. Uses: avoid disk lookups for missing keys (LSM trees), cache penetration, &quot;has this URL been crawled?&quot;.</p>
+<h3 id="139-other-probabilistic-structures">13.9 Other probabilistic structures<a class="heading-anchor" href="#139-other-probabilistic-structures" aria-label="Link to section">#</a></h3>
+<ul>
+<li><strong>HyperLogLog:</strong> count unique items (e.g., unique visitors) with ~1% error in ~12 KB.
+</li>
+<li><strong>Count-Min Sketch:</strong> approximate frequency counts (heavy hitters, top-K).
+</li></ul>
+<h3 id="1310-interview-questions">13.10 Interview questions<a class="heading-anchor" href="#1310-interview-questions" aria-label="Link to section">#</a></h3>
+<p><strong>Q1. Why do consensus clusters use an odd number of nodes?</strong> A majority is needed. 4 nodes tolerate 1 failure, same as 3, so the extra node adds cost without more fault tolerance.</p>
+<p><strong>Q2. 2PC vs Saga?</strong> 2PC gives atomic commit but blocks and couples services. Saga gives eventual consistency with compensations and scales better across microservices.</p>
+<p><strong>Q3. How do you generate unique IDs across 100 servers?</strong> Snowflake-style IDs with a unique machine ID per server, or ID range allocation from a central service.</p>
+<p><strong>Q4. What is a circuit breaker and why use it?</strong> It stops calls to a failing dependency after a threshold, failing fast instead of piling up timeouts and threads. It periodically lets a trial request through to test recovery.</p>
+<p><strong>Q5. Why add jitter to retries?</strong> Without jitter, all clients retry at the same moment and overload the recovering service again.</p>
+<hr>
+          <footer class="chapter-footer">
+            <div class="complete-row">
+              <span>Finished revising this chapter? Track your progress across the guide.</span>
+              <button class="complete-btn" id="complete-chapter-btn" type="button">○ Mark chapter complete</button>
+            </div>
+            <div class="prev-next"><a class="pn-card prev" href="12-storage-blob-file-search.html"><span class="pn-label">← Previous</span><span class="pn-title">12. Storage: blob, file &amp; search</span></a><a class="pn-card next" href="14-microservices-arch-styles.html"><span class="pn-label">Next →</span><span class="pn-title">14. Microservices &amp; arch styles</span></a></div>
+          </footer>
+        </article>
+        <aside class="toc" aria-label="On this page"><div class="toc-title">On this page</div><a href="#131-unique-id-generation" class="">13.1 Unique ID generation</a>
+<a href="#132-consensus-and-leader-election" class="">13.2 Consensus and leader election</a>
+<a href="#133-distributed-locks" class="">13.3 Distributed locks</a>
+<a href="#134-distributed-transactions" class="">13.4 Distributed transactions</a>
+<a href="#135-time-and-ordering" class="">13.5 Time and ordering</a>
+<a href="#136-failure-handling" class="">13.6 Failure handling</a>
+<a href="#137-gossip-heartbeats-failure-detection" class="">13.7 Gossip, heartbeats, failure detection</a>
+<a href="#138-bloom-filter" class="">13.8 Bloom filter</a>
+<a href="#139-other-probabilistic-structures" class="">13.9 Other probabilistic structures</a>
+<a href="#1310-interview-questions" class="">13.10 Interview questions</a></aside>
+        
+    </main>
+  </div>
+
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/nav.js"></script>
+  <script src="../assets/diagrams.js"></script>
+</body>
+</html>

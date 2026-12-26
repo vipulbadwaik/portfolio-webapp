@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>5-week study schedule — Java, Spring Boot &amp; DB Guide</title>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <script>
+    (function(){
+      var t = localStorage.getItem('java-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+</head>
+<body data-chapter="27-5-week-study-schedule">
+  <div class="reading-progress" id="reading-progress"></div>
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Toggle menu">☰</button>
+    <a class="topbar-brand" href="../index.html">
+      <span class="brand-badge">JVM</span>
+      <span>Java · Spring Boot · DB</span>
+    </a>
+    <div class="topbar-spacer"></div>
+    <button class="search-trigger js-open-search" type="button" aria-label="Search chapters and diagrams">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Search chapters &amp; diagrams...</span>
+      <kbd>/</kbd>
+    </button>
+    <button class="icon-btn" id="theme-toggle" type="button">🌙 Dark</button>
+  </header>
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+  <div class="shell">
+    <nav class="sidebar" id="sidebar" aria-label="Chapters"></nav>
+    <main class="main">
+        <article class="article">
+          <div class="chapter-meta"><span class="pill">Chapter 27 of 30</span><span class="pill pill-muted">Scenarios &amp; Prep</span><span class="pill pill-muted">⏱ 3 min read</span></div>
+          <h1>27. 5-week schedule</h1>
+          <h3 id="before-week-1-beginner-foundation-weeks-if-you-are-new-to-java">Before week 1: Beginner foundation weeks (if you are new to Java)<a class="heading-anchor" href="#before-week-1-beginner-foundation-weeks-if-you-are-new-to-java" aria-label="Link to section">#</a></h3>
+<ul>
+<li class="checklist-item"><input type="checkbox" data-check-id="27-5-week-study-schedule-c1"><span>Beginner week 1: A0-A5. Install tools, Java syntax, conditions, loops, methods, arrays, strings; solve all exercises</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="27-5-week-study-schedule-c2"><span>Beginner week 2: A6-A9. Classes and objects, interfaces, collections, exceptions, packages, Maven; solve 15 LeetCode Easy array/string/hash map problems in Java</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="27-5-week-study-schedule-c3"><span>Beginner week 3: A10-A11. HTTP, REST, JSON; SQL basics in PostgreSQL; solve 10 easy SQL problems</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="27-5-week-study-schedule-c4"><span>Beginner week 4: A12-A16. Create a Spring Boot project, build the Student CRUD API, do the extension tasks, fix errors using A14</span>
+</li></ul>
+<p>Then start the 5-week plan below.</p>
+<h3 id="week-1-core-java-and-jvm">Week 1: Core Java and JVM<a class="heading-anchor" href="#week-1-core-java-and-jvm" aria-label="Link to section">#</a></h3>
+<ul>
+<li class="checklist-item"><input type="checkbox" data-check-id="27-5-week-study-schedule-c5"><span>Day 1: JVM, memory areas, GC (2)</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="27-5-week-study-schedule-c6"><span>Day 2: Core Java: wrappers, strings, equals/hashCode, exceptions, generics (3)</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="27-5-week-study-schedule-c7"><span>Day 3: Collections internals (4); implement HashMap and LRU (LLD guide 9.18-9.19)</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="27-5-week-study-schedule-c8"><span>Day 4: Streams, Optional, java.time (5)</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="27-5-week-study-schedule-c9"><span>Day 5: Modern Java features (6)</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="27-5-week-study-schedule-c10"><span>Day 6: Concurrency (7) + LLD guide section 7</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="27-5-week-study-schedule-c11"><span>Day 7: JVM troubleshooting (8): take a thread dump and heap dump of a local app</span>
+</li></ul>
+<h3 id="week-2-spring-and-spring-boot">Week 2: Spring and Spring Boot<a class="heading-anchor" href="#week-2-spring-and-spring-boot" aria-label="Link to section">#</a></h3>
+<ul>
+<li class="checklist-item"><input type="checkbox" data-check-id="27-5-week-study-schedule-c12"><span>Day 1: IoC, DI, scopes, lifecycle (9.1-9.7)</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="27-5-week-study-schedule-c13"><span>Day 2: AOP and proxies (9.8)</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="27-5-week-study-schedule-c14"><span>Day 3: Spring Boot auto-configuration, Actuator, shutdown (10)</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="27-5-week-study-schedule-c15"><span>Day 4: REST APIs, validation, exception handling, clients (11)</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="27-5-week-study-schedule-c16"><span>Day 5: Build a small order service with all of the above</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="27-5-week-study-schedule-c17"><span>Day 6: Spring Security (14)</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="27-5-week-study-schedule-c18"><span>Day 7: Caching, async, scheduling, Kafka, Resilience4j (15)</span>
+</li></ul>
+<h3 id="week-3-jpa-and-transactions">Week 3: JPA and transactions<a class="heading-anchor" href="#week-3-jpa-and-transactions" aria-label="Link to section">#</a></h3>
+<ul>
+<li class="checklist-item"><input type="checkbox" data-check-id="27-5-week-study-schedule-c19"><span>Day 1-2: JPA/Hibernate (12): reproduce N+1 and fix it four ways</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="27-5-week-study-schedule-c20"><span>Day 3: Transactions (13): test rollback rules and propagation</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="27-5-week-study-schedule-c21"><span>Day 4: Testing (16) with Testcontainers</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="27-5-week-study-schedule-c22"><span>Day 5: Observability and microservices (17, 18)</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="27-5-week-study-schedule-c23"><span>Day 6-7: Review and practice deeper discussion questions (26.4)</span>
+</li></ul>
+<h3 id="week-4-databases">Week 4: Databases<a class="heading-anchor" href="#week-4-databases" aria-label="Link to section">#</a></h3>
+<ul>
+<li class="checklist-item"><input type="checkbox" data-check-id="27-5-week-study-schedule-c24"><span>Day 1: SQL in depth (19)</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="27-5-week-study-schedule-c25"><span>Day 2: Solve all SQL interview queries (20) without looking</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="27-5-week-study-schedule-c26"><span>Day 3: Indexing and EXPLAIN (21): create indexes and compare plans locally</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="27-5-week-study-schedule-c27"><span>Day 4: Transactions, isolation, MVCC, locking (22): reproduce lost update and deadlock</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="27-5-week-study-schedule-c28"><span>Day 5: Schema design (23)</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="27-5-week-study-schedule-c29"><span>Day 6: Pooling, migrations, replicas, PG vs MySQL (24)</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="27-5-week-study-schedule-c30"><span>Day 7: Review</span>
+</li></ul>
+<h3 id="week-5-production-and-mocks">Week 5: Production and mocks<a class="heading-anchor" href="#week-5-production-and-mocks" aria-label="Link to section">#</a></h3>
+<ul>
+<li class="checklist-item"><input type="checkbox" data-check-id="27-5-week-study-schedule-c31"><span>Day 1-2: Production scenarios (25): explain each out loud</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="27-5-week-study-schedule-c32"><span>Day 3: Question bank (26)</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="27-5-week-study-schedule-c33"><span>Day 4-6: Mock interviews (Java, Spring, SQL, debugging)</span>
+</li>
+<li class="checklist-item"><input type="checkbox" data-check-id="27-5-week-study-schedule-c34"><span>Day 7: Cheat sheet and light revision</span>
+</li></ul>
+<hr>
+          <footer class="chapter-footer">
+            <div class="complete-row"><span>Finished revising this chapter? Track your progress across the guide.</span><button class="complete-btn" id="complete-chapter-btn" type="button">○ Mark chapter complete</button></div>
+            <div class="prev-next"><a class="pn-card prev" href="26-interview-question-bank.html"><span class="pn-label">← Previous</span><span class="pn-title">Interview question bank</span></a><a class="pn-card next" href="28-resources.html"><span class="pn-label">Next →</span><span class="pn-title">Resources</span></a></div>
+          </footer>
+        </article><aside class="toc" aria-label="On this page"><div class="toc-title">On this page</div><a href="#before-week-1-beginner-foundation-weeks-if-you-are-new-to-java" class="">Before week 1: Beginner foundation weeks (if you are new to Java)</a>
+<a href="#week-1-core-java-and-jvm" class="">Week 1: Core Java and JVM</a>
+<a href="#week-2-spring-and-spring-boot" class="">Week 2: Spring and Spring Boot</a>
+<a href="#week-3-jpa-and-transactions" class="">Week 3: JPA and transactions</a>
+<a href="#week-4-databases" class="">Week 4: Databases</a>
+<a href="#week-5-production-and-mocks" class="">Week 5: Production and mocks</a></aside></main>
+  </div>
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/nav.js"></script>
+  <script src="../assets/diagrams.js"></script>
+</body>
+</html>

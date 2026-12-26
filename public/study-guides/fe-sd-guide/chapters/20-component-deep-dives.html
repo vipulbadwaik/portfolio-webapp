@@ -1,0 +1,646 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>20. Component deep dives — Frontend System Design Guide</title>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <script>
+    (function(){
+      var t = localStorage.getItem('fe-sd-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+</head>
+<body data-chapter="20-component-deep-dives">
+  <div class="reading-progress" id="reading-progress"></div>
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Toggle menu">☰</button>
+    <a class="topbar-brand" href="../index.html">
+      <span class="brand-badge">FE</span>
+      <span>Frontend System Design · SDE-2</span>
+    </a>
+    <div class="topbar-spacer"></div>
+    <button class="search-trigger js-open-search" type="button" aria-label="Search chapters and diagrams">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Search chapters &amp; diagrams...</span>
+      <kbd>/</kbd>
+    </button>
+    <button class="icon-btn" id="theme-toggle" type="button">🌙 Dark</button>
+  </header>
+
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+  <div class="shell">
+    <nav class="sidebar" id="sidebar" aria-label="Chapters"></nav>
+    <main class="main">
+      
+        <article class="article">
+          <div class="chapter-meta">
+            <span class="pill">Chapter 20 of 29</span>
+            <span class="pill pill-muted">Component &amp; App Deep Dives</span>
+            <span class="pill pill-muted">⏱ 20 min read</span>
+            <span class="pill pill-success">⚡ 3 animated diagrams</span>
+          </div>
+          <h1>20. Component designs (deep dives)</h1>
+          <p>Each design covers: requirements → component API → architecture and state → behavior details → accessibility → performance → edge cases → follow-ups.</p>
+<h3 id="201-autocomplete-typeahead-most-asked">20.1 Autocomplete / typeahead (most asked)<a class="heading-anchor" href="#201-autocomplete-typeahead-most-asked" aria-label="Link to section">#</a></h3>
+<p><strong>Requirements</strong></p>
+<ul>
+<li>Suggestions appear as the user types (from an API); keyboard and mouse selection; highlight matching text.
+</li>
+<li>Fast and not wasteful: debounce, cache, cancel stale requests.
+</li>
+<li>Accessible (combobox pattern); works on mobile; handles slow/failed requests.
+</li>
+<li>Configurable: data source, rendering, min characters, debounce delay.
+</li></ul>
+<p><strong>Component API</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">tsx</span><button class="copy-btn" type="button">Copy</button></div><pre><code>&lt;Autocomplete&lt;Item&gt;
+  fetchSuggestions={(q, signal) =&gt; api.search(q, { signal })}
+  getItemKey={i =&gt; i.id}
+  getItemLabel={i =&gt; i.name}
+  renderItem={(item, { highlighted, query }) =&gt; &lt;Highlight text={item.name} query={query} /&gt;}
+  onSelect={item =&gt; navigate(<span class="tok-str">`/items/${item.id}`</span>)}
+  minChars={<span class="tok-num">2</span>} debounceMs={<span class="tok-num">250</span>} maxResults={<span class="tok-num">8</span>}
+/&gt;</code></pre></div>
+<p><strong>State</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">ts</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">type</span> State&lt;T&gt; = {
+  query: string;
+  results: T[];
+  status: <span class="tok-str">&#x27;idle&#x27;</span> | <span class="tok-str">&#x27;loading&#x27;</span> | <span class="tok-str">&#x27;success&#x27;</span> | <span class="tok-str">&#x27;error&#x27;</span>;
+  open: boolean;
+  activeIndex: number;        <span class="tok-cm">// -1 = none</span>
+};</code></pre></div>
+<p>Plus a <strong>cache</strong> (<code>Map&lt;query, T[]&gt;</code> with LRU limit and TTL) shared across instances if useful.</p>
+<p><strong>Flow</strong></p>
+<div class="diagram-mount" data-spec="{&quot;type&quot;: &quot;arch&quot;, &quot;title&quot;: &quot;Autocomplete / Typeahead Request Flow&quot;, &quot;nodeW&quot;: 176, &quot;colGap&quot;: 64, &quot;rowGap&quot;: 48, &quot;nodes&quot;: [{&quot;id&quot;: &quot;in&quot;, &quot;label&quot;: &quot;onChange(query)&quot;, &quot;sub&quot;: &quot;len &lt; minChars → clear&quot;, &quot;role&quot;: &quot;client&quot;, &quot;col&quot;: 0, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;ca&quot;, &quot;label&quot;: &quot;Client Cache Check&quot;, &quot;sub&quot;: &quot;Hit → instant render&quot;, &quot;role&quot;: &quot;cache&quot;, &quot;col&quot;: 1, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;db&quot;, &quot;label&quot;: &quot;Debounce 250 ms&quot;, &quot;sub&quot;: &quot;+ AbortController prev&quot;, &quot;role&quot;: &quot;edge&quot;, &quot;col&quot;: 2, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;ft&quot;, &quot;label&quot;: &quot;Fetch(query, signal)&quot;, &quot;sub&quot;: &quot;API suggestions&quot;, &quot;role&quot;: &quot;service&quot;, &quot;col&quot;: 3, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;ok&quot;, &quot;label&quot;: &quot;Guard &amp; Render&quot;, &quot;sub&quot;: &quot;Ignore stale · cache · a11y&quot;, &quot;role&quot;: &quot;db&quot;, &quot;col&quot;: 3, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;er&quot;, &quot;label&quot;: &quot;Error State&quot;, &quot;sub&quot;: &quot;Retry + keep prev list&quot;, &quot;role&quot;: &quot;queue&quot;, &quot;col&quot;: 2, &quot;row&quot;: 1}], &quot;edges&quot;: [{&quot;from&quot;: &quot;in&quot;, &quot;to&quot;: &quot;ca&quot;}, {&quot;from&quot;: &quot;ca&quot;, &quot;to&quot;: &quot;db&quot;, &quot;label&quot;: &quot;miss&quot;}, {&quot;from&quot;: &quot;db&quot;, &quot;to&quot;: &quot;ft&quot;}, {&quot;from&quot;: &quot;ft&quot;, &quot;to&quot;: &quot;ok&quot;, &quot;label&quot;: &quot;200 OK&quot;}, {&quot;from&quot;: &quot;ft&quot;, &quot;to&quot;: &quot;er&quot;, &quot;dashed&quot;: true, &quot;label&quot;: &quot;error&quot;}], &quot;steps&quot;: [{&quot;nodes&quot;: [&quot;in&quot;, &quot;ca&quot;], &quot;edges&quot;: [0], &quot;text&quot;: &quot;Ignore too-short queries; serve cached hits instantaneously with zero flicker.&quot;}, {&quot;nodes&quot;: [&quot;ca&quot;, &quot;db&quot;, &quot;ft&quot;], &quot;edges&quot;: [1, 2], &quot;text&quot;: &quot;Wait 250 ms, cancel any in-flight request via AbortController, then fetch.&quot;}, {&quot;nodes&quot;: [&quot;ft&quot;, &quot;ok&quot;, &quot;er&quot;], &quot;edges&quot;: [3, 4], &quot;text&quot;: &quot;Discard out-of-order responses, announce result count for screen readers, and handle retries gracefully.&quot;}]}" data-ascii="onChange(query)
+  → if query.length &lt; minChars: close, clear
+  → if cache has query: show cached results immediately
+  → debounce 250 ms → abort previous request → fetch(query, signal)
+  → on response: ignore if query !== latest query; save to cache; show results; announce count
+  → on error: show &quot;Something went wrong, retry&quot; (keep previous results if any)"></div>
+<p><strong>Core implementation</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">tsx</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">function</span> Autocomplete&lt;T&gt;({ fetchSuggestions, getItemKey, getItemLabel, onSelect, minChars = <span class="tok-num">1</span>, debounceMs = <span class="tok-num">250</span> }: Props&lt;T&gt;) {
+  <span class="tok-kw">const</span> [query, setQuery] = useState(<span class="tok-str">&#x27;&#x27;</span>);
+  <span class="tok-kw">const</span> [results, setResults] = useState&lt;T[]&gt;([]);
+  <span class="tok-kw">const</span> [status, setStatus] = useState&lt;<span class="tok-str">&#x27;idle&#x27;</span> | <span class="tok-str">&#x27;loading&#x27;</span> | <span class="tok-str">&#x27;success&#x27;</span> | <span class="tok-str">&#x27;error&#x27;</span>&gt;(<span class="tok-str">&#x27;idle&#x27;</span>);
+  <span class="tok-kw">const</span> [open, setOpen] = useState(<span class="tok-kw">false</span>);
+  <span class="tok-kw">const</span> [active, setActive] = useState(-<span class="tok-num">1</span>);
+  <span class="tok-kw">const</span> cache = useRef(<span class="tok-kw">new</span> Map&lt;string, T[]&gt;());
+  <span class="tok-kw">const</span> listId = useId();
+
+  useEffect(() =&gt; {
+    <span class="tok-kw">if</span> (query.trim().length &lt; minChars) { setResults([]); setOpen(<span class="tok-kw">false</span>); <span class="tok-kw">return</span>; }
+    <span class="tok-kw">const</span> cached = cache.current.get(query);
+    <span class="tok-kw">if</span> (cached) { setResults(cached); setOpen(<span class="tok-kw">true</span>); setStatus(<span class="tok-str">&#x27;success&#x27;</span>); <span class="tok-kw">return</span>; }
+    <span class="tok-kw">const</span> ctrl = <span class="tok-kw">new</span> AbortController();
+    <span class="tok-kw">const</span> t = setTimeout(<span class="tok-kw">async</span> () =&gt; {
+      setStatus(<span class="tok-str">&#x27;loading&#x27;</span>);
+      <span class="tok-kw">try</span> {
+        <span class="tok-kw">const</span> data = <span class="tok-kw">await</span> fetchSuggestions(query, ctrl.signal);
+        cache.current.set(query, data);
+        <span class="tok-kw">if</span> (cache.current.size &gt; <span class="tok-num">100</span>) cache.current.delete(cache.current.keys().next().value!);
+        setResults(data); setStatus(<span class="tok-str">&#x27;success&#x27;</span>); setOpen(<span class="tok-kw">true</span>); setActive(-<span class="tok-num">1</span>);
+      } <span class="tok-kw">catch</span> (e: any) {
+        <span class="tok-kw">if</span> (e.name !== <span class="tok-str">&#x27;AbortError&#x27;</span>) setStatus(<span class="tok-str">&#x27;error&#x27;</span>);
+      }
+    }, debounceMs);
+    <span class="tok-kw">return</span> () =&gt; { clearTimeout(t); ctrl.abort(); };      <span class="tok-cm">// cancels debounce and in-flight request</span>
+  }, [query]);
+
+  <span class="tok-kw">const</span> select = (item: T) =&gt; { onSelect(item); setQuery(getItemLabel(item)); setOpen(<span class="tok-kw">false</span>); };
+
+  <span class="tok-kw">const</span> onKeyDown = (e: React.KeyboardEvent) =&gt; {
+    <span class="tok-kw">if</span> (!open) <span class="tok-kw">return</span>;
+    <span class="tok-kw">if</span> (e.key === <span class="tok-str">&#x27;ArrowDown&#x27;</span>) { e.preventDefault(); setActive(i =&gt; Math.min(i + <span class="tok-num">1</span>, results.length - <span class="tok-num">1</span>)); }
+    <span class="tok-kw">else</span> <span class="tok-kw">if</span> (e.key === <span class="tok-str">&#x27;ArrowUp&#x27;</span>) { e.preventDefault(); setActive(i =&gt; Math.max(i - <span class="tok-num">1</span>, <span class="tok-num">0</span>)); }
+    <span class="tok-kw">else</span> <span class="tok-kw">if</span> (e.key === <span class="tok-str">&#x27;Enter&#x27;</span> &amp;&amp; active &gt;= <span class="tok-num">0</span>) { e.preventDefault(); select(results[active]); }
+    <span class="tok-kw">else</span> <span class="tok-kw">if</span> (e.key === <span class="tok-str">&#x27;Escape&#x27;</span>) setOpen(<span class="tok-kw">false</span>);
+  };
+
+  <span class="tok-kw">return</span> (
+    &lt;div className=<span class="tok-str">&quot;autocomplete&quot;</span>&gt;
+      &lt;input
+        role=<span class="tok-str">&quot;combobox&quot;</span> aria-expanded={open} aria-controls={listId} aria-autocomplete=<span class="tok-str">&quot;list&quot;</span>
+        aria-activedescendant={active &gt;= <span class="tok-num">0</span> ? <span class="tok-str">`${listId}-${active}`</span> : <span class="tok-kw">undefined</span>}
+        value={query} onChange={e =&gt; setQuery(e.target.value)} onKeyDown={onKeyDown}
+        onBlur={() =&gt; setTimeout(() =&gt; setOpen(<span class="tok-kw">false</span>), <span class="tok-num">100</span>)}
+      /&gt;
+      {open &amp;&amp; (
+        &lt;ul id={listId} role=<span class="tok-str">&quot;listbox&quot;</span>&gt;
+          {results.map((item, i) =&gt; (
+            &lt;li key={getItemKey(item)} id={<span class="tok-str">`${listId}-${i}`</span>} role=<span class="tok-str">&quot;option&quot;</span> aria-selected={i === active}
+                onMouseDown={e =&gt; { e.preventDefault(); select(item); }}       <span class="tok-cm">/* mousedown beats blur */</span>
+                onMouseEnter={() =&gt; setActive(i)}&gt;
+              {getItemLabel(item)}
+            &lt;/li&gt;
+          ))}
+          {status === <span class="tok-str">&#x27;success&#x27;</span> &amp;&amp; results.length === <span class="tok-num">0</span> &amp;&amp; &lt;li role=<span class="tok-str">&quot;option&quot;</span> aria-disabled&gt;No results&lt;/li&gt;}
+        &lt;/ul&gt;
+      )}
+      &lt;div aria-live=<span class="tok-str">&quot;polite&quot;</span> className=<span class="tok-str">&quot;sr-only&quot;</span>&gt;{open ? <span class="tok-str">`${results.length} suggestions`</span> : <span class="tok-str">&#x27;&#x27;</span>}&lt;/div&gt;
+      {status === <span class="tok-str">&#x27;error&#x27;</span> &amp;&amp; &lt;div role=<span class="tok-str">&quot;alert&quot;</span>&gt;Could not load suggestions&lt;/div&gt;}
+    &lt;/div&gt;
+  );
+}</code></pre></div>
+<p><strong>Deep-dive points</strong></p>
+<ul>
+<li><strong>Debounce</strong> (200-300 ms) reduces requests; <strong>cancel</strong> in-flight requests with AbortController; <strong>ignore stale</strong> responses (the cleanup handles this here).
+</li>
+<li><strong>Caching:</strong> in-memory LRU of recent queries; server responses cacheable at CDN for popular prefixes (<code>Cache-Control: public, max-age=60</code>).
+</li>
+<li><strong>Prefix optimization:</strong> if results for &quot;ca&quot; are complete (fewer than max), filter them locally for &quot;cat&quot; without a request.
+</li>
+<li><strong>Highlight</strong> matches safely (split text and wrap matches in <code>&lt;mark&gt;</code>, never inject HTML).
+</li>
+<li><strong>Performance:</strong> render at most ~10 items; virtualize if a large list is allowed.
+</li>
+<li><strong>Mobile:</strong> larger touch targets, <code>inputmode=&quot;search&quot;</code>, avoid the keyboard covering results.
+</li>
+<li><strong>i18n:</strong> case/accent-insensitive matching (<code>normalize(&#x27;NFD&#x27;)</code>), RTL.
+</li>
+<li><strong>Edge cases:</strong> IME composition (wait for <code>compositionend</code> for CJK input), pasting, very fast typing, network offline, empty and error states, selection of free text (not in list).
+</li>
+<li><strong>Analytics:</strong> track query, position selected, no-results queries (to improve search).
+</li></ul>
+<p><strong>Follow-ups</strong></p>
+<ul>
+<li><em>How would you support recent searches?</em> Store the last N selected items in localStorage; show them when the input is focused and empty.
+</li>
+<li><em>What changes for 10M items with client-only data?</em> Build a trie or prefix index in a Web Worker, query it there, return the top K.
+</li></ul>
+<hr>
+<h3 id="202-image-carousel-slider">20.2 Image carousel / slider<a class="heading-anchor" href="#202-image-carousel-slider" aria-label="Link to section">#</a></h3>
+<p><strong>Requirements:</strong> show one or several slides, next/prev buttons, swipe on touch, dots/thumbnails, optional autoplay, infinite loop, lazy-load images, responsive, accessible.</p>
+<p><strong>API</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">tsx</span><button class="copy-btn" type="button">Copy</button></div><pre><code>&lt;Carousel slides={images} slidesPerView={<span class="tok-num">1</span>} loop autoplay={{ delayMs: <span class="tok-num">5000</span>, pauseOnHover: <span class="tok-kw">true</span> }}
+          onSlideChange={i =&gt; track(<span class="tok-str">&#x27;carousel_view&#x27;</span>, i)} renderSlide={(img) =&gt; &lt;img src={img.src} alt={img.alt} /&gt;} /&gt;</code></pre></div>
+<p><strong>Architecture and state:</strong> <code>currentIndex</code>, <code>isPlaying</code>, drag offset during swipe. Track element translated with <code>transform: translateX(-index * 100%)</code> and a CSS transition (GPU-friendly).</p>
+<p><strong>Key details</strong></p>
+<ul>
+<li><strong>Lazy loading:</strong> load current, previous, and next slides; others with <code>loading=&quot;lazy&quot;</code> or on demand. First slide is often the LCP image: preload it, <code>fetchpriority=&quot;high&quot;</code>.
+</li>
+<li><strong>Infinite loop:</strong> clone the first and last slides at the ends; after the transition to a clone, jump without animation to the real slide.
+</li>
+<li><strong>Swipe:</strong> Pointer Events (<code>pointerdown</code>/<code>pointermove</code>/<code>pointerup</code>), threshold of ~20% width or velocity to change slides; <code>touch-action: pan-y</code> so vertical scrolling still works.
+</li>
+<li><strong>Autoplay:</strong> pause on hover, focus, and when the tab is hidden (<code>visibilitychange</code>); respect <code>prefers-reduced-motion</code>; provide a pause button (WCAG 2.2.2).
+</li>
+<li><strong>Accessibility:</strong> region with <code>aria-roledescription=&quot;carousel&quot;</code> and label; each slide <code>role=&quot;group&quot;</code> with <code>aria-label=&quot;3 of 5&quot;</code>; buttons with labels; announce changes politely only when user-initiated; keyboard arrows.
+</li>
+<li><strong>CLS:</strong> fixed aspect ratio container.
+</li>
+<li><strong>Performance:</strong> avoid re-rendering all slides on each change; only transform the track.
+</li>
+<li>Alternative: CSS <strong>scroll-snap</strong> (<code>scroll-snap-type: x mandatory</code>) gives native swiping with less JS.
+</li></ul>
+<hr>
+<h3 id="203-modal-dialog">20.3 Modal / dialog<a class="heading-anchor" href="#203-modal-dialog" aria-label="Link to section">#</a></h3>
+<p><strong>Requirements:</strong> open/close, overlay, close on Escape and overlay click (configurable), focus trap, return focus, scroll lock, stacking multiple modals, accessible, animations.</p>
+<p><strong>Implementation sketch</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">tsx</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">function</span> Modal({ open, onClose, title, children }: { open: boolean; onClose: () =&gt; <span class="tok-kw">void</span>; title: string; children: React.ReactNode }) {
+  <span class="tok-kw">const</span> ref = useRef&lt;HTMLDivElement&gt;(<span class="tok-kw">null</span>);
+  <span class="tok-kw">const</span> titleId = useId();
+  useEffect(() =&gt; {
+    <span class="tok-kw">if</span> (!open) <span class="tok-kw">return</span>;
+    <span class="tok-kw">const</span> previouslyFocused = document.activeElement <span class="tok-kw">as</span> HTMLElement | <span class="tok-kw">null</span>;
+    <span class="tok-kw">const</span> root = document.getElementById(<span class="tok-str">&#x27;app-root&#x27;</span>);
+    root?.setAttribute(<span class="tok-str">&#x27;inert&#x27;</span>, <span class="tok-str">&#x27;&#x27;</span>);                         <span class="tok-cm">// background not focusable/clickable</span>
+    document.body.style.overflow = <span class="tok-str">&#x27;hidden&#x27;</span>;                 <span class="tok-cm">// scroll lock</span>
+    <span class="tok-kw">const</span> focusables = () =&gt; ref.current!.querySelectorAll&lt;HTMLElement&gt;(
+      <span class="tok-str">&#x27;a[href],button:not([disabled]),input,select,textarea,[tabindex]:not([tabindex=&quot;-1&quot;])&#x27;</span>);
+    (focusables()[<span class="tok-num">0</span>] ?? ref.current)?.focus();
+    <span class="tok-kw">const</span> onKey = (e: KeyboardEvent) =&gt; {
+      <span class="tok-kw">if</span> (e.key === <span class="tok-str">&#x27;Escape&#x27;</span>) onClose();
+      <span class="tok-kw">if</span> (e.key === <span class="tok-str">&#x27;Tab&#x27;</span>) {                                 <span class="tok-cm">// focus trap</span>
+        <span class="tok-kw">const</span> f = Array.<span class="tok-kw">from</span>(focusables()); <span class="tok-kw">if</span> (!f.length) <span class="tok-kw">return</span>;
+        <span class="tok-kw">const</span> first = f[<span class="tok-num">0</span>], last = f[f.length - <span class="tok-num">1</span>];
+        <span class="tok-kw">if</span> (e.shiftKey &amp;&amp; document.activeElement === first) { e.preventDefault(); last.focus(); }
+        <span class="tok-kw">else</span> <span class="tok-kw">if</span> (!e.shiftKey &amp;&amp; document.activeElement === last) { e.preventDefault(); first.focus(); }
+      }
+    };
+    document.addEventListener(<span class="tok-str">&#x27;keydown&#x27;</span>, onKey);
+    <span class="tok-kw">return</span> () =&gt; {
+      document.removeEventListener(<span class="tok-str">&#x27;keydown&#x27;</span>, onKey);
+      root?.removeAttribute(<span class="tok-str">&#x27;inert&#x27;</span>); document.body.style.overflow = <span class="tok-str">&#x27;&#x27;</span>;
+      previouslyFocused?.focus();                            <span class="tok-cm">// return focus</span>
+    };
+  }, [open, onClose]);
+
+  <span class="tok-kw">if</span> (!open) <span class="tok-kw">return</span> <span class="tok-kw">null</span>;
+  <span class="tok-kw">return</span> createPortal(
+    &lt;div className=<span class="tok-str">&quot;overlay&quot;</span> onMouseDown={e =&gt; e.target === e.currentTarget &amp;&amp; onClose()}&gt;
+      &lt;div ref={ref} role=<span class="tok-str">&quot;dialog&quot;</span> aria-modal=<span class="tok-str">&quot;true&quot;</span> aria-labelledby={titleId} tabIndex={-<span class="tok-num">1</span>} className=<span class="tok-str">&quot;dialog&quot;</span>&gt;
+        &lt;h2 id={titleId}&gt;{title}&lt;/h2&gt;
+        {children}
+        &lt;button onClick={onClose} aria-label=<span class="tok-str">&quot;Close&quot;</span>&gt;×&lt;/button&gt;
+      &lt;/div&gt;
+    &lt;/div&gt;,
+    document.body,
+  );
+}</code></pre></div>
+<p><strong>Notes:</strong> render in a <strong>portal</strong> to escape <code>overflow</code>/<code>z-index</code> stacking issues; the native <code>&lt;dialog&gt;</code> element with <code>showModal()</code> provides focus handling, Escape, and top-layer rendering built in; a modal manager handles stacked modals (only the top one responds to Escape).</p>
+<hr>
+<h3 id="204-data-table-data-grid">20.4 Data table / data grid<a class="heading-anchor" href="#204-data-table-data-grid" aria-label="Link to section">#</a></h3>
+<p><strong>Requirements:</strong> display thousands to millions of rows, sort, filter, search, pagination or infinite scroll, column resize/reorder/hide, row selection, inline editing, sticky header/columns, export, keyboard navigation, accessible.</p>
+<p><strong>Architecture</strong></p>
+<div class="diagram-mount" data-spec="{&quot;type&quot;: &quot;arch&quot;, &quot;title&quot;: &quot;Data Grid Component Architecture&quot;, &quot;nodeW&quot;: 214, &quot;colGap&quot;: 56, &quot;rowGap&quot;: 32, &quot;nodes&quot;: [{&quot;id&quot;: &quot;tb&quot;, &quot;label&quot;: &quot;&lt;Toolbar&gt;&quot;, &quot;sub&quot;: &quot;Search, filters, columns, export&quot;, &quot;role&quot;: &quot;client&quot;, &quot;col&quot;: 0, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;hd&quot;, &quot;label&quot;: &quot;&lt;Header&gt;&quot;, &quot;sub&quot;: &quot;Sticky, sortable, resize handles&quot;, &quot;role&quot;: &quot;edge&quot;, &quot;col&quot;: 0, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;bd&quot;, &quot;label&quot;: &quot;&lt;Body&gt; (Virtualized)&quot;, &quot;sub&quot;: &quot;Virtual rows × virtual columns&quot;, &quot;role&quot;: &quot;service&quot;, &quot;col&quot;: 0, &quot;row&quot;: 2}, {&quot;id&quot;: &quot;ft&quot;, &quot;label&quot;: &quot;&lt;Footer&gt;&quot;, &quot;sub&quot;: &quot;Paging, count, selection summary&quot;, &quot;role&quot;: &quot;worker&quot;, &quot;col&quot;: 0, &quot;row&quot;: 3}, {&quot;id&quot;: &quot;st&quot;, &quot;label&quot;: &quot;Grid State &amp; Mode&quot;, &quot;sub&quot;: &quot;sort · filters · Set&lt;id&gt; · client/server&quot;, &quot;role&quot;: &quot;db&quot;, &quot;col&quot;: 1, &quot;row&quot;: 2}], &quot;edges&quot;: [{&quot;from&quot;: &quot;tb&quot;, &quot;to&quot;: &quot;hd&quot;}, {&quot;from&quot;: &quot;hd&quot;, &quot;to&quot;: &quot;bd&quot;}, {&quot;from&quot;: &quot;bd&quot;, &quot;to&quot;: &quot;ft&quot;}, {&quot;from&quot;: &quot;st&quot;, &quot;to&quot;: &quot;bd&quot;, &quot;bi&quot;: true, &quot;label&quot;: &quot;window&quot;}], &quot;steps&quot;: [{&quot;nodes&quot;: [&quot;tb&quot;, &quot;hd&quot;], &quot;edges&quot;: [0], &quot;text&quot;: &quot;Toolbar drives filters/search while Header manages sticky sorting and column resizing.&quot;}, {&quot;nodes&quot;: [&quot;bd&quot;, &quot;st&quot;], &quot;edges&quot;: [1, 3], &quot;text&quot;: &quot;Body virtualizes both rows and columns so 100k-row tables scroll smoothly at 60fps.&quot;}, {&quot;nodes&quot;: [&quot;ft&quot;], &quot;edges&quot;: [2], &quot;text&quot;: &quot;Footer shows selection totals and pagination; swap client-side or server-side mode cleanly.&quot;}]}" data-ascii="&lt;DataGrid&gt;
+  &lt;Toolbar&gt; (search, filters, column picker, export)
+  &lt;Header&gt; (sortable column headers, resize handles, sticky)
+  &lt;Body&gt;  (virtualized rows × virtualized columns for wide tables)
+  &lt;Footer&gt; (pagination / row count / selection summary)
+State: columns config, sort [{col, dir}], filters, page/cursor, selection (Set of IDs), editing cell
+Data: server-side mode (API handles sort/filter/paging) or client-side mode (in memory, small data)"></div>
+<p><strong>Decisions</strong></p>
+<div class="table-wrap"><table><thead><tr><th>Data size</th><th>Approach</th></tr></thead><tbody><tr><td>&lt; ~1,000 rows</td><td>Client-side sort/filter/paging, simple rendering</td></tr><tr><td>1,000 - 100,000 rows</td><td>Client-side data + virtualized rendering; sort/filter in a Web Worker if slow</td></tr><tr><td>Larger / server-owned data</td><td>Server-side sort, filter, pagination (cursor or offset), virtualized rows fetching pages on scroll</td></tr></tbody></table></div>
+<p><strong>Details</strong></p>
+<ul>
+<li><strong>Server-side API:</strong> <code>GET /rows?sort=price:desc&amp;filter[status]=active&amp;cursor=...&amp;limit=100</code>; keep sort/filter state in the URL.
+</li>
+<li><strong>Virtualization</strong> for rows (and columns for wide tables); fixed row height when possible.
+</li>
+<li><strong>Selection:</strong> store selected IDs (not indexes) so they survive sorting and paging; &quot;select all&quot; with server-side data means &quot;all matching filter&quot; (send the filter, not IDs).
+</li>
+<li><strong>Inline editing:</strong> optimistic update with validation; conflict handling (version per row).
+</li>
+<li><strong>Performance:</strong> memoize row components by row ID and version; avoid re-rendering the whole grid on hover; use CSS for zebra striping and hover.
+</li>
+<li><strong>Accessibility:</strong> semantic <code>&lt;table&gt;</code> for simple tables; for interactive grids, <code>role=&quot;grid&quot;</code> with arrow-key cell navigation, <code>aria-sort</code> on headers, <code>aria-rowcount</code>/<code>aria-rowindex</code> with virtualization.
+</li>
+<li><strong>Export:</strong> server-generated CSV for large data (async job + download link), client-side for small.
+</li>
+<li>Libraries: TanStack Table (headless) + TanStack Virtual, AG Grid.
+</li></ul>
+<hr>
+<h3 id="205-toast-notification-system">20.5 Toast / notification system<a class="heading-anchor" href="#205-toast-notification-system" aria-label="Link to section">#</a></h3>
+<p><strong>Requirements:</strong> show toasts from anywhere in the app (<code>toast.success(&#x27;Saved&#x27;)</code>), types (success, error, info, loading), auto-dismiss with configurable duration, pause on hover, stack with a maximum, actions (&quot;Undo&quot;), accessible announcements, dedupe identical toasts.</p>
+<div class="code-card"><div class="code-header"><span class="code-lang">tsx</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">type</span> Toast = { id: string; <span class="tok-kw">type</span>: <span class="tok-str">&#x27;success&#x27;</span> | <span class="tok-str">&#x27;error&#x27;</span> | <span class="tok-str">&#x27;info&#x27;</span>; message: string; durationMs: number; action?: { label: string; onClick: () =&gt; <span class="tok-kw">void</span> } };
+
+<span class="tok-kw">const</span> listeners = <span class="tok-kw">new</span> Set&lt;(t: Toast[]) =&gt; <span class="tok-kw">void</span>&gt;();
+<span class="tok-kw">let</span> toasts: Toast[] = [];
+<span class="tok-kw">const</span> emit = () =&gt; listeners.forEach(l =&gt; l(toasts));
+
+<span class="tok-kw">export</span> <span class="tok-kw">const</span> toast = {
+  show(t: Omit&lt;Toast, <span class="tok-str">&#x27;id&#x27;</span>&gt; &amp; { id?: string }) {
+    <span class="tok-kw">const</span> id = t.id ?? crypto.randomUUID();
+    toasts = [...toasts.filter(x =&gt; x.id !== id), { ...t, id }].slice(-<span class="tok-num">5</span>);   <span class="tok-cm">// dedupe by id, max 5</span>
+    emit();
+    <span class="tok-kw">return</span> id;
+  },
+  success: (m: string) =&gt; toast.show({ <span class="tok-kw">type</span>: <span class="tok-str">&#x27;success&#x27;</span>, message: m, durationMs: <span class="tok-num">4000</span> }),
+  error: (m: string) =&gt; toast.show({ <span class="tok-kw">type</span>: <span class="tok-str">&#x27;error&#x27;</span>, message: m, durationMs: <span class="tok-num">8000</span> }),
+  dismiss(id: string) { toasts = toasts.filter(t =&gt; t.id !== id); emit(); },
+};
+
+<span class="tok-kw">export</span> <span class="tok-kw">function</span> Toaster() {
+  <span class="tok-kw">const</span> [items, setItems] = useState&lt;Toast[]&gt;(toasts);
+  useEffect(() =&gt; { listeners.add(setItems); <span class="tok-kw">return</span> () =&gt; { listeners.delete(setItems); }; }, []);
+  <span class="tok-kw">return</span> createPortal(
+    &lt;div className=<span class="tok-str">&quot;toaster&quot;</span> role=<span class="tok-str">&quot;region&quot;</span> aria-label=<span class="tok-str">&quot;Notifications&quot;</span>&gt;
+      {items.map(t =&gt; &lt;ToastItem key={t.id} toast={t} /&gt;)}
+    &lt;/div&gt;, document.body);
+}
+
+<span class="tok-kw">function</span> ToastItem({ toast: t }: { toast: Toast }) {
+  <span class="tok-kw">const</span> [paused, setPaused] = useState(<span class="tok-kw">false</span>);
+  useEffect(() =&gt; {
+    <span class="tok-kw">if</span> (paused) <span class="tok-kw">return</span>;
+    <span class="tok-kw">const</span> id = setTimeout(() =&gt; toast.dismiss(t.id), t.durationMs);
+    <span class="tok-kw">return</span> () =&gt; clearTimeout(id);
+  }, [paused, t]);
+  <span class="tok-kw">return</span> (
+    &lt;div role={t.<span class="tok-kw">type</span> === <span class="tok-str">&#x27;error&#x27;</span> ? <span class="tok-str">&#x27;alert&#x27;</span> : <span class="tok-str">&#x27;status&#x27;</span>} onMouseEnter={() =&gt; setPaused(<span class="tok-kw">true</span>)} onMouseLeave={() =&gt; setPaused(<span class="tok-kw">false</span>)}
+         onFocus={() =&gt; setPaused(<span class="tok-kw">true</span>)} onBlur={() =&gt; setPaused(<span class="tok-kw">false</span>)} className={<span class="tok-str">`toast ${t.type}`</span>}&gt;
+      {t.message}
+      {t.action &amp;&amp; &lt;button onClick={() =&gt; { t.action!.onClick(); toast.dismiss(t.id); }}&gt;{t.action.label}&lt;/button&gt;}
+      &lt;button aria-label=<span class="tok-str">&quot;Dismiss&quot;</span> onClick={() =&gt; toast.dismiss(t.id)}&gt;×&lt;/button&gt;
+    &lt;/div&gt;
+  );
+}</code></pre></div>
+<p><strong>Notes:</strong> a module-level store makes <code>toast()</code> callable outside React (API client errors). Timer restarts from full duration after hover in this simple version; track remaining time for precision. Use <code>role=&quot;status&quot;</code> (polite) for most, <code>role=&quot;alert&quot;</code> for errors. Do not put essential information only in auto-dismissing toasts.</p>
+<hr>
+<h3 id="206-file-uploader-large-files-resumable">20.6 File uploader (large files, resumable)<a class="heading-anchor" href="#206-file-uploader-large-files-resumable" aria-label="Link to section">#</a></h3>
+<p><strong>Requirements:</strong> drag-and-drop and file picker, multiple files, validation (type, size), progress per file, pause/resume/cancel, retry on failure, large files (GBs), upload directly to storage, preview images, accessible.</p>
+<p><strong>Architecture</strong></p>
+<div class="diagram-mount" data-spec="{&quot;type&quot;: &quot;state&quot;, &quot;title&quot;: &quot;Resumable File Uploader State &amp; Chunk Pipeline&quot;, &quot;nodeW&quot;: 146, &quot;colGap&quot;: 82, &quot;rowGap&quot;: 54, &quot;nodes&quot;: [{&quot;id&quot;: &quot;q&quot;, &quot;label&quot;: &quot;QUEUED&quot;, &quot;sub&quot;: &quot;POST /uploads → IDs&quot;, &quot;role&quot;: &quot;state&quot;, &quot;col&quot;: 0, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;up&quot;, &quot;label&quot;: &quot;UPLOADING&quot;, &quot;sub&quot;: &quot;file.slice · 2–4 parallel&quot;, &quot;role&quot;: &quot;service&quot;, &quot;col&quot;: 1, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;pa&quot;, &quot;label&quot;: &quot;PAUSED&quot;, &quot;sub&quot;: &quot;ETags in IndexedDB&quot;, &quot;role&quot;: &quot;queue&quot;, &quot;col&quot;: 1, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;co&quot;, &quot;label&quot;: &quot;COMPLETED&quot;, &quot;sub&quot;: &quot;POST /complete&quot;, &quot;role&quot;: &quot;db&quot;, &quot;col&quot;: 2, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;fa&quot;, &quot;label&quot;: &quot;FAILED&quot;, &quot;sub&quot;: &quot;Retry + backoff&quot;, &quot;role&quot;: &quot;cache&quot;, &quot;col&quot;: 2, &quot;row&quot;: 1}], &quot;edges&quot;: [{&quot;from&quot;: &quot;q&quot;, &quot;to&quot;: &quot;up&quot;, &quot;label&quot;: &quot;slice&quot;}, {&quot;from&quot;: &quot;up&quot;, &quot;to&quot;: &quot;co&quot;, &quot;label&quot;: &quot;all done&quot;}, {&quot;from&quot;: &quot;up&quot;, &quot;to&quot;: &quot;pa&quot;, &quot;bi&quot;: true, &quot;dashed&quot;: true, &quot;label&quot;: &quot;pause / resume&quot;}, {&quot;from&quot;: &quot;up&quot;, &quot;to&quot;: &quot;fa&quot;, &quot;dashed&quot;: true, &quot;label&quot;: &quot;error&quot;}], &quot;notes&quot;: [&quot;Completed chunk numbers &amp; ETags persist in IndexedDB so uploads survive page reloads.&quot;], &quot;steps&quot;: [{&quot;nodes&quot;: [&quot;q&quot;, &quot;up&quot;], &quot;edges&quot;: [0], &quot;text&quot;: &quot;Server creates multipart upload ID + pre-signed URLs; client slices into 5–10 MB chunks and uploads 2–4 in parallel.&quot;}, {&quot;nodes&quot;: [&quot;up&quot;, &quot;pa&quot;], &quot;edges&quot;: [2], &quot;text&quot;: &quot;Progress persists in IndexedDB so users can pause or reload and resume only missing chunks.&quot;}, {&quot;nodes&quot;: [&quot;up&quot;, &quot;co&quot;, &quot;fa&quot;], &quot;edges&quot;: [1, 3], &quot;text&quot;: &quot;After retries finish, POST /uploads/{id}/complete assembles, scans, and finalizes the file.&quot;}]}" data-ascii="&lt;Uploader&gt; → queue of UploadTask (state machine: queued → uploading(progress) → paused → completed | failed)
+  For each file:
+   1. POST /uploads {name, size, type, checksum?} → server returns uploadId + chunk size + pre-signed URLs (S3 multipart)
+   2. Split file with file.slice(start, end) into chunks (e.g., 5-10 MB)
+   3. Upload chunks in parallel (2-4 at a time) directly to storage, each with retry + backoff
+   4. Track completed chunk numbers (persist in IndexedDB for resume after reload)
+   5. POST /uploads/{id}/complete with part ETags → server assembles file, scans for viruses, creates the record"></div>
+<ul>
+<li><strong>Progress:</strong> <code>XMLHttpRequest.upload.onprogress</code> (fetch has limited upload progress support) aggregated across chunks.
+</li>
+<li><strong>Resume:</strong> on retry or page reload, ask the server which parts exist (<code>GET /uploads/{id}/parts</code>) and upload only missing ones.
+</li>
+<li><strong>Concurrency limit</strong> across all files (e.g., 4 parallel chunk uploads) to avoid saturating the network.
+</li>
+<li><strong>Hashing</strong> large files for dedupe/integrity in a <strong>Web Worker</strong> to keep the UI responsive.
+</li>
+<li><strong>Validation:</strong> client-side for fast feedback, server-side for real enforcement (never trust the client).
+</li>
+<li><strong>Previews:</strong> <code>URL.createObjectURL(file)</code> for images (revoke when done to free memory).
+</li>
+<li><strong>Accessibility:</strong> a real <code>&lt;input type=&quot;file&quot;&gt;</code> (visually styled), keyboard-accessible drop zone, progress announced (<code>role=&quot;progressbar&quot;</code> with <code>aria-valuenow</code>).
+</li>
+<li><strong>Edge cases:</strong> network drops, tab closed (warn with <code>beforeunload</code> while uploading), duplicate files, very many small files (batch), expired pre-signed URLs (refresh).
+</li></ul>
+<hr>
+<h3 id="207-infinite-scrolling-feed-component">20.7 Infinite scrolling feed component<a class="heading-anchor" href="#207-infinite-scrolling-feed-component" aria-label="Link to section">#</a></h3>
+<p><strong>Requirements:</strong> load items in pages as the user scrolls, smooth scrolling with thousands of items, new items arriving at the top, restore scroll position on back navigation, error and retry, accessible.</p>
+<p><strong>Design</strong></p>
+<ul>
+<li>Data: <code>useInfiniteQuery</code> with cursor pagination; normalized items by ID.
+</li>
+<li>Trigger: IntersectionObserver sentinel with a large <code>rootMargin</code> (prefetch before the end).
+</li>
+<li>Rendering: virtualized list with <strong>variable heights</strong> (measure with ResizeObserver; cache heights by item ID).
+</li>
+<li><strong>New items at the top:</strong> do not jump the user&#x27;s scroll; show a &quot;5 new posts&quot; pill; on click, scroll to top and merge.
+</li>
+<li><strong>Scroll restoration:</strong> store the first visible item ID and offset in history state or session storage; on return, restore from the cache without refetching.
+</li>
+<li><strong>Media:</strong> lazy-load images/videos, pause videos when off-screen (IntersectionObserver), fixed aspect ratios.
+</li>
+<li><strong>Memory:</strong> virtualization keeps DOM small; optionally drop far-away pages from memory and refetch if needed.
+</li>
+<li><strong>Accessibility:</strong> <code>role=&quot;feed&quot;</code> with <code>article</code> items, <code>aria-busy</code> while loading, &quot;Load more&quot; button fallback, keep focus stable when items are added.
+</li></ul>
+<hr>
+<h3 id="208-multi-step-form-checkout-wizard">20.8 Multi-step form / checkout wizard<a class="heading-anchor" href="#208-multi-step-form-checkout-wizard" aria-label="Link to section">#</a></h3>
+<p><strong>Requirements:</strong> several steps (address → delivery → payment → review), validation per step, back/forward without losing data, save progress (resume later), conditional steps, accessible, prevent double submission.</p>
+<p><strong>Design</strong></p>
+<ul>
+<li>State in a form library (React Hook Form) or a state machine (XState) for step transitions and guards.
+</li>
+<li><strong>Schema validation</strong> per step (Zod/Yup) shared with the server where possible.
+</li>
+<li>Persist draft to sessionStorage/IndexedDB (or server) on change (debounced); never store full card numbers (use the payment provider&#x27;s hosted fields/iframe for PCI).
+</li>
+<li>URL per step (<code>/checkout/payment</code>) so back/refresh work; guard direct access to later steps.
+</li>
+<li><strong>Submit:</strong> disable the button and show progress; send an <strong>idempotency key</strong> so retries do not double-charge; handle 3-D Secure redirects or popups.
+</li>
+<li><strong>Errors:</strong> inline field errors linked via <code>aria-describedby</code>; summary at the top with links to fields; focus the first invalid field.
+</li>
+<li>Autofill support with correct <code>autocomplete</code> attributes (<code>shipping street-address</code>, <code>cc-number</code> in provider fields).
+</li></ul>
+<hr>
+<h3 id="209-nested-comments-reddityoutube-style">20.9 Nested comments (Reddit/YouTube style)<a class="heading-anchor" href="#209-nested-comments-reddityoutube-style" aria-label="Link to section">#</a></h3>
+<p><strong>Requirements:</strong> threaded replies to arbitrary depth, load more replies lazily, post/edit/delete, votes, sort (top/new), collapse threads, real-time new comments optional.</p>
+<p><strong>Data model</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">ts</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">type</span> Comment = { id: string; parentId: string | <span class="tok-kw">null</span>; postId: string; authorId: string; body: string;
+                 createdAt: string; score: number; replyCount: number; deleted: boolean };
+<span class="tok-cm">// Normalized: byId + childrenIds[parentId] (ordered), so a vote or edit updates one entry</span></code></pre></div>
+<ul>
+<li><strong>API:</strong> top-level comments paginated by cursor; replies fetched per parent on demand (<code>GET /comments/{id}/replies?cursor=</code>), returning a few levels at once.
+</li>
+<li><strong>Rendering:</strong> recursive <code>&lt;CommentThread id&gt;</code> component reading children IDs from the store; limit visual depth (after ~5 levels show &quot;Continue this thread&quot; link).
+</li>
+<li><strong>Performance:</strong> virtualize top-level threads for very long discussions; memoize comment rows by ID and version.
+</li>
+<li><strong>Optimistic posting:</strong> insert with a temporary ID and &quot;posting&quot; state, replace with server ID on success.
+</li>
+<li><strong>Deleted comments</strong> with replies render &quot;[deleted]&quot; to keep the tree.
+</li>
+<li><strong>Security:</strong> comments are user content: render as text or sanitized Markdown; never raw HTML.
+</li>
+<li><strong>Accessibility:</strong> proper heading/list structure, collapse buttons with <code>aria-expanded</code>, keyboard navigation.
+</li></ul>
+<hr>
+<h3 id="2010-date-picker">20.10 Date picker<a class="heading-anchor" href="#2010-date-picker" aria-label="Link to section">#</a></h3>
+<p><strong>Key points:</strong> use native <code>&lt;input type=&quot;date&quot;&gt;</code> when acceptable (accessible and mobile-friendly). For custom pickers: grid with <code>role=&quot;grid&quot;</code>, arrow-key navigation (day/week), Page Up/Down for months, <code>aria-selected</code>, labels with full dates; locale-aware first day of week, month names, and formats via <code>Intl</code>; time zones (store dates without time as plain dates, not midnight UTC timestamps, to avoid off-by-one-day bugs); min/max and disabled dates; range selection with clear start/end states.</p>
+<h3 id="2011-frontend-machine-coding-round-guide">20.11 Frontend machine coding round guide<a class="heading-anchor" href="#2011-frontend-machine-coding-round-guide" aria-label="Link to section">#</a></h3>
+<p><strong>Format:</strong> 60-120 minutes, build a working widget or mini app in React (or vanilla JS), often without UI libraries; then extend it in a review (&quot;add keyboard support&quot;, &quot;persist to localStorage&quot;, &quot;make it work for 10,000 items&quot;).</p>
+<p><strong>What is checked:</strong> it works; clean component breakdown; correct state modeling (no duplicated/derived state); edge cases (empty, loading, errors, rapid clicks); accessibility basics (labels, buttons, keyboard); reasonable styling; readable code; ability to extend.</p>
+<p><strong>Plan (90 minutes)</strong></p>
+<div class="table-wrap"><table><thead><tr><th>Time</th><th>Activity</th></tr></thead><tbody><tr><td>0-10</td><td>Clarify requirements, sketch components and state shape</td></tr><tr><td>10-60</td><td>Build the core flow end to end first, then features</td></tr><tr><td>60-75</td><td>Edge cases, keyboard support, loading/error states</td></tr><tr><td>75-90</td><td>Cleanup, small refactors, explain trade-offs and possible extensions</td></tr></tbody></table></div>
+<p><strong>Common problems:</strong> star rating, OTP input, accordion, tabs, modal, toast, autocomplete, infinite scroll, pagination, nested checkboxes, file explorer tree, Kanban drag and drop, progress bars with concurrency limit, traffic light, todo list with filters, image carousel, tic-tac-toe, countdown timer, data table with sort/filter, comment threads, stopwatch, poll widget, multi-select chips, transfer list.</p>
+<h3 id="2012-star-rating">20.12 Star rating<a class="heading-anchor" href="#2012-star-rating" aria-label="Link to section">#</a></h3>
+<div class="code-card"><div class="code-header"><span class="code-lang">tsx</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">function</span> StarRating({ value, onChange, max = <span class="tok-num">5</span> }: { value: number; onChange: (v: number) =&gt; <span class="tok-kw">void</span>; max?: number }) {
+  <span class="tok-kw">const</span> [hover, setHover] = useState&lt;number | <span class="tok-kw">null</span>&gt;(<span class="tok-kw">null</span>);
+  <span class="tok-kw">const</span> shown = hover ?? value;
+  <span class="tok-kw">return</span> (
+    &lt;div role=<span class="tok-str">&quot;radiogroup&quot;</span> aria-label=<span class="tok-str">&quot;Rating&quot;</span> onMouseLeave={() =&gt; setHover(<span class="tok-kw">null</span>)}&gt;
+      {Array.<span class="tok-kw">from</span>({ length: max }, (_, i) =&gt; i + <span class="tok-num">1</span>).map(n =&gt; (
+        &lt;button key={n} <span class="tok-kw">type</span>=<span class="tok-str">&quot;button&quot;</span> role=<span class="tok-str">&quot;radio&quot;</span> aria-checked={value === n} aria-label={<span class="tok-str">`${n} star${n &gt; 1 ? &#x27;s&#x27; : &#x27;&#x27;}`</span>}
+                tabIndex={value === n || (value === <span class="tok-num">0</span> &amp;&amp; n === <span class="tok-num">1</span>) ? <span class="tok-num">0</span> : -<span class="tok-num">1</span>}
+                onClick={() =&gt; onChange(n)} onMouseEnter={() =&gt; setHover(n)}
+                onKeyDown={e =&gt; {
+                  <span class="tok-kw">if</span> (e.key === <span class="tok-str">&#x27;ArrowRight&#x27;</span> || e.key === <span class="tok-str">&#x27;ArrowUp&#x27;</span>) { e.preventDefault(); onChange(Math.min(max, value + <span class="tok-num">1</span>)); }
+                  <span class="tok-kw">if</span> (e.key === <span class="tok-str">&#x27;ArrowLeft&#x27;</span> || e.key === <span class="tok-str">&#x27;ArrowDown&#x27;</span>) { e.preventDefault(); onChange(Math.max(<span class="tok-num">1</span>, value - <span class="tok-num">1</span>)); }
+                }}
+                className={n &lt;= shown ? <span class="tok-str">&#x27;star filled&#x27;</span> : <span class="tok-str">&#x27;star&#x27;</span>}&gt;★&lt;/button&gt;
+      ))}
+    &lt;/div&gt;
+  );
+}</code></pre></div>
+<p>Extensions: half stars (pointer position within the star), read-only mode, move focus with the value (roving tabindex).</p>
+<h3 id="2013-otp-input-6-boxes">20.13 OTP input (6 boxes)<a class="heading-anchor" href="#2013-otp-input-6-boxes" aria-label="Link to section">#</a></h3>
+<div class="code-card"><div class="code-header"><span class="code-lang">tsx</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">function</span> OtpInput({ length = <span class="tok-num">6</span>, onComplete }: { length?: number; onComplete: (code: string) =&gt; <span class="tok-kw">void</span> }) {
+  <span class="tok-kw">const</span> [digits, setDigits] = useState&lt;string[]&gt;(Array(length).fill(<span class="tok-str">&#x27;&#x27;</span>));
+  <span class="tok-kw">const</span> refs = useRef&lt;(HTMLInputElement | <span class="tok-kw">null</span>)[]&gt;([]);
+
+  <span class="tok-kw">const</span> setAt = (i: number, v: string) =&gt; {
+    <span class="tok-kw">const</span> next = [...digits]; next[i] = v; setDigits(next);
+    <span class="tok-kw">if</span> (next.every(Boolean)) onComplete(next.join(<span class="tok-str">&#x27;&#x27;</span>));
+  };
+  <span class="tok-kw">const</span> onChange = (i: number, raw: string) =&gt; {
+    <span class="tok-kw">const</span> chars = raw.replace(/\D/g, <span class="tok-str">&#x27;&#x27;</span>);
+    <span class="tok-kw">if</span> (!chars) <span class="tok-kw">return</span> setAt(i, <span class="tok-str">&#x27;&#x27;</span>);
+    <span class="tok-kw">if</span> (chars.length &gt; <span class="tok-num">1</span>) {                                   <span class="tok-cm">// paste or autofill of the full code</span>
+      <span class="tok-kw">const</span> next = [...digits];
+      chars.slice(<span class="tok-num">0</span>, length - i).split(<span class="tok-str">&#x27;&#x27;</span>).forEach((c, k) =&gt; { next[i + k] = c; });
+      setDigits(next);
+      refs.current[Math.min(i + chars.length, length - <span class="tok-num">1</span>)]?.focus();
+      <span class="tok-kw">if</span> (next.every(Boolean)) onComplete(next.join(<span class="tok-str">&#x27;&#x27;</span>));
+      <span class="tok-kw">return</span>;
+    }
+    setAt(i, chars);
+    <span class="tok-kw">if</span> (i &lt; length - <span class="tok-num">1</span>) refs.current[i + <span class="tok-num">1</span>]?.focus();
+  };
+  <span class="tok-kw">const</span> onKeyDown = (i: number, e: React.KeyboardEvent&lt;HTMLInputElement&gt;) =&gt; {
+    <span class="tok-kw">if</span> (e.key === <span class="tok-str">&#x27;Backspace&#x27;</span> &amp;&amp; !digits[i] &amp;&amp; i &gt; <span class="tok-num">0</span>) refs.current[i - <span class="tok-num">1</span>]?.focus();
+    <span class="tok-kw">if</span> (e.key === <span class="tok-str">&#x27;ArrowLeft&#x27;</span> &amp;&amp; i &gt; <span class="tok-num">0</span>) refs.current[i - <span class="tok-num">1</span>]?.focus();
+    <span class="tok-kw">if</span> (e.key === <span class="tok-str">&#x27;ArrowRight&#x27;</span> &amp;&amp; i &lt; length - <span class="tok-num">1</span>) refs.current[i + <span class="tok-num">1</span>]?.focus();
+  };
+  <span class="tok-kw">return</span> (
+    &lt;div role=<span class="tok-str">&quot;group&quot;</span> aria-label=<span class="tok-str">&quot;One-time password&quot;</span>&gt;
+      {digits.map((d, i) =&gt; (
+        &lt;input key={i} ref={el =&gt; { refs.current[i] = el; }} value={d} inputMode=<span class="tok-str">&quot;numeric&quot;</span>
+               autoComplete={i === <span class="tok-num">0</span> ? <span class="tok-str">&#x27;one-time-code&#x27;</span> : <span class="tok-str">&#x27;off&#x27;</span>} aria-label={<span class="tok-str">`Digit ${i + 1}`</span>}
+               maxLength={length} onChange={e =&gt; onChange(i, e.target.value)} onKeyDown={e =&gt; onKeyDown(i, e)}
+               onFocus={e =&gt; e.target.select()} /&gt;
+      ))}
+    &lt;/div&gt;
+  );
+}</code></pre></div>
+<p>Key points: paste and SMS autofill (<code>autocomplete=&quot;one-time-code&quot;</code>) put the whole code into one box, so distribute characters; <code>inputMode=&quot;numeric&quot;</code> (not <code>type=&quot;number&quot;</code>); backspace navigation.</p>
+<h3 id="2014-nested-checkboxes-tri-state-tree">20.14 Nested checkboxes (tri-state tree)<a class="heading-anchor" href="#2014-nested-checkboxes-tri-state-tree" aria-label="Link to section">#</a></h3>
+<div class="code-card"><div class="code-header"><span class="code-lang">tsx</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">type</span> Node = { id: string; label: string; children?: Node[] };
+
+<span class="tok-kw">function</span> collectIds(n: Node): string[] { <span class="tok-kw">return</span> [n.id, ...(n.children ?? []).flatMap(collectIds)]; }
+
+<span class="tok-kw">function</span> CheckboxTree({ nodes }: { nodes: Node[] }) {
+  <span class="tok-kw">const</span> [checked, setChecked] = useState&lt;Set&lt;string&gt;&gt;(<span class="tok-kw">new</span> Set());
+  <span class="tok-kw">const</span> leafIds = (n: Node): string[] =&gt; n.children?.length ? n.children.flatMap(leafIds) : [n.id];
+  <span class="tok-kw">const</span> state = (n: Node): <span class="tok-str">&#x27;all&#x27;</span> | <span class="tok-str">&#x27;some&#x27;</span> | <span class="tok-str">&#x27;none&#x27;</span> =&gt; {
+    <span class="tok-kw">const</span> leaves = leafIds(n); <span class="tok-kw">const</span> c = leaves.filter(id =&gt; checked.has(id)).length;
+    <span class="tok-kw">return</span> c === <span class="tok-num">0</span> ? <span class="tok-str">&#x27;none&#x27;</span> : c === leaves.length ? <span class="tok-str">&#x27;all&#x27;</span> : <span class="tok-str">&#x27;some&#x27;</span>;
+  };
+  <span class="tok-kw">const</span> toggle = (n: Node) =&gt; {
+    <span class="tok-kw">const</span> next = <span class="tok-kw">new</span> Set(checked); <span class="tok-kw">const</span> select = state(n) !== <span class="tok-str">&#x27;all&#x27;</span>;
+    leafIds(n).forEach(id =&gt; select ? next.add(id) : next.delete(id));
+    setChecked(next);
+  };
+  <span class="tok-kw">const</span> render = (n: Node) =&gt; {
+    <span class="tok-kw">const</span> s = state(n);
+    <span class="tok-kw">return</span> (
+      &lt;li key={n.id}&gt;
+        &lt;label&gt;
+          &lt;input <span class="tok-kw">type</span>=<span class="tok-str">&quot;checkbox&quot;</span> checked={s === <span class="tok-str">&#x27;all&#x27;</span>} ref={el =&gt; { <span class="tok-kw">if</span> (el) el.indeterminate = s === <span class="tok-str">&#x27;some&#x27;</span>; }}
+                 onChange={() =&gt; toggle(n)} /&gt; {n.label}
+        &lt;/label&gt;
+        {n.children &amp;&amp; &lt;ul&gt;{n.children.map(render)}&lt;/ul&gt;}
+      &lt;/li&gt;
+    );
+  };
+  <span class="tok-kw">return</span> &lt;ul&gt;{nodes.map(render)}&lt;/ul&gt;;
+}</code></pre></div>
+<p>Design choice: store only <strong>leaf</strong> selections; parent state is <strong>derived</strong> (all/some/none), so it can never go out of sync. For large trees, precompute leaf lists or maintain counts per node.</p>
+<h3 id="2015-file-explorer-tree-add-rename-delete-expand">20.15 File explorer tree (add, rename, delete, expand)<a class="heading-anchor" href="#2015-file-explorer-tree-add-rename-delete-expand" aria-label="Link to section">#</a></h3>
+<p><strong>State:</strong> normalized <code>nodes: Record&lt;id, { id, name, type: &#x27;file&#x27;|&#x27;folder&#x27;, parentId, childIds }&gt;</code> plus <code>expanded: Set&lt;id&gt;</code>. Operations become simple map updates (O(1)) instead of recursive tree copies.</p>
+<div class="code-card"><div class="code-header"><span class="code-lang">ts</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">type</span> FsNode = { id: string; name: string; <span class="tok-kw">type</span>: <span class="tok-str">&#x27;file&#x27;</span> | <span class="tok-str">&#x27;folder&#x27;</span>; parentId: string | <span class="tok-kw">null</span>; childIds: string[] };
+<span class="tok-kw">function</span> addNode(nodes: Record&lt;string, FsNode&gt;, parentId: string, name: string, <span class="tok-kw">type</span>: FsNode[<span class="tok-str">&#x27;type&#x27;</span>]) {
+  <span class="tok-kw">const</span> id = crypto.randomUUID();
+  <span class="tok-kw">return</span> { ...nodes, [id]: { id, name, <span class="tok-kw">type</span>, parentId, childIds: [] },
+           [parentId]: { ...nodes[parentId], childIds: [...nodes[parentId].childIds, id] } };
+}
+<span class="tok-kw">function</span> deleteNode(nodes: Record&lt;string, FsNode&gt;, id: string) {
+  <span class="tok-kw">const</span> next = { ...nodes };
+  <span class="tok-kw">const</span> remove = (nid: string) =&gt; { next[nid].childIds.forEach(remove); delete next[nid]; };
+  <span class="tok-kw">const</span> parent = nodes[id].parentId!;
+  next[parent] = { ...next[parent], childIds: next[parent].childIds.filter(c =&gt; c !== id) };
+  remove(id);
+  <span class="tok-kw">return</span> next;
+}</code></pre></div>
+<p>UI: recursive <code>&lt;TreeItem id&gt;</code> with <code>role=&quot;tree&quot;</code>/<code>treeitem</code>, <code>aria-expanded</code>, arrow-key navigation (Up/Down move, Right expands, Left collapses), inline rename input (Enter saves, Escape cancels), sorted folders before files, validation for duplicate names. Large trees: virtualize the flattened visible list.</p>
+<h3 id="2016-kanban-board-with-drag-and-drop">20.16 Kanban board with drag and drop<a class="heading-anchor" href="#2016-kanban-board-with-drag-and-drop" aria-label="Link to section">#</a></h3>
+<p><strong>State:</strong> <code>columns: { id, title, cardIds[] }[]</code>, <code>cards: Record&lt;id, Card&gt;</code>. Moving a card = remove its ID from one column&#x27;s array, insert into another at an index.</p>
+<div class="code-card"><div class="code-header"><span class="code-lang">tsx</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">function</span> Board() {
+  <span class="tok-kw">const</span> [columns, setColumns] = useState&lt;Column[]&gt;(initialColumns);
+  <span class="tok-kw">const</span> dragged = useRef&lt;{ cardId: string; <span class="tok-kw">from</span>: string } | <span class="tok-kw">null</span>&gt;(<span class="tok-kw">null</span>);
+
+  <span class="tok-kw">const</span> move = (cardId: string, <span class="tok-kw">from</span>: string, to: string, index: number) =&gt; setColumns(cols =&gt; cols.map(c =&gt; {
+    <span class="tok-kw">let</span> ids = c.cardIds.filter(id =&gt; id !== cardId);
+    <span class="tok-kw">if</span> (c.id === to) { ids = [...ids]; ids.splice(index, <span class="tok-num">0</span>, cardId); }
+    <span class="tok-kw">return</span> c.id === <span class="tok-kw">from</span> || c.id === to ? { ...c, cardIds: ids } : c;
+  }));
+
+  <span class="tok-kw">return</span> (
+    &lt;div className=<span class="tok-str">&quot;board&quot;</span>&gt;
+      {columns.map(col =&gt; (
+        &lt;section key={col.id} aria-label={col.title}
+                 onDragOver={e =&gt; e.preventDefault()}
+                 onDrop={() =&gt; { <span class="tok-kw">const</span> d = dragged.current; <span class="tok-kw">if</span> (d) move(d.cardId, d.<span class="tok-kw">from</span>, col.id, col.cardIds.length); dragged.current = <span class="tok-kw">null</span>; }}&gt;
+          &lt;h2&gt;{col.title}&lt;/h2&gt;
+          {col.cardIds.map((id, i) =&gt; (
+            &lt;article key={id} draggable
+                     onDragStart={() =&gt; { dragged.current = { cardId: id, <span class="tok-kw">from</span>: col.id }; }}
+                     onDragOver={e =&gt; e.preventDefault()}
+                     onDrop={e =&gt; { e.stopPropagation(); <span class="tok-kw">const</span> d = dragged.current; <span class="tok-kw">if</span> (d) move(d.cardId, d.<span class="tok-kw">from</span>, col.id, i); dragged.current = <span class="tok-kw">null</span>; }}&gt;
+              {cards[id].title}
+              &lt;MoveMenu cardId={id} columns={columns} onMove={(to) =&gt; move(id, col.id, to, <span class="tok-num">0</span>)} /&gt;  {<span class="tok-cm">/* keyboard-accessible alternative */</span>}
+            &lt;/article&gt;
+          ))}
+        &lt;/section&gt;
+      ))}
+    &lt;/div&gt;
+  );
+}</code></pre></div>
+<p>Notes: native HTML5 drag and drop does not work on touch devices and is not keyboard accessible; libraries like <strong>dnd-kit</strong> support pointer, touch, and keyboard sensors with announcements. Persist with <strong>optimistic updates</strong> and send <code>{cardId, toColumn, position}</code>; use fractional ordering keys (e.g., positions between neighbors) so a move updates one record. Real-time collaboration: apply remote moves to the same normalized state.</p>
+<h3 id="2017-progress-bars-with-a-concurrency-limit">20.17 Progress bars with a concurrency limit<a class="heading-anchor" href="#2017-progress-bars-with-a-concurrency-limit" aria-label="Link to section">#</a></h3>
+<p>&quot;Clicking Add creates a progress bar that fills in 2 seconds; at most 3 run at a time; others wait.&quot;</p>
+<div class="code-card"><div class="code-header"><span class="code-lang">tsx</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">function</span> ProgressQueue() {
+  <span class="tok-kw">const</span> [bars, setBars] = useState&lt;{ id: number; status: <span class="tok-str">&#x27;queued&#x27;</span> | <span class="tok-str">&#x27;running&#x27;</span> | <span class="tok-str">&#x27;done&#x27;</span> }[]&gt;([]);
+  useEffect(() =&gt; {                                         <span class="tok-cm">// scheduler: start queued bars when slots free</span>
+    <span class="tok-kw">const</span> running = bars.filter(b =&gt; b.status === <span class="tok-str">&#x27;running&#x27;</span>).length;
+    <span class="tok-kw">const</span> queued = bars.filter(b =&gt; b.status === <span class="tok-str">&#x27;queued&#x27;</span>);
+    <span class="tok-kw">if</span> (running &lt; <span class="tok-num">3</span> &amp;&amp; queued.length) {
+      <span class="tok-kw">const</span> toStart = queued.slice(<span class="tok-num">0</span>, <span class="tok-num">3</span> - running).map(b =&gt; b.id);
+      setBars(bs =&gt; bs.map(b =&gt; toStart.includes(b.id) ? { ...b, status: <span class="tok-str">&#x27;running&#x27;</span> } : b));
+    }
+  }, [bars]);
+  <span class="tok-kw">const</span> finish = useCallback((id: number) =&gt; setBars(bs =&gt; bs.map(b =&gt; b.id === id ? { ...b, status: <span class="tok-str">&#x27;done&#x27;</span> } : b)), []);
+  <span class="tok-kw">return</span> (
+    &lt;&gt;
+      &lt;button onClick={() =&gt; setBars(bs =&gt; [...bs, { id: Date.now() + Math.random(), status: <span class="tok-str">&#x27;queued&#x27;</span> }])}&gt;Add&lt;/button&gt;
+      {bars.map(b =&gt; &lt;Bar key={b.id} running={b.status !== <span class="tok-str">&#x27;queued&#x27;</span>} onDone={() =&gt; finish(b.id)} /&gt;)}
+    &lt;/&gt;
+  );
+}
+<span class="tok-kw">function</span> Bar({ running, onDone }: { running: boolean; onDone: () =&gt; <span class="tok-kw">void</span> }) {
+  <span class="tok-kw">const</span> [filled, setFilled] = useState(<span class="tok-kw">false</span>);
+  useEffect(() =&gt; { <span class="tok-kw">if</span> (!running) <span class="tok-kw">return</span>; <span class="tok-kw">const</span> t = setTimeout(onDone, <span class="tok-num">2000</span>); requestAnimationFrame(() =&gt; setFilled(<span class="tok-kw">true</span>)); <span class="tok-kw">return</span> () =&gt; clearTimeout(t); }, [running]);
+  <span class="tok-kw">return</span> &lt;div className=<span class="tok-str">&quot;track&quot;</span> role=<span class="tok-str">&quot;progressbar&quot;</span> aria-valuenow={filled ? <span class="tok-num">100</span> : <span class="tok-num">0</span>}&gt;
+           &lt;div className=<span class="tok-str">&quot;fill&quot;</span> style={{ transform: <span class="tok-str">`scaleX(${filled ? 1 : 0})`</span>, transition: <span class="tok-str">&#x27;transform 2s linear&#x27;</span>, transformOrigin: <span class="tok-str">&#x27;left&#x27;</span> }} /&gt;
+         &lt;/div&gt;;
+}</code></pre></div>
+<p>Points: separate scheduling (queue + limit) from rendering; animate with <code>transform</code> (compositor-friendly); extensions: pause/resume (track elapsed time), cancel, configurable concurrency.</p>
+<h3 id="2018-traffic-light-state-machine-with-timers">20.18 Traffic light (state machine with timers)<a class="heading-anchor" href="#2018-traffic-light-state-machine-with-timers" aria-label="Link to section">#</a></h3>
+<div class="code-card"><div class="code-header"><span class="code-lang">tsx</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">const</span> config = { red: { next: <span class="tok-str">&#x27;green&#x27;</span>, ms: <span class="tok-num">4000</span> }, green: { next: <span class="tok-str">&#x27;yellow&#x27;</span>, ms: <span class="tok-num">3000</span> }, yellow: { next: <span class="tok-str">&#x27;red&#x27;</span>, ms: <span class="tok-num">1000</span> } } <span class="tok-kw">as</span> <span class="tok-kw">const</span>;
+<span class="tok-kw">type</span> Light = <span class="tok-kw">keyof</span> <span class="tok-kw">typeof</span> config;
+
+<span class="tok-kw">function</span> TrafficLight() {
+  <span class="tok-kw">const</span> [light, setLight] = useState&lt;Light&gt;(<span class="tok-str">&#x27;red&#x27;</span>);
+  useEffect(() =&gt; {
+    <span class="tok-kw">const</span> t = setTimeout(() =&gt; setLight(config[light].next), config[light].ms);
+    <span class="tok-kw">return</span> () =&gt; clearTimeout(t);                            <span class="tok-cm">// cleanup prevents stacked timers</span>
+  }, [light]);
+  <span class="tok-kw">return</span> (
+    &lt;div className=<span class="tok-str">&quot;traffic-light&quot;</span> aria-live=<span class="tok-str">&quot;polite&quot;</span> aria-label={<span class="tok-str">`Light is ${light}`</span>}&gt;
+      {([<span class="tok-str">&#x27;red&#x27;</span>, <span class="tok-str">&#x27;yellow&#x27;</span>, <span class="tok-str">&#x27;green&#x27;</span>] <span class="tok-kw">as</span> Light[]).map(c =&gt; &lt;span key={c} className={<span class="tok-str">`lamp ${c} ${c === light ? &#x27;on&#x27; : &#x27;&#x27;}`</span>} /&gt;)}
+    &lt;/div&gt;
+  );
+}</code></pre></div>
+<p>Points: config-driven state machine (easy to change order/durations), one timer per state with cleanup, no <code>setInterval</code> drift problems.</p>
+<h3 id="2019-todo-list-with-filters-and-persistence">20.19 Todo list with filters and persistence<a class="heading-anchor" href="#2019-todo-list-with-filters-and-persistence" aria-label="Link to section">#</a></h3>
+<p><strong>State:</strong> <code>todos: { id, text, done, createdAt }[]</code> + <code>filter: &#x27;all&#x27; | &#x27;active&#x27; | &#x27;done&#x27;</code> (in the URL) → <strong>derived</strong> <code>visibleTodos</code> with <code>useMemo</code>. Persist todos to localStorage (debounced, wrapped in try/catch). Features: add (trim, ignore empty), toggle, edit inline (double-click, Enter saves, Escape cancels), delete, clear completed, counts (&quot;3 items left&quot;). Accessibility: real checkboxes with labels, form submit for adding, focus management after delete. Extensions: drag reorder, sync with a backend (optimistic updates), undo delete with a toast.</p>
+<hr>
+          <footer class="chapter-footer">
+            <div class="complete-row">
+              <span>Finished revising this chapter? Track your progress across the guide.</span>
+              <button class="complete-btn" id="complete-chapter-btn" type="button">○ Mark chapter complete</button>
+            </div>
+            <div class="prev-next"><a class="pn-card prev" href="19-js-react-internals.html"><span class="pn-label">← Previous</span><span class="pn-title">19. JS &amp; React internals</span></a><a class="pn-card next" href="21-full-application-designs.html"><span class="pn-label">Next →</span><span class="pn-title">21. Full application designs</span></a></div>
+          </footer>
+        </article>
+        <aside class="toc" aria-label="On this page"><div class="toc-title">On this page</div><a href="#201-autocomplete-typeahead-most-asked" class="">20.1 Autocomplete / typeahead (most asked)</a>
+<a href="#202-image-carousel-slider" class="">20.2 Image carousel / slider</a>
+<a href="#203-modal-dialog" class="">20.3 Modal / dialog</a>
+<a href="#204-data-table-data-grid" class="">20.4 Data table / data grid</a>
+<a href="#205-toast-notification-system" class="">20.5 Toast / notification system</a>
+<a href="#206-file-uploader-large-files-resumable" class="">20.6 File uploader (large files, resumable)</a>
+<a href="#207-infinite-scrolling-feed-component" class="">20.7 Infinite scrolling feed component</a>
+<a href="#208-multi-step-form-checkout-wizard" class="">20.8 Multi-step form / checkout wizard</a>
+<a href="#209-nested-comments-reddityoutube-style" class="">20.9 Nested comments (Reddit/YouTube style)</a>
+<a href="#2010-date-picker" class="">20.10 Date picker</a>
+<a href="#2011-frontend-machine-coding-round-guide" class="">20.11 Frontend machine coding round guide</a>
+<a href="#2012-star-rating" class="">20.12 Star rating</a>
+<a href="#2013-otp-input-6-boxes" class="">20.13 OTP input (6 boxes)</a>
+<a href="#2014-nested-checkboxes-tri-state-tree" class="">20.14 Nested checkboxes (tri-state tree)</a>
+<a href="#2015-file-explorer-tree-add-rename-delete-expand" class="">20.15 File explorer tree (add, rename, delete, expand)</a>
+<a href="#2016-kanban-board-with-drag-and-drop" class="">20.16 Kanban board with drag and drop</a>
+<a href="#2017-progress-bars-with-a-concurrency-limit" class="">20.17 Progress bars with a concurrency limit</a>
+<a href="#2018-traffic-light-state-machine-with-timers" class="">20.18 Traffic light (state machine with timers)</a>
+<a href="#2019-todo-list-with-filters-and-persistence" class="">20.19 Todo list with filters and persistence</a></aside>
+        
+    </main>
+  </div>
+
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/nav.js"></script>
+  <script src="../assets/diagrams.js"></script>
+</body>
+</html>

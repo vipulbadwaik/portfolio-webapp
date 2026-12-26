@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>2. JavaScript fundamentals — JavaScript &amp; React Guide</title>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <script>
+    (function(){
+      var t = localStorage.getItem('js-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+</head>
+<body data-chapter="02-javascript-fundamentals">
+  <div class="reading-progress" id="reading-progress"></div>
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Toggle menu">☰</button>
+    <a class="topbar-brand" href="../index.html">
+      <span class="brand-badge">JS</span>
+      <span>JavaScript &amp; React · SDE-2</span>
+    </a>
+    <div class="topbar-spacer"></div>
+    <button class="search-trigger js-open-search" type="button" aria-label="Search chapters and diagrams">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Search chapters &amp; diagrams...</span>
+      <kbd>/</kbd>
+    </button>
+    <button class="icon-btn" id="theme-toggle" type="button">🌙 Dark</button>
+  </header>
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+  <div class="shell">
+    <nav class="sidebar" id="sidebar" aria-label="Chapters"></nav>
+    <main class="main">
+        <article class="article">
+          <div class="chapter-meta"><span class="pill">Chapter 2 of 31</span><span class="pill pill-muted">JavaScript Core</span><span class="pill pill-muted">⏱ 4 min read</span></div>
+          <h1>2. JavaScript fundamentals</h1>
+          <h3 id="21-types">2.1 Types<a class="heading-anchor" href="#21-types" aria-label="Link to section">#</a></h3>
+<p><strong>Primitive types (7):</strong> <code>string</code>, <code>number</code>, <code>bigint</code>, <code>boolean</code>, <code>undefined</code>, <code>symbol</code>, <code>null</code>. <strong>Everything else is an object:</strong> plain objects, arrays, functions, dates, maps, sets, regexes.</p>
+<div class="table-wrap"><table><thead><tr><th></th><th>Primitives</th><th>Objects</th></tr></thead><tbody><tr><td>Stored</td><td>By value</td><td>By reference</td></tr><tr><td>Mutable</td><td>No (operations create new values)</td><td>Yes</td></tr><tr><td>Compared with <code>===</code></td><td>By value</td><td>By reference (same object?)</td></tr></tbody></table></div>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">let</span> a = <span class="tok-str">&#x27;hi&#x27;</span>; <span class="tok-kw">let</span> b = a; b += <span class="tok-str">&#x27;!&#x27;</span>;      <span class="tok-cm">// a is still &#x27;hi&#x27;</span>
+<span class="tok-kw">const</span> o1 = { n: <span class="tok-num">1</span> }; <span class="tok-kw">const</span> o2 = o1; o2.n = <span class="tok-num">2</span>;   <span class="tok-cm">// o1.n is 2 (same object)</span>
+console.log({ n: <span class="tok-num">1</span> } === { n: <span class="tok-num">1</span> });      <span class="tok-cm">// false: different objects</span></code></pre></div>
+<p><strong><code>typeof</code> quirks</strong></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">typeof</span> <span class="tok-kw">null</span>          <span class="tok-cm">// &#x27;object&#x27;   (historic bug)</span>
+<span class="tok-kw">typeof</span> []            <span class="tok-cm">// &#x27;object&#x27;   (use Array.isArray)</span>
+<span class="tok-kw">typeof</span> <span class="tok-kw">function</span>(){}  <span class="tok-cm">// &#x27;function&#x27;</span>
+<span class="tok-kw">typeof</span> NaN           <span class="tok-cm">// &#x27;number&#x27;</span>
+<span class="tok-kw">typeof</span> <span class="tok-kw">undefined</span>     <span class="tok-cm">// &#x27;undefined&#x27;</span>
+<span class="tok-kw">typeof</span> Symbol()      <span class="tok-cm">// &#x27;symbol&#x27;</span>
+<span class="tok-kw">typeof</span> 10n           <span class="tok-cm">// &#x27;bigint&#x27;</span></code></pre></div>
+<h3 id="22-numbers">2.2 Numbers<a class="heading-anchor" href="#22-numbers" aria-label="Link to section">#</a></h3>
+<ul>
+<li>All numbers are 64-bit floating point (IEEE 754): <code>0.1 + 0.2 === 0.30000000000000004</code>. For money, use integers (paise/cents) or a decimal library.
+</li>
+<li>Safe integers up to <code>Number.MAX_SAFE_INTEGER</code> (2^53 - 1); beyond that use <code>BigInt</code> (<code>9007199254740993n</code>). Large IDs from APIs should be strings.
+</li>
+<li><code>NaN !== NaN</code>; check with <code>Number.isNaN(x)</code> (not global <code>isNaN</code>, which coerces).
+</li>
+<li><code>Object.is(NaN, NaN) === true</code>, <code>Object.is(0, -0) === false</code>.
+</li></ul>
+<h3 id="23-type-coercion-and-equality">2.3 Type coercion and equality<a class="heading-anchor" href="#23-type-coercion-and-equality" aria-label="Link to section">#</a></h3>
+<p><code>==</code> converts types before comparing; <code>===</code> does not. <strong>Use <code>===</code></strong> (except <code>x == null</code> to check both <code>null</code> and <code>undefined</code>).</p>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-num">0</span> == <span class="tok-str">&#x27;0&#x27;</span>          <span class="tok-cm">// true</span>
+<span class="tok-num">0</span> == <span class="tok-str">&#x27;&#x27;</span>           <span class="tok-cm">// true</span>
+<span class="tok-str">&#x27;0&#x27;</span> == <span class="tok-str">&#x27;&#x27;</span>         <span class="tok-cm">// false   (== is not transitive)</span>
+<span class="tok-kw">null</span> == <span class="tok-kw">undefined</span> <span class="tok-cm">// true</span>
+<span class="tok-kw">null</span> == <span class="tok-num">0</span>         <span class="tok-cm">// false</span>
+[] == <span class="tok-kw">false</span>       <span class="tok-cm">// true    ([] → &#x27;&#x27; → 0, false → 0)</span>
+[] + []           <span class="tok-cm">// &#x27;&#x27;      (arrays → strings)</span>
+[] + {}           <span class="tok-cm">// &#x27;[object Object]&#x27;</span>
+<span class="tok-str">&#x27;5&#x27;</span> - <span class="tok-num">2</span>           <span class="tok-cm">// 3       (- converts to number)</span>
+<span class="tok-str">&#x27;5&#x27;</span> + <span class="tok-num">2</span>           <span class="tok-cm">// &#x27;52&#x27;    (+ with a string concatenates)</span>
+<span class="tok-kw">true</span> + <span class="tok-num">1</span>          <span class="tok-cm">// 2</span></code></pre></div>
+<p><strong>Truthy/falsy:</strong> falsy values are <code>false</code>, <code>0</code>, <code>-0</code>, <code>0n</code>, <code>&#x27;&#x27;</code>, <code>null</code>, <code>undefined</code>, <code>NaN</code>. Everything else is truthy, including <code>&#x27;0&#x27;</code>, <code>&#x27;false&#x27;</code>, <code>[]</code>, <code>{}</code>.</p>
+<p><strong>Common bug:</strong> <code>if (count)</code> hides the valid value <code>0</code>; <code>{count &amp;&amp; &lt;Badge/&gt;}</code> in React renders <code>0</code> on screen. Use <code>count &gt; 0</code> or <code>count != null</code>.</p>
+<h3 id="24-var-let-const">2.4 <code>var</code>, <code>let</code>, <code>const</code><a class="heading-anchor" href="#24-var-let-const" aria-label="Link to section">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th></th><th><code>var</code></th><th><code>let</code></th><th><code>const</code></th></tr></thead><tbody><tr><td>Scope</td><td>Function</td><td>Block</td><td>Block</td></tr><tr><td>Hoisting</td><td>Hoisted and initialized to <code>undefined</code></td><td>Hoisted but in TDZ until declared</td><td>Same as <code>let</code></td></tr><tr><td>Re-declare in same scope</td><td>Allowed</td><td>Error</td><td>Error</td></tr><tr><td>Re-assign</td><td>Yes</td><td>Yes</td><td>No (but object contents can change)</td></tr><tr><td>Creates global property</td><td>Yes (<code>window.x</code>)</td><td>No</td><td>No</td></tr></tbody></table></div>
+<p>Use <code>const</code> by default, <code>let</code> when reassigning, never <code>var</code>.</p>
+<h3 id="25-modern-syntax-you-must-know">2.5 Modern syntax you must know<a class="heading-anchor" href="#25-modern-syntax-you-must-know" aria-label="Link to section">#</a></h3>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">const</span> { name, address: { city } = {}, ...rest } = user;      <span class="tok-cm">// destructuring with default and rest</span>
+<span class="tok-kw">const</span> [first, , third = <span class="tok-num">0</span>] = arr;                             <span class="tok-cm">// skip and default</span>
+<span class="tok-kw">const</span> merged = { ...defaults, ...options };                   <span class="tok-cm">// spread (shallow copy, later wins)</span>
+<span class="tok-kw">function</span> sum(...nums) { <span class="tok-kw">return</span> nums.reduce((a, b) =&gt; a + b, <span class="tok-num">0</span>); }   <span class="tok-cm">// rest parameters</span>
+user?.profile?.avatar ?? <span class="tok-str">&#x27;/default.png&#x27;</span>;                      <span class="tok-cm">// optional chaining + nullish coalescing</span>
+<span class="tok-kw">const</span> key = <span class="tok-str">&#x27;id&#x27;</span>; <span class="tok-kw">const</span> obj = { [key]: <span class="tok-num">1</span> };                   <span class="tok-cm">// computed property names</span>
+<span class="tok-kw">const</span> total = items.reduce((s, i) =&gt; s + i.price, <span class="tok-num">0</span>);</code></pre></div>
+<ul>
+<li><code>??</code> only falls back for <code>null</code>/<code>undefined</code>; <code>||</code> falls back for any falsy value (<code>0 || 10</code> is 10, <code>0 ?? 10</code> is 0).
+</li>
+<li>Optional call: <code>onClose?.()</code>.
+</li>
+<li>Logical assignment: <code>a ||= b</code>, <code>a &amp;&amp;= b</code>, <code>a ??= b</code>.
+</li></ul>
+<h3 id="26-fundamentals-interview-questions">2.6 Fundamentals interview questions<a class="heading-anchor" href="#26-fundamentals-interview-questions" aria-label="Link to section">#</a></h3>
+<p><strong>Q1. Difference between <code>==</code> and <code>===</code>?</strong> <code>===</code> compares type and value without conversion; <code>==</code> coerces types first, which leads to surprising results. Use <code>===</code>.</p>
+<p><strong>Q2. Why is <code>typeof null</code> &quot;object&quot;?</strong> A bug from the first JavaScript implementation that was kept for compatibility.</p>
+<p><strong>Q3. Difference between <code>null</code> and <code>undefined</code>?</strong> <code>undefined</code>: a variable declared but not assigned, a missing property, or a function without a return. <code>null</code>: an intentional &quot;no value&quot; set by the programmer.</p>
+<p><strong>Q4. <code>||</code> vs <code>??</code>?</strong> <code>||</code> returns the right side for any falsy left side; <code>??</code> only for <code>null</code> or <code>undefined</code>, so <code>0</code> and <code>&#x27;&#x27;</code> are kept.</p>
+<p><strong>Q5. How do you check if a value is an array? A plain object?</strong> <code>Array.isArray(x)</code>; plain object: <code>x !== null &amp;&amp; typeof x === &#x27;object&#x27; &amp;&amp; Object.getPrototypeOf(x) === Object.prototype</code> (or <code>Object.prototype.toString.call(x) === &#x27;[object Object]&#x27;</code>).</p>
+<hr>
+          <footer class="chapter-footer">
+            <div class="complete-row"><span>Finished revising this chapter? Track your progress across the guide.</span><button class="complete-btn" id="complete-chapter-btn" type="button">○ Mark chapter complete</button></div>
+            <div class="prev-next"><a class="pn-card prev" href="01-what-interviewers-expect.html"><span class="pn-label">← Previous</span><span class="pn-title">1. What interviewers expect</span></a><a class="pn-card next" href="03-scope-hoisting-closures.html"><span class="pn-label">Next →</span><span class="pn-title">3. Scope, hoisting &amp; closures</span></a></div>
+          </footer>
+        </article><aside class="toc" aria-label="On this page"><div class="toc-title">On this page</div><a href="#21-types" class="">2.1 Types</a>
+<a href="#22-numbers" class="">2.2 Numbers</a>
+<a href="#23-type-coercion-and-equality" class="">2.3 Type coercion and equality</a>
+<a href="#24-var-let-const" class="">2.4 var, let, const</a>
+<a href="#25-modern-syntax-you-must-know" class="">2.5 Modern syntax you must know</a>
+<a href="#26-fundamentals-interview-questions" class="">2.6 Fundamentals interview questions</a></aside></main>
+  </div>
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/nav.js"></script>
+  <script src="../assets/diagrams.js"></script>
+</body>
+</html>

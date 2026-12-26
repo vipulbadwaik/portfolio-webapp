@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Interview question bank — Java, Spring Boot &amp; DB Guide</title>
+  <link rel="stylesheet" href="../assets/styles.css">
+  <script>
+    (function(){
+      var t = localStorage.getItem('java-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+</head>
+<body data-chapter="26-interview-question-bank">
+  <div class="reading-progress" id="reading-progress"></div>
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Toggle menu">☰</button>
+    <a class="topbar-brand" href="../index.html">
+      <span class="brand-badge">JVM</span>
+      <span>Java · Spring Boot · DB</span>
+    </a>
+    <div class="topbar-spacer"></div>
+    <button class="search-trigger js-open-search" type="button" aria-label="Search chapters and diagrams">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Search chapters &amp; diagrams...</span>
+      <kbd>/</kbd>
+    </button>
+    <button class="icon-btn" id="theme-toggle" type="button">🌙 Dark</button>
+  </header>
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+  <div class="shell">
+    <nav class="sidebar" id="sidebar" aria-label="Chapters"></nav>
+    <main class="main">
+        <article class="article">
+          <div class="chapter-meta"><span class="pill">Chapter 26 of 30</span><span class="pill pill-muted">Scenarios &amp; Prep</span><span class="pill pill-muted">⏱ 4 min read</span></div>
+          <h1>26. Interview question bank</h1>
+          <h3 id="261-core-java-rapid-fire">26.1 Core Java rapid-fire<a class="heading-anchor" href="#261-core-java-rapid-fire" aria-label="Link to section">#</a></h3>
+<ol>
+<li><strong>JDK vs JRE vs JVM?</strong> Tools + runtime vs runtime vs bytecode executor.
+</li>
+<li><strong>Heap vs stack?</strong> Objects (shared, GC) vs method frames (per thread).
+</li>
+<li><strong>Why is String immutable?</strong> Security, thread safety, hash caching, string pool.
+</li>
+<li><strong><code>==</code> vs <code>equals</code>?</strong> Reference vs logical equality.
+</li>
+<li><strong>equals/hashCode contract?</strong> Equal objects → same hash code.
+</li>
+<li><strong>HashMap internals?</strong> Buckets, hash spreading, chaining → trees, resize at 0.75 load.
+</li>
+<li><strong>ArrayList vs LinkedList?</strong> Array (fast access) vs nodes (cheap insert at known position, slow access).
+</li>
+<li><strong>HashMap vs ConcurrentHashMap?</strong> Not thread-safe vs fine-grained concurrency, no nulls.
+</li>
+<li><strong>Fail-fast iterator?</strong> Throws on concurrent structural modification.
+</li>
+<li><strong>Checked vs unchecked exceptions?</strong> Must handle/declare vs runtime.
+</li>
+<li><strong>final/finally/finalize?</strong> Modifier / always-run block / deprecated GC hook.
+</li>
+<li><strong>What is type erasure?</strong> Generic types removed at runtime.
+</li>
+<li><strong>Stream intermediate vs terminal?</strong> Lazy transforms vs trigger execution.
+</li>
+<li><strong>map vs flatMap?</strong> One-to-one vs one-to-many flattened.
+</li>
+<li><strong>Optional best practice?</strong> Return types only; <code>orElseThrow</code>/<code>orElseGet</code>.
+</li>
+<li><strong>Records?</strong> Immutable data classes with generated methods.
+</li>
+<li><strong>Sealed classes?</strong> Restrict which classes can extend a type.
+</li>
+<li><strong>Virtual threads?</strong> Lightweight JVM threads for blocking I/O at scale.
+</li>
+<li><strong>volatile?</strong> Visibility/ordering, not atomicity.
+</li>
+<li><strong>synchronized vs ReentrantLock?</strong> Simple monitor vs tryLock, timeouts, fairness, conditions.
+</li>
+<li><strong>What is a deadlock?</strong> Circular wait on locks.
+</li>
+<li><strong>CompletableFuture thenApply vs thenCompose?</strong> Transform vs chain async (flatten).
+</li>
+<li><strong>Why name threads and bound queues?</strong> Debuggable dumps and memory safety under load.
+</li>
+<li><strong>Types of OOM?</strong> Heap, metaspace, direct memory, native threads, GC overhead.
+</li>
+<li><strong>G1 vs ZGC?</strong> Balanced pause targets vs ultra-low pauses.
+</li></ol>
+<h3 id="262-springspring-boot-rapid-fire">26.2 Spring/Spring Boot rapid-fire<a class="heading-anchor" href="#262-springspring-boot-rapid-fire" aria-label="Link to section">#</a></h3>
+<ol>
+<li><strong>IoC and DI?</strong> Container creates and injects dependencies.
+</li>
+<li><strong>Constructor vs field injection?</strong> Constructor: immutable, testable, explicit.
+</li>
+<li><strong>Bean scopes?</strong> singleton, prototype, request, session, application.
+</li>
+<li><strong>Bean lifecycle?</strong> Instantiate → inject → aware → BPP before → init → BPP after (proxies) → ready → destroy.
+</li>
+<li><strong><code>@Component</code> vs <code>@Bean</code>?</strong> Class-level scanning vs method-level definition in configuration.
+</li>
+<li><strong><code>@Configuration</code> proxying?</strong> Ensures @Bean methods return singletons when called internally.
+</li>
+<li><strong>How does auto-configuration work?</strong> Conditional configuration classes imported from starters.
+</li>
+<li><strong><code>@SpringBootApplication</code>?</strong> Configuration + auto-configuration + component scan.
+</li>
+<li><strong>How does @Transactional work?</strong> AOP proxy with transaction interceptor.
+</li>
+<li><strong>Why self-invocation breaks @Transactional?</strong> Bypasses the proxy.
+</li>
+<li><strong>Default rollback rule?</strong> Unchecked exceptions and errors only.
+</li>
+<li><strong>REQUIRED vs REQUIRES_NEW?</strong> Join vs separate transaction.
+</li>
+<li><strong>What is OSIV and why disable it?</strong> Session open during view rendering: hidden queries, long-held connections.
+</li>
+<li><strong>N+1 fix?</strong> Fetch join, entity graph, batch size, projections.
+</li>
+<li><strong>LazyInitializationException?</strong> Lazy access after session closed.
+</li>
+<li><strong>Optimistic locking?</strong> <code>@Version</code> check on update.
+</li>
+<li><strong>@ControllerAdvice?</strong> Global exception handling.
+</li>
+<li><strong>ProblemDetail?</strong> Standard error response format (RFC 9457).
+</li>
+<li><strong>Actuator endpoints?</strong> health, metrics, info, loggers, etc. (secure them).
+</li>
+<li><strong>Liveness vs readiness?</strong> Restart if unhealthy vs route traffic only when ready.
+</li>
+<li><strong>How to avoid duplicate @Scheduled runs on many pods?</strong> ShedLock or a single scheduler.
+</li>
+<li><strong>@Async pitfalls?</strong> Self-invocation, default executor, lost exceptions, security context propagation.
+</li>
+<li><strong>Spring Security filter chain?</strong> Ordered filters for authentication and authorization.
+</li>
+<li><strong>CSRF for REST APIs?</strong> Disable only for stateless token APIs without cookies.
+</li>
+<li><strong>How to test a controller only?</strong> <code>@WebMvcTest</code> + MockMvc + mocked services.
+</li></ol>
+<h3 id="263-database-rapid-fire">26.3 Database rapid-fire<a class="heading-anchor" href="#263-database-rapid-fire" aria-label="Link to section">#</a></h3>
+<ol>
+<li><strong>ACID?</strong> Atomicity, consistency, isolation, durability.
+</li>
+<li><strong>Isolation levels?</strong> RU, RC, RR, Serializable.
+</li>
+<li><strong>Dirty vs non-repeatable vs phantom read?</strong> Uncommitted / changed row / new rows.
+</li>
+<li><strong>MVCC?</strong> Row versions for non-blocking reads.
+</li>
+<li><strong>Clustered vs secondary index?</strong> Row storage order vs separate pointer structure.
+</li>
+<li><strong>Leftmost prefix rule?</strong> Composite index usable from its first column onward.
+</li>
+<li><strong>Covering index?</strong> All needed columns in the index.
+</li>
+<li><strong>Why OFFSET is slow?</strong> Reads and discards skipped rows.
+</li>
+<li><strong>INNER vs LEFT JOIN?</strong> Matching rows vs all left rows.
+</li>
+<li><strong>WHERE vs HAVING?</strong> Filter rows before vs groups after aggregation.
+</li>
+<li><strong>rank vs dense_rank vs row_number?</strong> Gaps / no gaps / unique sequence.
+</li>
+<li><strong>UNION vs UNION ALL?</strong> Dedupe vs keep all.
+</li>
+<li><strong>DELETE vs TRUNCATE vs DROP?</strong> Rows / all rows fast / table.
+</li>
+<li><strong>Normalization?</strong> Remove redundancy (1NF, 2NF, 3NF).
+</li>
+<li><strong>When denormalize?</strong> Read performance with controlled duplication.
+</li>
+<li><strong>Deadlock prevention?</strong> Consistent lock order, short transactions, indexes, retries.
+</li>
+<li><strong>SELECT FOR UPDATE?</strong> Lock selected rows until commit.
+</li>
+<li><strong>SKIP LOCKED use case?</strong> Job queues with multiple workers.
+</li>
+<li><strong>Connection pool sizing?</strong> Small, measured, total under DB limit.
+</li>
+<li><strong>Zero-downtime migration?</strong> Expand-contract, concurrent index creation.
+</li></ol>
+<h3 id="264-deeper-discussion-questions">26.4 Deeper discussion questions<a class="heading-anchor" href="#264-deeper-discussion-questions" aria-label="Link to section">#</a></h3>
+<ul>
+<li>Walk me through what happens when a request hits a Spring Boot REST endpoint until it reaches the database and back.
+</li>
+<li>How would you design the persistence layer for an order system to handle concurrent stock updates?
+</li>
+<li>Your service&#x27;s p99 latency doubled after a deploy. How do you investigate?
+</li>
+<li>How do you handle a distributed transaction across the order and payment services?
+</li>
+<li>How would you migrate a 500M-row table to add a NOT NULL column without downtime?
+</li>
+<li>Explain how you would make a REST endpoint idempotent.
+</li>
+<li>Tell me about a memory leak or performance issue you debugged in a Java service.
+</li></ul>
+<hr>
+          <footer class="chapter-footer">
+            <div class="complete-row"><span>Finished revising this chapter? Track your progress across the guide.</span><button class="complete-btn" id="complete-chapter-btn" type="button">○ Mark chapter complete</button></div>
+            <div class="prev-next"><a class="pn-card prev" href="25-production-scenarios.html"><span class="pn-label">← Previous</span><span class="pn-title">Production scenarios</span></a><a class="pn-card next" href="27-5-week-study-schedule.html"><span class="pn-label">Next →</span><span class="pn-title">5-week study schedule</span></a></div>
+          </footer>
+        </article><aside class="toc" aria-label="On this page"><div class="toc-title">On this page</div><a href="#261-core-java-rapid-fire" class="">26.1 Core Java rapid-fire</a>
+<a href="#262-springspring-boot-rapid-fire" class="">26.2 Spring/Spring Boot rapid-fire</a>
+<a href="#263-database-rapid-fire" class="">26.3 Database rapid-fire</a>
+<a href="#264-deeper-discussion-questions" class="">26.4 Deeper discussion questions</a></aside></main>
+  </div>
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/nav.js"></script>
+  <script src="../assets/diagrams.js"></script>
+</body>
+</html>
