@@ -75,6 +75,31 @@ html {
   mask-image: radial-gradient(ellipse 70% 80% at 50% 40%, #000 30%, transparent 100%);
 }
 
+/* Interactive square cells on the hero grid (see HeroBoxes.jsx); same 32px grid + fade-out mask as the original .grid-pattern */
+.hero-boxes {
+  -webkit-mask-image: radial-gradient(ellipse 70% 80% at 50% 40%, #000 30%, transparent 100%);
+  mask-image: radial-gradient(ellipse 70% 80% at 50% 40%, #000 30%, transparent 100%);
+}
+.hb-grid {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+}
+.hb-row { display: flex; }
+.hb-cell {
+  width: 32px;
+  height: 32px;
+  flex: none;
+  border-top: 1px solid rgba(255, 255, 255, 0.05);
+  border-left: 1px solid rgba(255, 255, 255, 0.05);
+  transition: background-color 2.2s ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hb-cell { transition: none; }
+}
+
 /* Soft accent glow behind the hero */
 .hero-glow {
   background:

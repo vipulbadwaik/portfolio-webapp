@@ -13,6 +13,7 @@ import SkillCloud from '../components/SkillCloud';
 import HeroAvatar from '../components/HeroAvatar';
 import HeroName from '../components/HeroName';
 import HeroTagline from '../components/HeroTagline';
+import HeroBoxes from '../components/HeroBoxes';
 import ContactForm from '../components/ContactForm';
 import CopyEmail from '../components/CopyEmail';
 import Chatbot from '../components/Chatbot';
@@ -40,7 +41,7 @@ export default function Home() {
       {/* Hero cover with masked grid + accent glow — full width */}
       <div className="relative border-b border-white/10 overflow-hidden">
         <div className="hero-glow absolute inset-0" aria-hidden="true" />
-        <div className="grid-pattern absolute inset-0" aria-hidden="true" />
+        <HeroBoxes />
         <div className="relative max-w-3xl mx-auto border-x border-white/10 px-5 sm:px-6 py-14 sm:py-20 md:py-28">
           <div className="flex flex-col items-center md:flex-row md:items-center md:justify-between gap-10 md:gap-8">
             <div className="md:mr-12">

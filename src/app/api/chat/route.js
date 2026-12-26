@@ -37,7 +37,7 @@ async function callGroq(apiKey, model, messages) {
       model,
       messages,
       stream: true,
-      temperature: 0.3,
+      temperature: 0.7,
       max_tokens: 500,
       reasoning_effort: 'low',
     }),
