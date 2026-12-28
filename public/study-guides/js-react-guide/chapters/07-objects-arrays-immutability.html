@@ -4,10 +4,10 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>7. Objects, arrays &amp; immutability — JavaScript &amp; React Guide</title>
-  <link rel="stylesheet" href="../assets/styles.css">
+  <link rel="stylesheet" href="../assets/styles.css?v=2">
   <script>
     (function(){
-      var t = localStorage.getItem('js-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      var t = localStorage.getItem('hub-theme') || 'dark';
       document.documentElement.setAttribute('data-theme', t);
     })();
   </script>
@@ -70,6 +70,19 @@ Object.defineProperty(o, <span class="tok-str">&#x27;id&#x27;</span>, { value: <
 <ul>
 <li><strong>Immer</strong> lets you write &quot;mutating&quot; code that produces immutable updates (<code>produce(state, draft =&gt; { draft.user.address.city = &#x27;Pune&#x27;; })</code>); Redux Toolkit uses it.
 </li></ul>
+<h3 id="76-proxy-and-reflect-interception-reactivity">7.6 <code>Proxy</code> and <code>Reflect</code> (interception &amp; reactivity)<a class="heading-anchor" href="#76-proxy-and-reflect-interception-reactivity" aria-label="Link to section">#</a></h3>
+<p><code>Proxy</code> wraps any object to intercept reads (<code>get</code>), writes (<code>set</code>), <code>delete</code>, or <code>in</code> checks—powering frameworks like Vue 3 reactivity, validation layers, and negative array indexing:</p>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">const</span> user = <span class="tok-kw">new</span> Proxy({ age: <span class="tok-num">25</span> }, {
+  get(target, prop, receiver) {
+    <span class="tok-kw">return</span> prop <span class="tok-kw">in</span> target ? Reflect.get(target, prop, receiver) : <span class="tok-str">&#x27;N/A&#x27;</span>;
+  },
+  set(target, prop, value, receiver) {
+    <span class="tok-kw">if</span> (prop === <span class="tok-str">&#x27;age&#x27;</span> &amp;&amp; value &lt; <span class="tok-num">0</span>) <span class="tok-kw">throw</span> <span class="tok-kw">new</span> RangeError(<span class="tok-str">&#x27;Age cannot be negative&#x27;</span>);
+    <span class="tok-kw">return</span> Reflect.set(target, prop, value, receiver);
+  }
+});
+user.age = <span class="tok-num">30</span>;     <span class="tok-cm">// ok</span>
+user.name;         <span class="tok-cm">// &#x27;N/A&#x27;</span></code></pre></div>
 <hr>
           <footer class="chapter-footer">
             <div class="complete-row"><span>Finished revising this chapter? Track your progress across the guide.</span><button class="complete-btn" id="complete-chapter-btn" type="button">○ Mark chapter complete</button></div>
@@ -78,10 +91,11 @@ Object.defineProperty(o, <span class="tok-str">&#x27;id&#x27;</span>, { value: <
         </article><aside class="toc" aria-label="On this page"><div class="toc-title">On this page</div><a href="#71-array-methods-mutating-vs-non-mutating" class="">7.1 Array methods: mutating vs non-mutating</a>
 <a href="#72-copying-shallow-vs-deep" class="">7.2 Copying: shallow vs deep</a>
 <a href="#73-object-utilities" class="">7.3 Object utilities</a>
-<a href="#74-immutability-helpers" class="">7.4 Immutability helpers</a></aside></main>
+<a href="#74-immutability-helpers" class="">7.4 Immutability helpers</a>
+<a href="#76-proxy-and-reflect-interception-reactivity" class="">7.6 Proxy and Reflect (interception &amp; reactivity)</a></aside></main>
   </div>
-  <script src="../assets/search-index.js"></script>
-  <script src="../assets/nav.js"></script>
-  <script src="../assets/diagrams.js"></script>
+  <script src="../assets/search-index.js?v=2"></script>
+  <script src="../assets/nav.js?v=2"></script>
+  <script src="../assets/diagrams.js?v=2"></script>
 </body>
 </html>

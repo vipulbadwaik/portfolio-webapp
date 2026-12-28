@@ -4,10 +4,10 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>8. Modeling &amp; machine coding — LLD SDE-2 Study Guide</title>
-  <link rel="stylesheet" href="../assets/styles.css">
+  <link rel="stylesheet" href="../assets/styles.css?v=2">
   <script>
     (function(){
-      var t = localStorage.getItem('lld-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      var t = localStorage.getItem('hub-theme') || 'dark';
       document.documentElement.setAttribute('data-theme', t);
     })();
   </script>
@@ -38,8 +38,8 @@
           <div class="chapter-meta">
             <span class="pill">Chapter 8 of 16</span>
             <span class="pill pill-muted">Modeling &amp; Worked Problems</span>
-            <span class="pill pill-muted">⏱ 7 min read</span>
-            <span class="pill pill-success">⚡ 1 animated diagram</span>
+            <span class="pill pill-muted">⏱ 8 min read</span>
+            <span class="pill pill-success">⚡ 2 animated diagrams</span>
           </div>
           <h1>8. Modeling skills, interview framework, machine coding, mock walkthrough</h1>
           <h3 id="81-from-requirements-to-classes">8.1 From requirements to classes<a class="heading-anchor" href="#81-from-requirements-to-classes" aria-label="Link to section">#</a></h3>
@@ -164,6 +164,23 @@ test/           (a few unit tests if time allows)"></div>
 <p><strong>Minute 50-55: Wrap-up</strong></p>
 <blockquote><p><strong>C:</strong> Summary: strategies for allocation and pricing, observer for the display board, atomic spot claims for concurrency, repositories for persistence later. Trade-off: the linear scan allocator is simple but O(spots); the free-queue version is O(1) but needs careful bookkeeping on free.</p></blockquote>
 <p><strong>Why this works:</strong> requirements first, the variation points became interfaces, real code for the core flow, concurrency handled precisely, and extensions answered by adding classes instead of editing existing ones.</p>
+<h3 id="89-clean-hexagonal-architecture-ports-adapters-and-ddd-basics">8.9 Clean / Hexagonal architecture (ports &amp; adapters) and DDD basics<a class="heading-anchor" href="#89-clean-hexagonal-architecture-ports-adapters-and-ddd-basics" aria-label="Link to section">#</a></h3>
+<p>In larger LLD interviews or take-home rounds, interviewers love seeing that your <strong>core business rules don&#x27;t depend on Spring, SQL, or HTTP</strong>:</p>
+<div class="diagram-mount" data-spec="{&quot;type&quot;: &quot;arch&quot;, &quot;title&quot;: &quot;Hexagonal / Clean Architecture (Ports &amp; Adapters)&quot;, &quot;nodeW&quot;: 176, &quot;colGap&quot;: 68, &quot;rowGap&quot;: 48, &quot;nodes&quot;: [{&quot;id&quot;: &quot;in&quot;, &quot;label&quot;: &quot;Driving Adapters&quot;, &quot;sub&quot;: &quot;REST, CLI, Scheduler&quot;, &quot;role&quot;: &quot;client&quot;, &quot;col&quot;: 0, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;pi&quot;, &quot;label&quot;: &quot;Input Ports&quot;, &quot;sub&quot;: &quot;Use-case interfaces&quot;, &quot;role&quot;: &quot;edge&quot;, &quot;col&quot;: 1, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;core&quot;, &quot;label&quot;: &quot;Core Domain&quot;, &quot;sub&quot;: &quot;Entities, VOs, rules (no FW)&quot;, &quot;role&quot;: &quot;service&quot;, &quot;col&quot;: 2, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;po&quot;, &quot;label&quot;: &quot;Output Ports&quot;, &quot;sub&quot;: &quot;Repository &amp; gateway IFs&quot;, &quot;role&quot;: &quot;edge&quot;, &quot;col&quot;: 2, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;out&quot;, &quot;label&quot;: &quot;Driven Adapters&quot;, &quot;sub&quot;: &quot;Postgres, Kafka, Stripe&quot;, &quot;role&quot;: &quot;db&quot;, &quot;col&quot;: 1, &quot;row&quot;: 1}], &quot;edges&quot;: [{&quot;from&quot;: &quot;in&quot;, &quot;to&quot;: &quot;pi&quot;}, {&quot;from&quot;: &quot;pi&quot;, &quot;to&quot;: &quot;core&quot;}, {&quot;from&quot;: &quot;core&quot;, &quot;to&quot;: &quot;po&quot;, &quot;label&quot;: &quot;calls&quot;}, {&quot;from&quot;: &quot;out&quot;, &quot;to&quot;: &quot;po&quot;, &quot;dashed&quot;: true, &quot;label&quot;: &quot;implements&quot;}], &quot;notes&quot;: [&quot;Dependencies point INWARD — swap Postgres or Stripe without touching a single line of business logic.&quot;], &quot;steps&quot;: [{&quot;nodes&quot;: [&quot;in&quot;, &quot;pi&quot;, &quot;core&quot;], &quot;edges&quot;: [0, 1], &quot;text&quot;: &quot;HTTP/CLI adapters translate external inputs and invoke clean use-case interfaces into the Core Domain.&quot;}, {&quot;nodes&quot;: [&quot;core&quot;, &quot;po&quot;, &quot;out&quot;], &quot;edges&quot;: [2, 3], &quot;text&quot;: &quot;Core Domain calls abstract Output Ports; DB/Kafka/PSP adapters implement those interfaces from the outside.&quot;}]}" data-ascii="Adapters In (REST / CLI) ──▶ Ports (Use-Case Interfaces) ──▶ Core Domain (Entities, VOs, Rules)
+                                                                     │
+Adapters Out (Postgres / Kafka / Stripe) ◀── Repository Ports ◀──────┘"></div>
+<ul>
+<li><strong>Entity vs. Value Object:</strong>
+<ul>
+<li><strong>Entity</strong> has a stable identity (<code>User</code>, <code>Order</code> — two orders with the same items are still different orders).
+</li>
+<li><strong>Value Object</strong> is immutable and defined purely by its fields (<code>Money(500, INR)</code>, <code>DateRange</code>, <code>EmailAddress</code> — validate once in constructor!).
+</li></ul>
+</li>
+<li><strong>Aggregate &amp; Aggregate Root:</strong> A consistency boundary modified together inside one transaction (e.g., <code>Order</code> is the root owning <code>OrderItem</code>s; external code modifies items only through <code>order.addItem(...)</code> so invariants like max quantity always hold).
+</li>
+<li><strong>Domain Events:</strong> Record meaningful facts (<code>OrderPlaced</code>, <code>SeatReserved</code>) emitted from services/aggregates so notifications, analytics, and audit logs stay decoupled from core booking logic.
+</li></ul>
 <hr>
           <footer class="chapter-footer">
             <div class="complete-row">
@@ -180,13 +197,14 @@ test/           (a few unit tests if time allows)"></div>
 <a href="#85-sentences-to-say-out-loud" class="">8.5 Sentences to say out loud</a>
 <a href="#86-how-you-are-evaluated-in-lld-rounds" class="">8.6 How you are evaluated in LLD rounds</a>
 <a href="#87-machine-coding-round-guide-common-at-flipkart-swiggy-uber-phonepe-razorpay-and-similar-companies" class="">8.7 Machine coding round guide (common at Flipkart, Swiggy, Uber, PhonePe, Razorpay, and similar companies)</a>
-<a href="#88-full-mock-lld-interview-walkthrough-design-a-parking-lot" class="">8.8 Full mock LLD interview walkthrough: &quot;Design a Parking Lot&quot;</a></aside>
+<a href="#88-full-mock-lld-interview-walkthrough-design-a-parking-lot" class="">8.8 Full mock LLD interview walkthrough: &quot;Design a Parking Lot&quot;</a>
+<a href="#89-clean-hexagonal-architecture-ports-adapters-and-ddd-basics" class="">8.9 Clean / Hexagonal architecture (ports &amp; adapters) and DDD basics</a></aside>
         
     </main>
   </div>
 
-  <script src="../assets/search-index.js"></script>
-  <script src="../assets/nav.js"></script>
-  <script src="../assets/diagrams.js"></script>
+  <script src="../assets/search-index.js?v=2"></script>
+  <script src="../assets/nav.js?v=2"></script>
+  <script src="../assets/diagrams.js?v=2"></script>
 </body>
 </html>

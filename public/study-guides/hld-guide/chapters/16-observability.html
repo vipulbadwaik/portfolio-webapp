@@ -4,10 +4,10 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>16. Observability — HLD SDE-2 Study Guide</title>
-  <link rel="stylesheet" href="../assets/styles.css">
+  <link rel="stylesheet" href="../assets/styles.css?v=2">
   <script>
     (function(){
-      var t = localStorage.getItem('hld-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      var t = localStorage.getItem('hub-theme') || 'dark';
       document.documentElement.setAttribute('data-theme', t);
     })();
   </script>
@@ -36,24 +36,67 @@
       
         <article class="article">
           <div class="chapter-meta">
-            <span class="pill">Chapter 16 of 30</span>
+            <span class="pill">Chapter 16 of 32</span>
             <span class="pill pill-muted">Architecture &amp; Reliability</span>
-            <span class="pill pill-muted">⏱ 1 min read</span>
-            
+            <span class="pill pill-muted">3 min read</span>
+            <span class="pill pill-success">1 animated diagram</span>
           </div>
           <h1>16. Observability</h1>
-          <ul>
-<li><strong>Metrics:</strong> counters, gauges, histograms (Prometheus, Datadog, CloudWatch). Track the <strong>four golden signals</strong>: latency, traffic, errors, saturation. Or <strong>RED</strong> (rate, errors, duration) for services, <strong>USE</strong> (utilization, saturation, errors) for resources.
+          <p>Observability answers <em>&quot;why is the system behaving weirdly right now?&quot;</em>—especially for failure modes you didn&#x27;t predict in advance. Without it, scaling a distributed system just makes outages harder to diagnose.</p>
+<h3 id="161-the-three-pillars-metrics-logs-traces">16.1 The three pillars (metrics, logs, traces)<a class="heading-anchor" href="#161-the-three-pillars-metrics-logs-traces" aria-label="Link to section">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>Pillar</th><th>What it answers</th><th>Strength</th><th>Trap to avoid</th></tr></thead><tbody><tr><td><strong>Metrics</strong> (Prometheus, Datadog, Mimir)</td><td><em>Is something broken, and how badly?</em></td><td>Cheap to store, fast dashboards &amp; alerting</td><td>High-cardinality labels (never put <code>user_id</code> or <code>request_id</code> as a metric tag!)</td></tr><tr><td><strong>Structured Logs</strong> (JSON → Loki, ELK, Datadog)</td><td><em>What happened inside this exact request?</em></td><td>Rich context &amp; error stack traces</td><td>Unstructured text spam; logging PII/tokens; forgetting <code>trace_id</code></td></tr><tr><td><strong>Distributed Traces</strong> (OpenTelemetry, Jaeger, Tempo)</td><td><em>Which service/DB call made this request slow?</em></td><td>Exact end-to-end latency breakdown across hops</td><td>Tracing 100% at huge QPS is pricey (use tail/head sampling)</td></tr></tbody></table></div>
+<p><strong>Frameworks for what to measure:</strong></p>
+<ul>
+<li><strong>Four Golden Signals (SRE):</strong> Latency (p50/p95/p99, never just averages), Traffic (QPS), Errors (5xx rate + business errors), Saturation (CPU, memory, DB pool, queue lag).
 </li>
-<li><strong>Logs:</strong> structured (JSON) with request IDs. Centralize (ELK, Datadog, Loki).
+<li><strong>RED (services):</strong> Rate, Errors, Duration.
 </li>
-<li><strong>Traces:</strong> follow one request across services (OpenTelemetry, Jaeger, Datadog APM). A trace ID is passed in headers.
-</li>
-<li><strong>Alerts:</strong> on SLO burn rate and symptoms users feel, not on every CPU spike.
-</li>
-<li><strong>Dashboards:</strong> per service and per business flow.
+<li><strong>USE (infrastructure):</strong> Utilization, Saturation, Errors.
 </li></ul>
-<p><strong>Q. A request is slow. How do you find out why?</strong> Check the trace to see which span is slow, correlate with metrics (DB latency, CPU, queue depth) and logs for the same trace ID.</p>
+<h3 id="162-opentelemetry-distributed-tracing-context-propagation">16.2 OpenTelemetry distributed tracing &amp; context propagation<a class="heading-anchor" href="#162-opentelemetry-distributed-tracing-context-propagation" aria-label="Link to section">#</a></h3>
+<div class="diagram-mount" data-spec="{&quot;type&quot;: &quot;arch&quot;, &quot;title&quot;: &quot;OpenTelemetry Distributed Tracing (trace_id Propagation)&quot;, &quot;nodeW&quot;: 168, &quot;colGap&quot;: 96, &quot;rowGap&quot;: 52, &quot;nodes&quot;: [{&quot;id&quot;: &quot;c&quot;, &quot;label&quot;: &quot;Client&quot;, &quot;role&quot;: &quot;client&quot;, &quot;col&quot;: 0, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;gw&quot;, &quot;label&quot;: &quot;API Gateway&quot;, &quot;sub&quot;: &quot;Span A · trace_id=7f3a&quot;, &quot;role&quot;: &quot;edge&quot;, &quot;col&quot;: 1, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;ord&quot;, &quot;label&quot;: &quot;Order Service&quot;, &quot;sub&quot;: &quot;Span B · parent=A&quot;, &quot;role&quot;: &quot;service&quot;, &quot;col&quot;: 2, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;pay&quot;, &quot;label&quot;: &quot;Payment Service&quot;, &quot;sub&quot;: &quot;Span C · parent=B&quot;, &quot;role&quot;: &quot;worker&quot;, &quot;col&quot;: 3, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;db&quot;, &quot;label&quot;: &quot;PostgreSQL&quot;, &quot;sub&quot;: &quot;Span D · 14 ms query&quot;, &quot;role&quot;: &quot;db&quot;, &quot;col&quot;: 4, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;ntf&quot;, &quot;label&quot;: &quot;Notification Worker&quot;, &quot;sub&quot;: &quot;Span E · via Kafka hdr&quot;, &quot;role&quot;: &quot;queue&quot;, &quot;col&quot;: 2, &quot;row&quot;: 1}], &quot;edges&quot;: [{&quot;from&quot;: &quot;c&quot;, &quot;to&quot;: &quot;gw&quot;}, {&quot;from&quot;: &quot;gw&quot;, &quot;to&quot;: &quot;ord&quot;, &quot;label&quot;: &quot;traceparent&quot;}, {&quot;from&quot;: &quot;ord&quot;, &quot;to&quot;: &quot;pay&quot;, &quot;label&quot;: &quot;traceparent&quot;}, {&quot;from&quot;: &quot;pay&quot;, &quot;to&quot;: &quot;db&quot;}, {&quot;from&quot;: &quot;ord&quot;, &quot;to&quot;: &quot;ntf&quot;, &quot;dashed&quot;: true, &quot;label&quot;: &quot;Kafka hdr&quot;}], &quot;steps&quot;: [{&quot;nodes&quot;: [&quot;c&quot;, &quot;gw&quot;], &quot;edges&quot;: [0], &quot;text&quot;: &quot;Gateway creates trace_id=7f3a and opens root Span A.&quot;}, {&quot;nodes&quot;: [&quot;ord&quot;, &quot;pay&quot;, &quot;db&quot;], &quot;edges&quot;: [1, 2, 3], &quot;text&quot;: &quot;W3C traceparent headers link every sync microservice and DB query into one timeline.&quot;}, {&quot;nodes&quot;: [&quot;ord&quot;, &quot;ntf&quot;], &quot;edges&quot;: [4], &quot;text&quot;: &quot;Passing traceparent in Kafka headers connects async background workers to the exact user request.&quot;}]}" data-ascii="Client ──▶ API Gateway (span A) ──▶ Order Service (span B) ──▶ Payment Service (span C) ──▶ Postgres (span D)
+               trace_id: 7f3a... (passed via W3C traceparent header)
+                                            │
+                                            ▼ async via Kafka header
+                                     Notification Worker (span E)"></div>
+<ul>
+<li>Every inbound request receives a globally unique <strong><code>trace_id</code></strong>. Each service/DB/queue hop creates a child <strong><code>span</code></strong> recording <code>start_time</code>, <code>duration</code>, <code>status</code>, and key attributes (<code>http.route</code>, <code>db.system</code>).
+</li>
+<li>Pass the W3C <strong><code>traceparent</code></strong> header across HTTP, gRPC, <strong>and Kafka message headers</strong> so even async background jobs link back to the original user request.
+</li>
+<li><strong>Sampling strategy:</strong> Always keep 100% of error traces and slow tail traces (<code>p99</code>), and sample a small percentage (e.g., 1–10%) of healthy fast requests (<strong>tail-based sampling</strong>) to control storage costs without losing the bugs that matter.
+</li></ul>
+<h3 id="163-sli-slo-sla-error-budgets">16.3 SLI, SLO, SLA &amp; error budgets<a class="heading-anchor" href="#163-sli-slo-sla-error-budgets" aria-label="Link to section">#</a></h3>
+<ul>
+<li><strong>SLI (Indicator):</strong> The exact measured ratio—e.g., <em>&quot;% of checkout requests returning non-5xx in under 500 ms.&quot;</em>
+</li>
+<li><strong>SLO (Objective):</strong> Your internal reliability target—e.g., <em>&quot;99.9% over a rolling 30-day window.&quot;</em>
+</li>
+<li><strong>SLA (Agreement):</strong> External contract with customers carrying financial penalties—always looser than your SLO (e.g., 99.5% SLA backing a 99.9% SLO).
+</li>
+<li><strong>Error budget:</strong> <code>100% − SLO</code>. For <code>99.9%</code> over 30 days, you have <strong>43.2 minutes</strong> of allowed failure budget. Spending budget fast triggers a temporary feature freeze until reliability recovers; having plenty left means you can safely ship faster.
+</li></ul>
+<h3 id="164-actionable-alerting-avoiding-alert-fatigue">16.4 Actionable alerting &amp; avoiding alert fatigue<a class="heading-anchor" href="#164-actionable-alerting-avoiding-alert-fatigue" aria-label="Link to section">#</a></h3>
+<ul>
+<li><strong>Alert on user-facing symptoms, not raw causes:</strong> Page on <em>&quot;checkout error rate &gt; 2%&quot;</em> or <em>&quot;SLO burn rate high&quot;</em>, not <em>&quot;CPU at 82%&quot;</em> on one box.
+</li>
+<li><strong>Multi-window burn-rate alerts:</strong> Fire a <strong>page</strong> only if you&#x27;re burning error budget fast enough to exhaust it in hours (e.g., 14× burn over 5 min &amp; 1 h); send a <strong>ticket/Slack</strong> for slow leaks (e.g., 3× over 6 h &amp; 3 days).
+</li>
+<li>Every paging alert must include a <strong>runbook link</strong>, the exact dashboard, and a clear owner—if an alert wakes someone up and needs no action, delete or downgrade it.
+</li></ul>
+<h3 id="165-production-debugging-playbook">16.5 Production debugging playbook<a class="heading-anchor" href="#165-production-debugging-playbook" aria-label="Link to section">#</a></h3>
+<p><strong>Q. P99 latency jumped from 120 ms to 2.5 s after a deploy. How do you find the root cause?</strong></p>
+<ol>
+<li>Check dashboards to confirm scope (all regions or one AZ? one endpoint or all? correlated with deploy timestamp or traffic spike?).
+</li>
+<li>Open a slow <strong>distributed trace</strong> to isolate which exact span inflated (network wait, upstream service, DB lock wait, GC pause, retry storm).
+</li>
+<li>Cross-check <strong>USE metrics</strong> on that component (DB connection pool exhausted? CPU throttled? Kafka consumer lag climbing?).
+</li>
+<li>Pull <strong>structured logs</strong> filtered by that <code>trace_id</code> to see exact errors, slow SQL params, or timeout reasons.
+</li>
+<li>Mitigate first (roll back deploy, shed load, fail over), then fix root cause and add a regression check/alert.
+</li></ol>
 <hr>
           <footer class="chapter-footer">
             <div class="complete-row">
@@ -63,13 +106,17 @@
             <div class="prev-next"><a class="pn-card prev" href="15-reliability-availability.html"><span class="pn-label">← Previous</span><span class="pn-title">15. Reliability &amp; availability</span></a><a class="pn-card next" href="17-security-authn-authz.html"><span class="pn-label">Next →</span><span class="pn-title">17. Security, AuthN &amp; AuthZ</span></a></div>
           </footer>
         </article>
-        
+        <aside class="toc" aria-label="On this page"><div class="toc-title">On this page</div><a href="#161-the-three-pillars-metrics-logs-traces" class="">16.1 The three pillars (metrics, logs, traces)</a>
+<a href="#162-opentelemetry-distributed-tracing-context-propagation" class="">16.2 OpenTelemetry distributed tracing &amp; context propagation</a>
+<a href="#163-sli-slo-sla-error-budgets" class="">16.3 SLI, SLO, SLA &amp; error budgets</a>
+<a href="#164-actionable-alerting-avoiding-alert-fatigue" class="">16.4 Actionable alerting &amp; avoiding alert fatigue</a>
+<a href="#165-production-debugging-playbook" class="">16.5 Production debugging playbook</a></aside>
         
     </main>
   </div>
 
-  <script src="../assets/search-index.js"></script>
-  <script src="../assets/nav.js"></script>
-  <script src="../assets/diagrams.js"></script>
+  <script src="../assets/search-index.js?v=2"></script>
+  <script src="../assets/nav.js?v=2"></script>
+  <script src="../assets/diagrams.js?v=2"></script>
 </body>
 </html>

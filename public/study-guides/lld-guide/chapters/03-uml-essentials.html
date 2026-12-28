@@ -4,10 +4,10 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>3. UML essentials — LLD SDE-2 Study Guide</title>
-  <link rel="stylesheet" href="../assets/styles.css">
+  <link rel="stylesheet" href="../assets/styles.css?v=2">
   <script>
     (function(){
-      var t = localStorage.getItem('lld-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      var t = localStorage.getItem('hub-theme') || 'dark';
       document.documentElement.setAttribute('data-theme', t);
     })();
   </script>
@@ -38,7 +38,7 @@
           <div class="chapter-meta">
             <span class="pill">Chapter 3 of 16</span>
             <span class="pill pill-muted">Foundations &amp; OOP</span>
-            <span class="pill pill-muted">⏱ 1 min read</span>
+            <span class="pill pill-muted">⏱ 2 min read</span>
             <span class="pill pill-success">⚡ 2 animated diagrams</span>
           </div>
           <h1>3. UML essentials</h1>
@@ -84,6 +84,9 @@ ParkingLot --&gt; Client: ticket"></div>
 <li>Mermaid or PlantUML helps when practicing offline.
 </li></ul>
 <p><strong>Q. Do you need to draw perfect UML?</strong> No. Show classes, key fields and methods, and relationships clearly.</p>
+<h3 id="35-uml-relationship-arrows-most-asked-in-lld-interviews">3.5 UML relationship arrows (most asked in LLD interviews)<a class="heading-anchor" href="#35-uml-relationship-arrows-most-asked-in-lld-interviews" aria-label="Link to section">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>Relationship</th><th>Meaning</th><th>Strength</th><th>Java Example</th><th>Lifetime</th></tr></thead><tbody><tr><td><strong>Inheritance (<code>extends</code>)</strong></td><td><em>is-a</em> (class hierarchy)</td><td>Strongest coupling</td><td><code>class Car extends Vehicle</code></td><td>Compile-time</td></tr><tr><td><strong>Realization (<code>implements</code>)</strong></td><td><em>can-do</em> (contract)</td><td>Clean polymorphism</td><td><code>class CreditCard implements PaymentMethod</code></td><td>Compile-time</td></tr><tr><td><strong>Composition (<code>◆──</code>)</strong></td><td><em>owns-a</em> (strict whole–part)</td><td>Strong ownership</td><td><code>House</code> creates and owns its <code>Room</code>s</td><td>Child dies with parent</td></tr><tr><td><strong>Aggregation (<code>◇──</code>)</strong></td><td><em>has-a</em> (shared/weak part)</td><td>Weak ownership</td><td><code>Department</code> holds <code>Teacher</code> references</td><td>Child survives parent</td></tr><tr><td><strong>Association (<code>──▶</code>)</strong></td><td><em>uses/knows-a</em> (field reference)</td><td>Medium</td><td><code>Order</code> references <code>Customer</code></td><td>Independent</td></tr><tr><td><strong>Dependency (<code>- - ▶</code>)</strong></td><td><em>temporarily uses</em> (method param/local)</td><td>Weakest</td><td><code>InvoicePrinter.print(Invoice i)</code></td><td>Method call only</td></tr></tbody></table></div>
+<p><strong>Quick rule of thumb:</strong> Prefer <strong>Composition / Realization</strong> over deep <strong>Inheritance</strong>. When drawing on a whiteboard, label the arrow verb (<code>owns</code>, <code>uses</code>, <code>implements</code>) so there is zero ambiguity even without memorizing diamond fills.</p>
 <hr>
           <footer class="chapter-footer">
             <div class="complete-row">
@@ -96,13 +99,14 @@ ParkingLot --&gt; Client: ticket"></div>
         <aside class="toc" aria-label="On this page"><div class="toc-title">On this page</div><a href="#31-class-diagram-notation" class="">3.1 Class diagram notation</a>
 <a href="#32-sequence-diagram" class="">3.2 Sequence diagram</a>
 <a href="#33-state-diagram" class="">3.3 State diagram</a>
-<a href="#34-interview-tips" class="">3.4 Interview tips</a></aside>
+<a href="#34-interview-tips" class="">3.4 Interview tips</a>
+<a href="#35-uml-relationship-arrows-most-asked-in-lld-interviews" class="">3.5 UML relationship arrows (most asked in LLD interviews)</a></aside>
         
     </main>
   </div>
 
-  <script src="../assets/search-index.js"></script>
-  <script src="../assets/nav.js"></script>
-  <script src="../assets/diagrams.js"></script>
+  <script src="../assets/search-index.js?v=2"></script>
+  <script src="../assets/nav.js?v=2"></script>
+  <script src="../assets/diagrams.js?v=2"></script>
 </body>
 </html>

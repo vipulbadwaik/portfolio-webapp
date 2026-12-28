@@ -4,10 +4,10 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Microservices with Spring — Java, Spring Boot &amp; DB Guide</title>
-  <link rel="stylesheet" href="../assets/styles.css">
+  <link rel="stylesheet" href="../assets/styles.css?v=2">
   <script>
     (function(){
-      var t = localStorage.getItem('java-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      var t = localStorage.getItem('hub-theme') || 'dark';
       document.documentElement.setAttribute('data-theme', t);
     })();
   </script>
@@ -33,19 +33,41 @@
     <nav class="sidebar" id="sidebar" aria-label="Chapters"></nav>
     <main class="main">
         <article class="article">
-          <div class="chapter-meta"><span class="pill">Chapter 18 of 30</span><span class="pill pill-muted">Spring &amp; Spring Boot</span><span class="pill pill-muted">⏱ 1 min read</span></div>
+          <div class="chapter-meta"><span class="pill">Chapter 18 of 30</span><span class="pill pill-muted">Spring &amp; Spring Boot</span><span class="pill pill-muted">⏱ 2 min read</span></div>
           <h1>18. Microservices with Spring</h1>
           <div class="table-wrap"><table><thead><tr><th>Concern</th><th>Spring ecosystem</th></tr></thead><tbody><tr><td>Configuration</td><td>Spring Cloud Config, Kubernetes ConfigMaps/Secrets, Vault</td></tr><tr><td>Service discovery</td><td>Kubernetes DNS (most common today), Eureka/Consul</td></tr><tr><td>API gateway</td><td>Spring Cloud Gateway (or cloud/Nginx/Kong)</td></tr><tr><td>Inter-service calls</td><td>RestClient/WebClient, HTTP interfaces, OpenFeign; with timeouts and resilience4j</td></tr><tr><td>Messaging</td><td>Spring Kafka, Spring AMQP (RabbitMQ), Spring Cloud Stream</td></tr><tr><td>Distributed tracing</td><td>Micrometer Tracing + OpenTelemetry</td></tr><tr><td>Resilience</td><td>Resilience4j (circuit breaker, retry, bulkhead, rate limiter)</td></tr><tr><td>Distributed transactions</td><td>Sagas (orchestration/choreography), outbox pattern</td></tr><tr><td>Security</td><td>OAuth2 resource servers, token relay at the gateway, mTLS in a mesh</td></tr></tbody></table></div>
 <p><strong>Reactive (WebFlux) vs MVC + virtual threads:</strong> WebFlux (Netty, non-blocking, <code>Mono</code>/<code>Flux</code>) handles huge concurrency with few threads but requires non-blocking drivers end to end (R2DBC, reactive clients) and a different programming model. With Java 21 virtual threads, Spring MVC with blocking code reaches similar concurrency for I/O-bound services with simpler code. Choose WebFlux for streaming/backpressure-heavy workloads or existing reactive stacks.</p>
+<h3 id="181-service-to-service-communication-resilience">18.1 Service-to-service communication &amp; resilience<a class="heading-anchor" href="#181-service-to-service-communication-resilience" aria-label="Link to section">#</a></h3>
+<ul>
+<li><strong>Synchronous HTTP:</strong> Use <code>RestClient</code> (Spring 6.1+, modern blocking—pairs nicely with Java 21 virtual threads), <code>WebClient</code> (reactive/non-blocking), or OpenFeign. <strong>Always set connect + read timeouts</strong> (never rely on infinite defaults!).
+</li>
+<li><strong>Resilience4j decorators:</strong> Wrap external calls with <strong>Timeout → Retry (only idempotent ops, with jitter!) → Circuit Breaker → Bulkhead</strong> so one slow downstream service cannot exhaust every Tomcat thread.
+</li></ul>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code>@CircuitBreaker(name = <span class="tok-str">&quot;inventory&quot;</span>, fallbackMethod = <span class="tok-str">&quot;fallbackStock&quot;</span>)
+@Retry(name = <span class="tok-str">&quot;inventory&quot;</span>)
+<span class="tok-kw">public</span> StockResponse checkStock(String sku) {
+    <span class="tok-kw">return</span> inventoryClient.getStock(sku);
+}</code></pre></div>
+<h3 id="182-cross-cutting-microservices-patterns">18.2 Cross-cutting microservices patterns<a class="heading-anchor" href="#182-cross-cutting-microservices-patterns" aria-label="Link to section">#</a></h3>
+<ul>
+<li><strong>API Gateway (Spring Cloud Gateway):</strong> Handles JWT validation, rate limiting, routing, and TLS at the boundary so internal services stay clean.
+</li>
+<li><strong>Transactional Outbox:</strong> Write domain state + an <code>outbox_events</code> row in the <strong>same <code>@Transactional</code> DB commit</strong>; a relay/Debezium worker publishes to Kafka so you never suffer dual-write inconsistencies.
+</li>
+<li><strong>Contract testing (Spring Cloud Contract / Pact):</strong> Verifies producer/consumer JSON shapes automatically in CI without spinning up 15 brittle staging services.
+</li>
+<li><strong>Centralized config &amp; secrets:</strong> Keep environment configs externalized (Kubernetes ConfigMaps/Secrets, AWS Secrets Manager, Vault) rather than baked into JARs.
+</li></ul>
 <hr>
           <footer class="chapter-footer">
             <div class="complete-row"><span>Finished revising this chapter? Track your progress across the guide.</span><button class="complete-btn" id="complete-chapter-btn" type="button">○ Mark chapter complete</button></div>
             <div class="prev-next"><a class="pn-card prev" href="17-observability-readiness.html"><span class="pn-label">← Previous</span><span class="pn-title">Observability &amp; readiness</span></a><a class="pn-card next" href="19-sql-in-depth.html"><span class="pn-label">Next →</span><span class="pn-title">SQL in depth</span></a></div>
           </footer>
-        </article></main>
+        </article><aside class="toc" aria-label="On this page"><div class="toc-title">On this page</div><a href="#181-service-to-service-communication-resilience" class="">18.1 Service-to-service communication &amp; resilience</a>
+<a href="#182-cross-cutting-microservices-patterns" class="">18.2 Cross-cutting microservices patterns</a></aside></main>
   </div>
-  <script src="../assets/search-index.js"></script>
-  <script src="../assets/nav.js"></script>
-  <script src="../assets/diagrams.js"></script>
+  <script src="../assets/search-index.js?v=2"></script>
+  <script src="../assets/nav.js?v=2"></script>
+  <script src="../assets/diagrams.js?v=2"></script>
 </body>
 </html>

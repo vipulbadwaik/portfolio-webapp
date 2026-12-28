@@ -4,10 +4,10 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>24. Testing React — JavaScript &amp; React Guide</title>
-  <link rel="stylesheet" href="../assets/styles.css">
+  <link rel="stylesheet" href="../assets/styles.css?v=2">
   <script>
     (function(){
-      var t = localStorage.getItem('js-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      var t = localStorage.getItem('hub-theme') || 'dark';
       document.documentElement.setAttribute('data-theme', t);
     })();
   </script>
@@ -36,24 +36,21 @@
           <div class="chapter-meta"><span class="pill">Chapter 24 of 31</span><span class="pill pill-muted">React Deep Dive</span><span class="pill pill-muted">⏱ 1 min read</span></div>
           <h1>24. Testing React</h1>
           <ul>
-<li><strong>React Testing Library:</strong> test behavior through the DOM like a user (<code>getByRole</code>, <code>getByLabelText</code>, <code>userEvent</code>), not implementation details (state, internal methods).
+<li><strong>Core rule (React Testing Library):</strong> Test <strong>what users see and do</strong>, not internal state or private helper names.
 </li>
-<li><strong>MSW (Mock Service Worker)</strong> to mock network requests at the network level.
+<li><strong>Query priority:</strong> <code>getByRole</code> (best—checks accessibility too!) → <code>getByLabelText</code> → <code>getByText</code> → <code>getByTestId</code> (last resort).
 </li>
-<li><strong>Hooks:</strong> test via components, or <code>renderHook</code> for reusable hooks.
-</li>
-<li><strong>Async:</strong> <code>findBy*</code> queries and <code>waitFor</code> for async UI.
-</li>
-<li><strong>E2E:</strong> Playwright for critical flows.
+<li>Use <strong><code>userEvent</code></strong> (simulates real clicks, focus, typing) over <code>fireEvent</code>, and <strong>MSW (Mock Service Worker)</strong> to mock HTTP at the network level so your real fetch/TanStack Query code runs in tests.
 </li></ul>
-<div class="code-card"><div class="code-header"><span class="code-lang">jsx</span><button class="copy-btn" type="button">Copy</button></div><pre><code>test(<span class="tok-str">&#x27;adds a todo&#x27;</span>, <span class="tok-kw">async</span> () =&gt; {
-  render(&lt;TodoApp /&gt;);
-  <span class="tok-kw">await</span> userEvent.<span class="tok-kw">type</span>(screen.getByRole(<span class="tok-str">&#x27;textbox&#x27;</span>, { name: /<span class="tok-kw">new</span> todo/i }), <span class="tok-str">&#x27;Buy milk{Enter}&#x27;</span>);
-  expect(screen.getByRole(<span class="tok-str">&#x27;listitem&#x27;</span>)).toHaveTextContent(<span class="tok-str">&#x27;Buy milk&#x27;</span>);
-  <span class="tok-kw">await</span> userEvent.click(screen.getByRole(<span class="tok-str">&#x27;checkbox&#x27;</span>, { name: /buy milk/i }));
-  expect(screen.getByRole(<span class="tok-str">&#x27;checkbox&#x27;</span>, { name: /buy milk/i })).toBeChecked();
+<div class="code-card"><div class="code-header"><span class="code-lang">jsx</span><button class="copy-btn" type="button">Copy</button></div><pre><code>test(<span class="tok-str">&#x27;shows error message when login fails&#x27;</span>, <span class="tok-kw">async</span> () =&gt; {
+  render(&lt;LoginForm /&gt;);
+  <span class="tok-kw">await</span> userEvent.<span class="tok-kw">type</span>(screen.getByLabelText(/email/i), <span class="tok-str">&#x27;a@b.com&#x27;</span>);
+  <span class="tok-kw">await</span> userEvent.click(screen.getByRole(<span class="tok-str">&#x27;button&#x27;</span>, { name: /sign <span class="tok-kw">in</span>/i }));
+  expect(<span class="tok-kw">await</span> screen.findByRole(<span class="tok-str">&#x27;alert&#x27;</span>)).toHaveTextContent(/invalid/i);
 });</code></pre></div>
-<p>Common mistakes: testing snapshots of huge trees, mocking child components unnecessarily, using <code>container.querySelector</code>, not awaiting async updates (<code>act</code> warnings).</p>
+<ul>
+<li><strong>Test pyramid balance:</strong> fast unit tests for pure logic/hooks → RTL integration tests for key user flows → a handful of Playwright E2E tests for checkout/auth/critical journeys.
+</li></ul>
 <hr>
           <footer class="chapter-footer">
             <div class="complete-row"><span>Finished revising this chapter? Track your progress across the guide.</span><button class="complete-btn" id="complete-chapter-btn" type="button">○ Mark chapter complete</button></div>
@@ -61,8 +58,8 @@
           </footer>
         </article></main>
   </div>
-  <script src="../assets/search-index.js"></script>
-  <script src="../assets/nav.js"></script>
-  <script src="../assets/diagrams.js"></script>
+  <script src="../assets/search-index.js?v=2"></script>
+  <script src="../assets/nav.js?v=2"></script>
+  <script src="../assets/diagrams.js?v=2"></script>
 </body>
 </html>

@@ -4,10 +4,10 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>5. Other design principles — LLD SDE-2 Study Guide</title>
-  <link rel="stylesheet" href="../assets/styles.css">
+  <link rel="stylesheet" href="../assets/styles.css?v=2">
   <script>
     (function(){
-      var t = localStorage.getItem('lld-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      var t = localStorage.getItem('hub-theme') || 'dark';
       document.documentElement.setAttribute('data-theme', t);
     })();
   </script>
@@ -38,12 +38,57 @@
           <div class="chapter-meta">
             <span class="pill">Chapter 5 of 16</span>
             <span class="pill pill-muted">Foundations &amp; OOP</span>
-            <span class="pill pill-muted">⏱ 1 min read</span>
+            <span class="pill pill-muted">⏱ 2 min read</span>
             
           </div>
           <h1>5. Other design principles</h1>
-          <div class="table-wrap"><table><thead><tr><th>Principle</th><th>Meaning</th><th>Example</th></tr></thead><tbody><tr><td>DRY</td><td>One source of truth for each piece of knowledge</td><td>Extract shared validation into one method</td></tr><tr><td>KISS</td><td>Prefer the simplest solution</td><td>Do not add a factory for a single type</td></tr><tr><td>YAGNI</td><td>Do not build what you do not need yet</td><td>Skip a plugin system with one plugin</td></tr><tr><td>Law of Demeter</td><td>Talk only to direct collaborators</td><td><code>order.getCustomer().getAddress().getCity()</code> is a smell. Add <code>order.getShippingCity()</code></td></tr><tr><td>Composition over inheritance</td><td>See 2.7.2</td><td>Duck and subscription plan examples</td></tr><tr><td>Program to interface</td><td>Declare <code>List</code>, not <code>ArrayList</code></td><td>Easier to swap implementations</td></tr><tr><td>High cohesion, low coupling</td><td>Related things together, few dependencies between modules</td><td>Separate packages by domain</td></tr><tr><td>Tell, don&#x27;t ask</td><td>Tell objects what to do, do not pull their data and decide</td><td><code>account.withdraw(x)</code> not <code>if (account.getBalance() &gt; x) account.setBalance(...)</code></td></tr></tbody></table></div>
-<p><strong>Q. DRY vs premature abstraction?</strong> Duplication is cheaper than the wrong abstraction. Wait until you see three similar cases before extracting.</p>
+          <p>SOLID gets most of the spotlight, but clean machine-coding rounds usually come down to these six practical habits.</p>
+<h3 id="51-composition-over-inheritance">5.1 Composition over inheritance<a class="heading-anchor" href="#51-composition-over-inheritance" aria-label="Link to section">#</a></h3>
+<p>Deep inheritance trees break when requirements combine two axes (e.g., <code>FlyingSwimDuck</code>, <code>WoodenSilentDuck</code>). Compose small behavior interfaces instead.</p>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-cm">// Bad: exploding subclasses for every combination</span>
+<span class="tok-kw">class</span> DiscountedExpressOrder <span class="tok-kw">extends</span> ExpressOrder { <span class="tok-cm">/* ... */</span> }
+
+<span class="tok-cm">// Good: compose independent strategies</span>
+<span class="tok-kw">class</span> Order {
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> ShippingStrategy shipping;
+    <span class="tok-kw">private</span> <span class="tok-kw">final</span> DiscountPolicy discount;
+    Order(ShippingStrategy shipping, DiscountPolicy discount) {
+        <span class="tok-kw">this</span>.shipping = shipping;
+        <span class="tok-kw">this</span>.discount = discount;
+    }
+    Money total(Money subtotal) {
+        <span class="tok-kw">return</span> discount.apply(subtotal).plus(shipping.cost());
+    }
+}</code></pre></div>
+<h3 id="52-dry-dont-repeat-yourself-with-caution">5.2 DRY (Don&#x27;t Repeat Yourself) — with caution<a class="heading-anchor" href="#52-dry-dont-repeat-yourself-with-caution" aria-label="Link to section">#</a></h3>
+<ul>
+<li>DRY is about <strong>single source of truth for business rules</strong>, not eliminating two lines that happen to look similar today.
+</li>
+<li>Duplicating a tax formula in three services guarantees a bug when tax law changes.
+</li>
+<li><strong>Wrong abstraction trap:</strong> sharing one giant helper across two unrelated features with 6 boolean flags is worse than keeping two small clear methods (<strong>AHA: Avoid Hasty Abstractions</strong>).
+</li></ul>
+<h3 id="53-kiss-yagni">5.3 KISS &amp; YAGNI<a class="heading-anchor" href="#53-kiss-yagni" aria-label="Link to section">#</a></h3>
+<ul>
+<li><strong>KISS (Keep It Simple):</strong> Choose a plain <code>HashMap</code> + clean interface before reaching for reflection, annotations, or three layers of factories.
+</li>
+<li><strong>YAGNI (You Aren&#x27;t Gonna Need It):</strong> Do not build multi-region plugin loaders or generic rule engines for a requirement nobody asked for. Make code easy to extend later (clean interfaces), not prematurely over-engineered today.
+</li></ul>
+<h3 id="54-law-of-demeter-principle-of-least-knowledge-tell-dont-ask">5.4 Law of Demeter (Principle of Least Knowledge) &amp; Tell, Don&#x27;t Ask<a class="heading-anchor" href="#54-law-of-demeter-principle-of-least-knowledge-tell-dont-ask" aria-label="Link to section">#</a></h3>
+<p>A method should talk only to its direct friends (<code>this</code>, its fields, its parameters, objects it creates)—not reach through chains like <code>a.getB().getC().doWork()</code>.</p>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-cm">// Bad (&quot;train wreck&quot; — leaks internal structure)</span>
+<span class="tok-kw">if</span> (order.getCustomer().getWallet().getBalance() &gt;= amount) {
+    order.getCustomer().getWallet().deduct(amount);
+}
+
+<span class="tok-cm">// Good (Tell, Don&#x27;t Ask — encapsulation stays intact)</span>
+<span class="tok-kw">boolean</span> paid = order.chargeCustomer(amount);</code></pre></div>
+<h3 id="55-principle-of-least-astonishment-fail-fast">5.5 Principle of Least Astonishment &amp; Fail Fast<a class="heading-anchor" href="#55-principle-of-least-astonishment-fail-fast" aria-label="Link to section">#</a></h3>
+<ul>
+<li>Methods should do what their name promises with zero hidden side effects (e.g., <code>getBalance()</code> must never mutate balance).
+</li>
+<li>Validate invariants at boundaries (constructors / API entry) using <code>Objects.requireNonNull(...)</code> or explicit domain exceptions so bad state fails immediately at the source instead of throwing a mysterious <code>NullPointerException</code> five layers deeper.
+</li></ul>
 <hr>
           <footer class="chapter-footer">
             <div class="complete-row">
@@ -53,13 +98,17 @@
             <div class="prev-next"><a class="pn-card prev" href="04-solid-principles.html"><span class="pn-label">← Previous</span><span class="pn-title">4. SOLID principles</span></a><a class="pn-card next" href="06-design-patterns.html"><span class="pn-label">Next →</span><span class="pn-title">6. Design patterns</span></a></div>
           </footer>
         </article>
-        
+        <aside class="toc" aria-label="On this page"><div class="toc-title">On this page</div><a href="#51-composition-over-inheritance" class="">5.1 Composition over inheritance</a>
+<a href="#52-dry-dont-repeat-yourself-with-caution" class="">5.2 DRY (Don&#x27;t Repeat Yourself) — with caution</a>
+<a href="#53-kiss-yagni" class="">5.3 KISS &amp; YAGNI</a>
+<a href="#54-law-of-demeter-principle-of-least-knowledge-tell-dont-ask" class="">5.4 Law of Demeter (Principle of Least Knowledge) &amp; Tell, Don&#x27;t Ask</a>
+<a href="#55-principle-of-least-astonishment-fail-fast" class="">5.5 Principle of Least Astonishment &amp; Fail Fast</a></aside>
         
     </main>
   </div>
 
-  <script src="../assets/search-index.js"></script>
-  <script src="../assets/nav.js"></script>
-  <script src="../assets/diagrams.js"></script>
+  <script src="../assets/search-index.js?v=2"></script>
+  <script src="../assets/nav.js?v=2"></script>
+  <script src="../assets/diagrams.js?v=2"></script>
 </body>
 </html>

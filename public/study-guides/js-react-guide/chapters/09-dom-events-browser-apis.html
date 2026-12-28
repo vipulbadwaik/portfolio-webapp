@@ -4,10 +4,10 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>9. DOM, events &amp; browser APIs — JavaScript &amp; React Guide</title>
-  <link rel="stylesheet" href="../assets/styles.css">
+  <link rel="stylesheet" href="../assets/styles.css?v=2">
   <script>
     (function(){
-      var t = localStorage.getItem('js-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      var t = localStorage.getItem('hub-theme') || 'dark';
       document.documentElement.setAttribute('data-theme', t);
     })();
   </script>
@@ -33,7 +33,7 @@
     <nav class="sidebar" id="sidebar" aria-label="Chapters"></nav>
     <main class="main">
         <article class="article">
-          <div class="chapter-meta"><span class="pill">Chapter 9 of 31</span><span class="pill pill-muted">JavaScript Core</span><span class="pill pill-muted">⏱ 2 min read</span><span class="pill pill-success">⚡ 1 animated diagram</span></div>
+          <div class="chapter-meta"><span class="pill">Chapter 9 of 31</span><span class="pill pill-muted">JavaScript Core</span><span class="pill pill-muted">⏱ 3 min read</span><span class="pill pill-success">⚡ 1 animated diagram</span></div>
           <h1>9. DOM, events, and browser APIs</h1>
           <h3 id="91-event-propagation">9.1 Event propagation<a class="heading-anchor" href="#91-event-propagation" aria-label="Link to section">#</a></h3>
 <div class="diagram-mount" data-spec="{&quot;type&quot;: &quot;arch&quot;, &quot;title&quot;: &quot;DOM Event Propagation (Capture → Target → Bubble)&quot;, &quot;nodeW&quot;: 182, &quot;colGap&quot;: 64, &quot;rowGap&quot;: 42, &quot;nodes&quot;: [{&quot;id&quot;: &quot;cap&quot;, &quot;label&quot;: &quot;1. Capture Phase&quot;, &quot;sub&quot;: &quot;window → doc → body → parent&quot;, &quot;role&quot;: &quot;edge&quot;, &quot;col&quot;: 0, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;tgt&quot;, &quot;label&quot;: &quot;2. Target Phase&quot;, &quot;sub&quot;: &quot;Element actually clicked&quot;, &quot;role&quot;: &quot;cache&quot;, &quot;col&quot;: 1, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;bub&quot;, &quot;label&quot;: &quot;3. Bubble Phase&quot;, &quot;sub&quot;: &quot;parent → body → doc → window&quot;, &quot;role&quot;: &quot;service&quot;, &quot;col&quot;: 2, &quot;row&quot;: 0}], &quot;edges&quot;: [{&quot;from&quot;: &quot;cap&quot;, &quot;to&quot;: &quot;tgt&quot;, &quot;label&quot;: &quot;downward&quot;}, {&quot;from&quot;: &quot;tgt&quot;, &quot;to&quot;: &quot;bub&quot;, &quot;label&quot;: &quot;upward&quot;}], &quot;notes&quot;: [&quot;Event delegation listens once on a parent during the bubble phase for dynamic child items.&quot;], &quot;steps&quot;: [{&quot;nodes&quot;: [&quot;cap&quot;], &quot;edges&quot;: [], &quot;text&quot;: &quot;Events travel top-down from window through ancestors to the target (addEventListener with capture: true).&quot;}, {&quot;nodes&quot;: [&quot;tgt&quot;], &quot;edges&quot;: [0], &quot;text&quot;: &quot;Listeners attached directly on the clicked target element fire next.&quot;}, {&quot;nodes&quot;: [&quot;bub&quot;], &quot;edges&quot;: [1], &quot;text&quot;: &quot;Most events then bubble back upward unless stopPropagation() halts them.&quot;}]}" data-ascii="Capture phase: window → document → html → body → ... → parent
@@ -87,6 +87,17 @@ list.append(frag);</code></pre></div>
 <p><strong>Q2. <code>stopPropagation</code> vs <code>preventDefault</code>?</strong> <code>stopPropagation</code> stops the event from reaching other elements; <code>preventDefault</code> stops the browser&#x27;s default action.</p>
 <p><strong>Q3. <code>e.target</code> vs <code>e.currentTarget</code>?</strong> <code>target</code> is the element where the event started; <code>currentTarget</code> is the element whose listener is running.</p>
 <p><strong>Q4. Why does <code>fetch</code> not throw on 500?</strong> It resolves whenever an HTTP response arrives; HTTP error status codes must be checked with <code>res.ok</code>/<code>res.status</code>.</p>
+<h3 id="96-intersectionobserver-infinite-scroll-lazy-images">9.6 <code>IntersectionObserver</code> (infinite scroll &amp; lazy images)<a class="heading-anchor" href="#96-intersectionobserver-infinite-scroll-lazy-images" aria-label="Link to section">#</a></h3>
+<p>Replaces jittery <code>scroll</code> event listeners by notifying you asynchronously when an element enters the viewport:</p>
+<div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">const</span> observer = <span class="tok-kw">new</span> IntersectionObserver(
+  (entries) =&gt; {
+    <span class="tok-kw">if</span> (entries[<span class="tok-num">0</span>].isIntersecting) fetchNextPage();
+  },
+  { rootMargin: <span class="tok-str">&#x27;200px&#x27;</span> } <span class="tok-cm">// preload before user hits bottom</span>
+);
+observer.observe(sentinelRef.current);
+<span class="tok-cm">// Cleanup in React useEffect: return () =&gt; observer.disconnect();</span></code></pre></div>
+<p>Common uses: infinite feeds, lazy-loading images/videos, impression tracking, and triggering scroll animations without hurting main-thread frame rate.</p>
 <hr>
           <footer class="chapter-footer">
             <div class="complete-row"><span>Finished revising this chapter? Track your progress across the guide.</span><button class="complete-btn" id="complete-chapter-btn" type="button">○ Mark chapter complete</button></div>
@@ -97,10 +108,11 @@ list.append(frag);</code></pre></div>
 <a href="#93-listener-options" class="">9.3 Listener options</a>
 <a href="#94-dom-manipulation-essentials" class="">9.4 DOM manipulation essentials</a>
 <a href="#95-storage-fetch-and-other-apis" class="">9.5 Storage, fetch, and other APIs</a>
-<a href="#96-dom-interview-questions" class="">9.6 DOM interview questions</a></aside></main>
+<a href="#96-dom-interview-questions" class="">9.6 DOM interview questions</a>
+<a href="#96-intersectionobserver-infinite-scroll-lazy-images" class="">9.6 IntersectionObserver (infinite scroll &amp; lazy images)</a></aside></main>
   </div>
-  <script src="../assets/search-index.js"></script>
-  <script src="../assets/nav.js"></script>
-  <script src="../assets/diagrams.js"></script>
+  <script src="../assets/search-index.js?v=2"></script>
+  <script src="../assets/nav.js?v=2"></script>
+  <script src="../assets/diagrams.js?v=2"></script>
 </body>
 </html>

@@ -4,10 +4,10 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>14. Microservices &amp; arch styles — HLD SDE-2 Study Guide</title>
-  <link rel="stylesheet" href="../assets/styles.css">
+  <link rel="stylesheet" href="../assets/styles.css?v=2">
   <script>
     (function(){
-      var t = localStorage.getItem('hld-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      var t = localStorage.getItem('hub-theme') || 'dark';
       document.documentElement.setAttribute('data-theme', t);
     })();
   </script>
@@ -36,9 +36,9 @@
       
         <article class="article">
           <div class="chapter-meta">
-            <span class="pill">Chapter 14 of 30</span>
+            <span class="pill">Chapter 14 of 32</span>
             <span class="pill pill-muted">Architecture &amp; Reliability</span>
-            <span class="pill pill-muted">⏱ 2 min read</span>
+            <span class="pill pill-muted">3 min read</span>
             
           </div>
           <h1>14. Microservices and architecture styles</h1>
@@ -77,6 +77,17 @@
 <p><strong>Q1. Why should each microservice own its database?</strong> Loose coupling: services can change schema and scale independently. Sharing a DB couples deployments and creates hidden dependencies.</p>
 <p><strong>Q2. How do you query data spread across services?</strong> API composition (call several services and merge), or build a read-optimized view with CQRS fed by events.</p>
 <p><strong>Q3. When is a monolith the better choice?</strong> Small team, early product, unclear domain boundaries, low scale. It is simpler to build, test, and deploy.</p>
+<h3 id="144-monolith-vs-modular-monolith-vs-microservices">14.4 Monolith vs modular monolith vs microservices<a class="heading-anchor" href="#144-monolith-vs-modular-monolith-vs-microservices" aria-label="Link to section">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>Criterion</th><th>Monolith</th><th>Modular Monolith</th><th>Microservices</th></tr></thead><tbody><tr><td><strong>Team size</strong></td><td>1–10 engineers</td><td>5–40 engineers</td><td>30+ engineers, clear domain teams</td></tr><tr><td><strong>Deploy &amp; ops</strong></td><td>One artifact, simplest CI/CD</td><td>One artifact, strict internal module boundaries</td><td>Many pipelines, observability, distributed tracing required</td></tr><tr><td><strong>Data consistency</strong></td><td>Single DB, easy ACID joins</td><td>Separate schemas/modules, still transactional</td><td>Eventual consistency, Sagas, Outbox</td></tr><tr><td><strong>Scaling</strong></td><td>Scale the whole app together</td><td>Scale together; extract hot modules later</td><td>Scale each bottleneck independently</td></tr><tr><td><strong>Failure isolation</strong></td><td>One bad bug can crash the process</td><td>Same runtime; good boundaries limit code blast radius</td><td>Strong runtime &amp; deploy isolation</td></tr></tbody></table></div>
+<p><strong>Strong SDE-2 interview stance:</strong> Recommend starting with a <strong>modular monolith</strong> for new products—clean internal domain modules, clear interfaces, zero accidental shared-table coupling—and split into a microservice only when <strong>independent scaling, team ownership, or strict compliance/isolation</strong> truly demands it.</p>
+<h3 id="145-service-boundary-heuristics-strangler-fig-migration">14.5 Service boundary heuristics &amp; strangler fig migration<a class="heading-anchor" href="#145-service-boundary-heuristics-strangler-fig-migration" aria-label="Link to section">#</a></h3>
+<ul>
+<li><strong>Good seams to split on:</strong> independent scaling profile (video transcoding vs. REST API), separate compliance boundary (PCI card vault), different release cadence or language/runtime (Python ML serving vs. Java order service), clear team ownership (Conway&#x27;s Law).
+</li>
+<li><strong>Bad seams to split on:</strong> splitting every single DB table into its own service (&quot;distributed monolith&quot;), requiring synchronous 5-hop chains for every page load, or sharing one database across multiple services.
+</li>
+<li><strong>Strangler fig migration (moving off a legacy monolith safely):</strong> Put an API gateway/proxy in front of the monolith → build one new slice (e.g., Notifications) as a separate service → route only that path/percentage to the new service (shadow traffic first, then canary 1% → 10% → 100%) → repeat slice by slice until the old code is retired.
+</li></ul>
 <hr>
           <footer class="chapter-footer">
             <div class="complete-row">
@@ -89,13 +100,15 @@
         <aside class="toc" aria-label="On this page"><div class="toc-title">On this page</div><a href="#141-monolith-vs-microservices" class="">14.1 Monolith vs microservices</a>
 <a href="#142-microservice-building-blocks" class="">14.2 Microservice building blocks</a>
 <a href="#143-architecture-patterns" class="">14.3 Architecture patterns</a>
-<a href="#144-interview-questions" class="">14.4 Interview questions</a></aside>
+<a href="#144-interview-questions" class="">14.4 Interview questions</a>
+<a href="#144-monolith-vs-modular-monolith-vs-microservices" class="">14.4 Monolith vs modular monolith vs microservices</a>
+<a href="#145-service-boundary-heuristics-strangler-fig-migration" class="">14.5 Service boundary heuristics &amp; strangler fig migration</a></aside>
         
     </main>
   </div>
 
-  <script src="../assets/search-index.js"></script>
-  <script src="../assets/nav.js"></script>
-  <script src="../assets/diagrams.js"></script>
+  <script src="../assets/search-index.js?v=2"></script>
+  <script src="../assets/nav.js?v=2"></script>
+  <script src="../assets/diagrams.js?v=2"></script>
 </body>
 </html>

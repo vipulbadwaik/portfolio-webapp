@@ -4,10 +4,10 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>3. How the browser works — Frontend System Design Guide</title>
-  <link rel="stylesheet" href="../assets/styles.css">
+  <link rel="stylesheet" href="../assets/styles.css?v=2">
   <script>
     (function(){
-      var t = localStorage.getItem('fe-sd-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      var t = localStorage.getItem('hub-theme') || 'dark';
       document.documentElement.setAttribute('data-theme', t);
     })();
   </script>
@@ -38,7 +38,7 @@
           <div class="chapter-meta">
             <span class="pill">Chapter 3 of 29</span>
             <span class="pill pill-muted">Foundations &amp; Browser</span>
-            <span class="pill pill-muted">⏱ 7 min read</span>
+            <span class="pill pill-muted">⏱ 8 min read</span>
             <span class="pill pill-success">⚡ 2 animated diagrams</span>
           </div>
           <h1>3. How the browser works</h1>
@@ -160,6 +160,14 @@ self.onmessage = (e) =&gt; {
 <li><strong>Cost:</strong> startup time and message overhead; do not move tiny tasks to workers.
 </li></ul>
 <p><strong>Q. Users type in a search box over a 50 MB local dataset and the page freezes. Fix?</strong> Build and query the index in a Web Worker, send only the top results back, debounce input, and use <code>startTransition</code> for rendering results.</p>
+<h3 id="39-gpu-compositing-60fps-animations">3.9 GPU compositing &amp; 60fps animations<a class="heading-anchor" href="#39-gpu-compositing-60fps-animations" aria-label="Link to section">#</a></h3>
+<ul>
+<li><strong>Expensive (triggers Layout + Paint + Composite):</strong> animating <code>width</code>, <code>height</code>, <code>top</code>, <code>left</code>, <code>margin</code>.
+</li>
+<li><strong>Cheap (compositor-only, GPU-accelerated):</strong> animating <strong><code>transform</code></strong> (<code>translate</code>, <code>scale</code>, <code>rotate</code>) and <strong><code>opacity</code></strong>.
+</li>
+<li>Use <code>will-change: transform</code> sparingly (each promoted layer consumes GPU memory—applying it globally degrades mobile devices).
+</li></ul>
 <hr>
           <footer class="chapter-footer">
             <div class="complete-row">
@@ -176,13 +184,14 @@ self.onmessage = (e) =&gt; {
 <a href="#35-browser-interview-questions" class="">3.5 Browser interview questions</a>
 <a href="#36-browser-apis-toolbox-used-in-designs" class="">3.6 Browser APIs toolbox (used in designs)</a>
 <a href="#37-page-lifecycle-and-the-backforward-cache-bfcache" class="">3.7 Page lifecycle and the back/forward cache (bfcache)</a>
-<a href="#38-web-workers-and-multithreading-in-depth" class="">3.8 Web Workers and multithreading in depth</a></aside>
+<a href="#38-web-workers-and-multithreading-in-depth" class="">3.8 Web Workers and multithreading in depth</a>
+<a href="#39-gpu-compositing-60fps-animations" class="">3.9 GPU compositing &amp; 60fps animations</a></aside>
         
     </main>
   </div>
 
-  <script src="../assets/search-index.js"></script>
-  <script src="../assets/nav.js"></script>
-  <script src="../assets/diagrams.js"></script>
+  <script src="../assets/search-index.js?v=2"></script>
+  <script src="../assets/nav.js?v=2"></script>
+  <script src="../assets/diagrams.js?v=2"></script>
 </body>
 </html>

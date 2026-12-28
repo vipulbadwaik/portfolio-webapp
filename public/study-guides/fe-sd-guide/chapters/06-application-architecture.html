@@ -4,10 +4,10 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>6. Application architecture — Frontend System Design Guide</title>
-  <link rel="stylesheet" href="../assets/styles.css">
+  <link rel="stylesheet" href="../assets/styles.css?v=2">
   <script>
     (function(){
-      var t = localStorage.getItem('fe-sd-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      var t = localStorage.getItem('hub-theme') || 'dark';
       document.documentElement.setAttribute('data-theme', t);
     })();
   </script>
@@ -179,6 +179,14 @@ body { background: var(--color-bg); color: var(--color-text); }</code></pre></di
 <li>Shared types package in a monorepo for frontend and BFF.
 </li></ul>
 <p><strong>Production bug example:</strong> backend renamed <code>price</code> to <code>priceMinor</code>; the frontend showed <code>NaN</code> for a day. Fix: generated client types + contract tests in CI + runtime validation with a clear error and fallback UI.</p>
+<h3 id="68-web-components-shadow-dom-micro-frontends-design-systems">6.8 Web Components &amp; Shadow DOM (micro-frontends &amp; design systems)<a class="heading-anchor" href="#68-web-components-shadow-dom-micro-frontends-design-systems" aria-label="Link to section">#</a></h3>
+<ul>
+<li><strong>Shadow DOM</strong> creates an isolated DOM + CSS boundary inside a custom element (<code>&lt;my-widget&gt;</code>), preventing host-page styles from leaking in or widget styles from leaking out.
+</li>
+<li><strong>When it shines:</strong> Embeddable third-party widgets (chat bubbles, payment fields) or multi-framework design systems shared across React/Vue/Angular teams.
+</li>
+<li><strong>Trade-offs:</strong> Slightly harder global theming (use CSS custom properties, which cross Shadow DOM), extra SSR complexity (Declarative Shadow DOM), and testing/focus quirks.
+</li></ul>
 <hr>
           <footer class="chapter-footer">
             <div class="complete-row">
@@ -197,13 +205,14 @@ body { background: var(--color-bg); color: var(--color-text); }</code></pre></di
 <a href="#67-architecture-interview-questions" class="">6.7 Architecture interview questions</a>
 <a href="#68-routing-in-depth" class="">6.8 Routing in depth</a>
 <a href="#69-css-architecture-theming-and-layout-bugs" class="">6.9 CSS architecture, theming, and layout bugs</a>
-<a href="#610-typescript-and-type-safe-contracts-in-large-frontends" class="">6.10 TypeScript and type-safe contracts in large frontends</a></aside>
+<a href="#610-typescript-and-type-safe-contracts-in-large-frontends" class="">6.10 TypeScript and type-safe contracts in large frontends</a>
+<a href="#68-web-components-shadow-dom-micro-frontends-design-systems" class="">6.8 Web Components &amp; Shadow DOM (micro-frontends &amp; design systems)</a></aside>
         
     </main>
   </div>
 
-  <script src="../assets/search-index.js"></script>
-  <script src="../assets/nav.js"></script>
-  <script src="../assets/diagrams.js"></script>
+  <script src="../assets/search-index.js?v=2"></script>
+  <script src="../assets/nav.js?v=2"></script>
+  <script src="../assets/diagrams.js?v=2"></script>
 </body>
 </html>

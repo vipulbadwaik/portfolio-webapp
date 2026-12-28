@@ -4,10 +4,10 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Observability &amp; readiness — Java, Spring Boot &amp; DB Guide</title>
-  <link rel="stylesheet" href="../assets/styles.css">
+  <link rel="stylesheet" href="../assets/styles.css?v=2">
   <script>
     (function(){
-      var t = localStorage.getItem('java-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      var t = localStorage.getItem('hub-theme') || 'dark';
       document.documentElement.setAttribute('data-theme', t);
     })();
   </script>
@@ -35,28 +35,44 @@
         <article class="article">
           <div class="chapter-meta"><span class="pill">Chapter 17 of 30</span><span class="pill pill-muted">Spring &amp; Spring Boot</span><span class="pill pill-muted">⏱ 1 min read</span></div>
           <h1>17. Observability and production readiness</h1>
-          <ul>
-<li><strong>Logging:</strong> SLF4J + Logback; structured JSON logs in production; include <code>traceId</code>/<code>requestId</code> via <strong>MDC</strong>; never log secrets or full PII; parameterized logging (<code>log.info(&quot;Order {} created&quot;, id)</code>).
+          <h3 id="171-spring-boot-actuator-kubernetes-probes">17.1 Spring Boot Actuator &amp; Kubernetes probes<a class="heading-anchor" href="#171-spring-boot-actuator-kubernetes-probes" aria-label="Link to section">#</a></h3>
+<p>Expose only the endpoints ops need (<code>health</code>, <code>metrics</code>, <code>prometheus</code>, <code>info</code>) on a separate management port when possible:</p>
+<div class="code-card"><div class="code-header"><span class="code-lang">yaml</span><button class="copy-btn" type="button">Copy</button></div><pre><code>management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true   <span class="tok-cm"># enables /actuator/health/liveness and /readiness</span>
+server:
+  shutdown: graceful    <span class="tok-cm"># finish in-flight requests before exiting on SIGTERM</span></code></pre></div>
+<ul>
+<li><strong>Liveness probe:</strong> <em>&quot;Is the JVM deadlocked/wedged?&quot;</em> (restart container if false).
 </li>
-<li><strong>Metrics:</strong> Micrometer → Prometheus/Datadog; key metrics: request rate/latency/errors per endpoint (<code>http.server.requests</code>), JVM (heap, GC, threads), HikariCP (active, pending, timeouts), Kafka consumer lag, cache hit ratio, business metrics.
+<li><strong>Readiness probe:</strong> <em>&quot;Can this pod accept traffic right now?&quot;</em> (DB reachable, caches warmed—remove from Load Balancer if false; do <strong>not</strong> restart the pod just because a downstream API blipped!).
 </li>
-<li><strong>Tracing:</strong> Micrometer Tracing + OpenTelemetry; propagate trace context across HTTP and Kafka.
+<li><strong>Graceful shutdown:</strong> On deploy/scale-down, Spring stops accepting new requests and waits up to <code>spring.lifecycle.timeout-per-shutdown-phase</code> (e.g., 30 s) for active requests to finish.
+</li></ul>
+<h3 id="172-metrics-structured-logs-opentelemetry-tracing">17.2 Metrics, structured logs &amp; OpenTelemetry tracing<a class="heading-anchor" href="#172-metrics-structured-logs-opentelemetry-tracing" aria-label="Link to section">#</a></h3>
+<ul>
+<li><strong>Micrometer + Prometheus:</strong> Tracks JVM heap/GC, Tomcat thread pool, HikariCP DB pool (<code>hikaricp.connections.pending</code>), and HTTP p95/p99 latency automatically.
 </li>
-<li><strong>Health checks:</strong> liveness and readiness groups; include critical dependencies in readiness carefully (one flaky dependency should not take all pods out).
+<li><strong>Structured JSON logs (Logback + Logstash encoder):</strong> Always include <code>traceId</code>, <code>spanId</code>, and <code>userId</code> (via MDC)—never log passwords, tokens, or raw PII.
 </li>
-<li><strong>Timeouts everywhere</strong>, connection pool limits, graceful shutdown, resource limits in containers.
-</li>
-<li><strong>Startup time:</strong> lazy initialization (<code>spring.main.lazy-initialization</code>) for dev, class data sharing (CDS), AOT/native for serverless; avoid heavy work in <code>@PostConstruct</code>.
+<li><strong>Distributed tracing (Micrometer Tracing + OpenTelemetry):</strong> Propagates W3C <code>traceparent</code> headers automatically across <code>RestClient</code>, <code>WebClient</code>, and Kafka headers so one slow request can be traced end-to-end across services.
 </li></ul>
 <hr>
           <footer class="chapter-footer">
             <div class="complete-row"><span>Finished revising this chapter? Track your progress across the guide.</span><button class="complete-btn" id="complete-chapter-btn" type="button">○ Mark chapter complete</button></div>
             <div class="prev-next"><a class="pn-card prev" href="16-testing-spring-apps.html"><span class="pn-label">← Previous</span><span class="pn-title">Testing Spring apps</span></a><a class="pn-card next" href="18-microservices-with-spring.html"><span class="pn-label">Next →</span><span class="pn-title">Microservices with Spring</span></a></div>
           </footer>
-        </article></main>
+        </article><aside class="toc" aria-label="On this page"><div class="toc-title">On this page</div><a href="#171-spring-boot-actuator-kubernetes-probes" class="">17.1 Spring Boot Actuator &amp; Kubernetes probes</a>
+<a href="#172-metrics-structured-logs-opentelemetry-tracing" class="">17.2 Metrics, structured logs &amp; OpenTelemetry tracing</a></aside></main>
   </div>
-  <script src="../assets/search-index.js"></script>
-  <script src="../assets/nav.js"></script>
-  <script src="../assets/diagrams.js"></script>
+  <script src="../assets/search-index.js?v=2"></script>
+  <script src="../assets/nav.js?v=2"></script>
+  <script src="../assets/diagrams.js?v=2"></script>
 </body>
 </html>

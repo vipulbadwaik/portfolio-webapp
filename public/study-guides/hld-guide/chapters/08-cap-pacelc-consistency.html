@@ -4,10 +4,10 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>8. CAP, PACELC &amp; consistency — HLD SDE-2 Study Guide</title>
-  <link rel="stylesheet" href="../assets/styles.css">
+  <link rel="stylesheet" href="../assets/styles.css?v=2">
   <script>
     (function(){
-      var t = localStorage.getItem('hld-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      var t = localStorage.getItem('hub-theme') || 'dark';
       document.documentElement.setAttribute('data-theme', t);
     })();
   </script>
@@ -36,9 +36,9 @@
       
         <article class="article">
           <div class="chapter-meta">
-            <span class="pill">Chapter 8 of 30</span>
+            <span class="pill">Chapter 8 of 32</span>
             <span class="pill pill-muted">Data &amp; Distributed Core</span>
-            <span class="pill pill-muted">⏱ 2 min read</span>
+            <span class="pill pill-muted">4 min read</span>
             
           </div>
           <h1>8. CAP, PACELC, consistency models</h1>
@@ -63,6 +63,35 @@
 <p><strong>Q1. Is a like counter CP or AP?</strong> AP. Slightly stale counts are fine. Availability and low latency matter more.</p>
 <p><strong>Q2. Is a payment ledger CP or AP?</strong> CP. Never show or act on incorrect balances. Prefer rejecting the request.</p>
 <p><strong>Q3. Can a system be both CP and AP?</strong> Not during a partition for the same data. Systems often pick per operation or per dataset (e.g., Cassandra tunable consistency with QUORUM vs ONE).</p>
+<h3 id="84-consistency-models-with-concrete-examples">8.4 Consistency models with concrete examples<a class="heading-anchor" href="#84-consistency-models-with-concrete-examples" aria-label="Link to section">#</a></h3>
+<p>From strongest (slowest/hardest to scale) to weakest (fastest/most available):</p>
+<div class="table-wrap"><table><thead><tr><th>Model</th><th>Guarantee</th><th>Real example</th></tr></thead><tbody><tr><td><strong>Linearizability (strong)</strong></td><td>Every read sees the latest completed write globally, as if one single copy existed</td><td>Bank balance debit, distributed lock acquisition, unique username claim</td></tr><tr><td><strong>Sequential consistency</strong></td><td>All nodes agree on one total order of ops, even if slightly behind wall-clock time</td><td>Replicated state machines processing events in strict log order</td></tr><tr><td><strong>Causal consistency</strong></td><td>Causally related events stay ordered (<code>post</code> before <code>reply</code>), unrelated ones may reorder</td><td>Comment threads, chat messages in the same conversation</td></tr><tr><td><strong>Read-your-writes</strong></td><td>A user always sees their own update immediately after saving (others may lag briefly)</td><td>Editing your own profile bio or posting a status update</td></tr><tr><td><strong>Monotonic reads</strong></td><td>Once a user sees value <code>v2</code>, they never jump back to older <code>v1</code> on a refresh</td><td>Sticky routing a user to the same read replica</td></tr><tr><td><strong>Eventual consistency</strong></td><td>Replicas converge eventually once writes stop</td><td>DNS propagation, view/like counters, product recommendation feeds</td></tr></tbody></table></div>
+<h3 id="85-quorum-math-r-w-n-and-tunable-consistency">8.5 Quorum math (<code>R + W &gt; N</code>) and tunable consistency<a class="heading-anchor" href="#85-quorum-math-r-w-n-and-tunable-consistency" aria-label="Link to section">#</a></h3>
+<p>In leaderless or replicated systems (Dynamo, Cassandra, Riak) with <code>N</code> replicas:</p>
+<ul>
+<li><code>W</code> = replicas that must acknowledge a write.
+</li>
+<li><code>R</code> = replicas queried on a read (taking the latest version/timestamp).
+</li>
+<li><strong>Overlap rule:</strong> If <code>R + W &gt; N</code>, the read set and write set overlap by at least one replica—giving <strong>stronger read freshness</strong> in exchange for higher latency.
+<ul>
+<li>Common setting (<code>N = 3</code>): <code>W = 2, R = 2</code> (tolerates 1 replica down for both reads and writes).
+</li>
+<li>Read-heavy fast path: <code>W = 3, R = 1</code> (writes stall if any node fails, reads hit 1 node).
+</li>
+<li>Write-heavy fast path: <code>W = 1, R = 3</code> (ultra-fast writes, slower reads).
+</li></ul>
+</li>
+<li><strong>Watch out:</strong> Even with <code>R + W &gt; N</code>, edge cases like <strong>sloppy quorums</strong>, <strong>hinted handoff</strong>, and <strong>clock skew</strong> can still serve stale reads unless backed by a consensus protocol (Raft/Paxos) or read-repair + anti-entropy Merkle trees.
+</li></ul>
+<h3 id="86-choosing-cp-vs-ap-in-real-architectures">8.6 Choosing CP vs AP in real architectures<a class="heading-anchor" href="#86-choosing-cp-vs-ap-in-real-architectures" aria-label="Link to section">#</a></h3>
+<ul>
+<li><strong>CP wins</strong> when wrong data causes irreversible harm: payments, double-booking seats, inventory decrements, distributed locks, leader election. Rejecting a request with <code>503</code> is safer than letting two people buy the last concert ticket.
+</li>
+<li><strong>AP wins</strong> when uptime beats perfect freshness: social feeds, likes/views, shopping carts (merge conflicts later), DNS, presence indicators, analytics counters.
+</li>
+<li><strong>Hybrid in one system:</strong> An e-commerce platform is <strong>AP</strong> for catalog browsing and recommendations, <strong>eventual</strong> for reviews and search indexes, and <strong>strictly CP</strong> for inventory reservation and payment capture.
+</li></ul>
 <hr>
           <footer class="chapter-footer">
             <div class="complete-row">
@@ -75,13 +104,16 @@
         <aside class="toc" aria-label="On this page"><div class="toc-title">On this page</div><a href="#81-cap-theorem" class="">8.1 CAP theorem</a>
 <a href="#82-pacelc" class="">8.2 PACELC</a>
 <a href="#83-consistency-models-strong-weak" class="">8.3 Consistency models (strong → weak)</a>
-<a href="#84-interview-questions" class="">8.4 Interview questions</a></aside>
+<a href="#84-interview-questions" class="">8.4 Interview questions</a>
+<a href="#84-consistency-models-with-concrete-examples" class="">8.4 Consistency models with concrete examples</a>
+<a href="#85-quorum-math-r-w-n-and-tunable-consistency" class="">8.5 Quorum math (R + W &gt; N) and tunable consistency</a>
+<a href="#86-choosing-cp-vs-ap-in-real-architectures" class="">8.6 Choosing CP vs AP in real architectures</a></aside>
         
     </main>
   </div>
 
-  <script src="../assets/search-index.js"></script>
-  <script src="../assets/nav.js"></script>
-  <script src="../assets/diagrams.js"></script>
+  <script src="../assets/search-index.js?v=2"></script>
+  <script src="../assets/nav.js?v=2"></script>
+  <script src="../assets/diagrams.js?v=2"></script>
 </body>
 </html>

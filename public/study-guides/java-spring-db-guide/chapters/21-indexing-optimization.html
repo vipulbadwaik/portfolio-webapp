@@ -4,10 +4,10 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Indexing &amp; optimization — Java, Spring Boot &amp; DB Guide</title>
-  <link rel="stylesheet" href="../assets/styles.css">
+  <link rel="stylesheet" href="../assets/styles.css?v=2">
   <script>
     (function(){
-      var t = localStorage.getItem('java-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      var t = localStorage.getItem('hub-theme') || 'dark';
       document.documentElement.setAttribute('data-theme', t);
     })();
   </script>
@@ -108,6 +108,14 @@
 <p><strong>Q3. Why might the database ignore my index?</strong> Low selectivity, function on the column, leading wildcard, type mismatch, stale statistics, or the planner estimating a scan is cheaper.</p>
 <p><strong>Q4. What is a covering index?</strong> An index containing all columns a query needs, so the DB answers from the index alone (index-only scan).</p>
 <p><strong>Q5. Why is <code>OFFSET</code> pagination slow on large tables?</strong> The DB must read and skip all preceding rows. Keyset pagination seeks directly with the index.</p>
+<h3 id="218-storage-engine-quick-comparison-b-tree-vs-lsm-tree">21.8 Storage engine quick comparison: B-Tree vs LSM-Tree<a class="heading-anchor" href="#218-storage-engine-quick-comparison-b-tree-vs-lsm-tree" aria-label="Link to section">#</a></h3>
+<ul>
+<li><strong>B-Tree (PostgreSQL, MySQL InnoDB):</strong> Sorted fixed-size pages updated in place. Great for fast point reads, range queries, and ACID updates (<code>3–4</code> page hops for millions of rows).
+</li>
+<li><strong>LSM-Tree (Cassandra, RocksDB, ScyllaDB):</strong> Sequential appends to WAL + in-memory MemTable flushed into immutable sorted SSTables merged later via background compaction. Unbeatable for massive write-heavy logs, metrics, and time-series data.
+</li>
+<li><strong>Rule of thumb:</strong> OLTP business tables &amp; joins → B-Tree; huge append-only event/message streams → LSM-Tree.
+</li></ul>
 <hr>
           <footer class="chapter-footer">
             <div class="complete-row"><span>Finished revising this chapter? Track your progress across the guide.</span><button class="complete-btn" id="complete-chapter-btn" type="button">○ Mark chapter complete</button></div>
@@ -120,10 +128,11 @@
 <a href="#215-costs-of-indexes" class="">21.5 Costs of indexes</a>
 <a href="#216-reading-explain-plans" class="">21.6 Reading EXPLAIN plans</a>
 <a href="#217-query-optimization-checklist" class="">21.7 Query optimization checklist</a>
-<a href="#218-indexing-interview-questions" class="">21.8 Indexing interview questions</a></aside></main>
+<a href="#218-indexing-interview-questions" class="">21.8 Indexing interview questions</a>
+<a href="#218-storage-engine-quick-comparison-b-tree-vs-lsm-tree" class="">21.8 Storage engine quick comparison: B-Tree vs LSM-Tree</a></aside></main>
   </div>
-  <script src="../assets/search-index.js"></script>
-  <script src="../assets/nav.js"></script>
-  <script src="../assets/diagrams.js"></script>
+  <script src="../assets/search-index.js?v=2"></script>
+  <script src="../assets/nav.js?v=2"></script>
+  <script src="../assets/diagrams.js?v=2"></script>
 </body>
 </html>

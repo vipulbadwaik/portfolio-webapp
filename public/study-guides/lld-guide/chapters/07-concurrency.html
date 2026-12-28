@@ -4,10 +4,10 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>7. Concurrency — LLD SDE-2 Study Guide</title>
-  <link rel="stylesheet" href="../assets/styles.css">
+  <link rel="stylesheet" href="../assets/styles.css?v=2">
   <script>
     (function(){
-      var t = localStorage.getItem('lld-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      var t = localStorage.getItem('hub-theme') || 'dark';
       document.documentElement.setAttribute('data-theme', t);
     })();
   </script>
@@ -38,7 +38,7 @@
           <div class="chapter-meta">
             <span class="pill">Chapter 7 of 16</span>
             <span class="pill pill-muted">Patterns &amp; Concurrency</span>
-            <span class="pill pill-muted">⏱ 9 min read</span>
+            <span class="pill pill-muted">⏱ 10 min read</span>
             <span class="pill pill-success">⚡ 3 animated diagrams</span>
           </div>
           <h1>7. Concurrency</h1>
@@ -281,6 +281,30 @@ Profile p = CompletableFuture.allOf(user, orders, recs)
 <p><code>LongAdder</code> spreads contention across cells and is faster than <code>AtomicLong</code> under heavy writes.</p>
 <h4 id="7147-common-concurrency-bugs-spot-them-in-code-reviews">7.14.7 Common concurrency bugs (spot them in code reviews)<a class="heading-anchor" href="#7147-common-concurrency-bugs-spot-them-in-code-reviews" aria-label="Link to section">#</a></h4>
 <div class="table-wrap"><table><thead><tr><th>Bug</th><th>Example</th><th>Fix</th></tr></thead><tbody><tr><td>Check-then-act race</td><td><code>if (!map.containsKey(k)) map.put(k, v);</code></td><td><code>putIfAbsent</code> / <code>computeIfAbsent</code></td></tr><tr><td>Read-modify-write race</td><td><code>count++</code> on a shared field</td><td><code>AtomicInteger</code>, lock, or <code>LongAdder</code></td></tr><tr><td>Non-thread-safe shared object</td><td>Static <code>SimpleDateFormat</code> used by many threads gives wrong dates</td><td><code>DateTimeFormatter</code> (immutable) or ThreadLocal</td></tr><tr><td>Lazy init race</td><td><code>if (instance == null) instance = new X();</code></td><td>Holder idiom, <code>volatile</code> + double-checked locking</td></tr><tr><td>Deadlock</td><td>Two locks acquired in different orders</td><td>Global lock order, <code>tryLock</code> with timeout</td></tr><tr><td>Holding a lock during I/O</td><td>Network call inside <code>synchronized</code></td><td>Do I/O outside the lock; lock only the state change</td></tr><tr><td>Leaking ThreadLocal</td><td>Request data left in a pooled thread</td><td><code>try { ... } finally { threadLocal.remove(); }</code></td></tr><tr><td>Swallowed exceptions in executors</td><td><code>submit()</code> task throws; nobody calls <code>get()</code></td><td>Check futures, or wrap tasks with logging, use <code>execute</code> + <code>UncaughtExceptionHandler</code></td></tr><tr><td>Unbounded thread creation</td><td><code>new Thread()</code> per request</td><td>Bounded thread pool with a bounded queue and rejection policy</td></tr></tbody></table></div>
+<h3 id="715-lock-free-cas-atomicreference-and-the-aba-problem">7.15 Lock-free CAS, <code>AtomicReference</code>, and the ABA problem<a class="heading-anchor" href="#715-lock-free-cas-atomicreference-and-the-aba-problem" aria-label="Link to section">#</a></h3>
+<p>Locks put contending threads to sleep (context-switch overhead). Java&#x27;s <code>java.util.concurrent.atomic</code> classes use <strong>CAS (Compare-And-Swap)</strong>—a single CPU atomic instruction: <em>&quot;update value to <code>newVal</code> only if it still equals <code>expected</code>.&quot;</em></p>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-cm">// Thread-safe lock-free immutable config swap</span>
+AtomicReference&lt;Config&gt; activeConfig = <span class="tok-kw">new</span> AtomicReference&lt;&gt;(initial);
+
+<span class="tok-kw">void</span> update(UnaryOperator&lt;Config&gt; fn) {
+    <span class="tok-kw">while</span> (<span class="tok-kw">true</span>) {
+        Config prev = activeConfig.get();
+        Config next = fn.apply(prev);
+        <span class="tok-kw">if</span> (activeConfig.compareAndSet(prev, next)) {
+            <span class="tok-kw">return</span>; <span class="tok-cm">// won the race!</span>
+        }
+        <span class="tok-cm">// another thread updated first — retry with fresh prev</span>
+    }
+}</code></pre></div>
+<ul>
+<li><strong>When CAS beats locks:</strong> Low-to-moderate contention counters, flags, caches, and immutable reference swaps (<code>AtomicInteger</code>, <code>LongAdder</code> for hot counters, <code>AtomicReference</code>).
+</li>
+<li><strong>When locks beat CAS:</strong> Multi-step compound invariants across multiple objects, or extreme write contention where CAS spin-retries waste CPU.
+</li>
+<li><strong>The ABA problem:</strong> Thread 1 reads <code>A</code>, gets paused; Thread 2 changes <code>A → B → A</code>; Thread 1 wakes up, sees <code>A</code> again, and assumes nothing changed! (Classic trap in lock-free linked stacks/queues.)
+</li>
+<li><strong>Fix:</strong> Use <strong><code>AtomicStampedReference&lt;T&gt;</code></strong>, which pairs the value with a monotonically increasing version stamp <code>(A, v=1) → (B, v=2) → (A, v=3)</code>. Now CAS sees <code>v=1 != v=3</code> and safely retries.
+</li></ul>
 <hr>
           <footer class="chapter-footer">
             <div class="complete-row">
@@ -310,13 +334,14 @@ Profile p = CompletableFuture.allOf(user, orders, recs)
 <a href="#7144-custom-read-write-lock-to-explain-the-idea" class="toc-h4">7.14.4 Custom read-write lock (to explain the idea)</a>
 <a href="#7145-dining-philosophers-deadlock-avoidance" class="toc-h4">7.14.5 Dining philosophers (deadlock avoidance)</a>
 <a href="#7146-thread-safe-counter-per-key-word-counts-from-many-threads" class="toc-h4">7.14.6 Thread-safe counter per key (word counts from many threads)</a>
-<a href="#7147-common-concurrency-bugs-spot-them-in-code-reviews" class="toc-h4">7.14.7 Common concurrency bugs (spot them in code reviews)</a></aside>
+<a href="#7147-common-concurrency-bugs-spot-them-in-code-reviews" class="toc-h4">7.14.7 Common concurrency bugs (spot them in code reviews)</a>
+<a href="#715-lock-free-cas-atomicreference-and-the-aba-problem" class="">7.15 Lock-free CAS, AtomicReference, and the ABA problem</a></aside>
         
     </main>
   </div>
 
-  <script src="../assets/search-index.js"></script>
-  <script src="../assets/nav.js"></script>
-  <script src="../assets/diagrams.js"></script>
+  <script src="../assets/search-index.js?v=2"></script>
+  <script src="../assets/nav.js?v=2"></script>
+  <script src="../assets/diagrams.js?v=2"></script>
 </body>
 </html>

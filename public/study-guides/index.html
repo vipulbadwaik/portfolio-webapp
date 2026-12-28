@@ -3,184 +3,1244 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>SDE-2 Study Guide Hub — All 5 Interactive Guides</title>
+  <title>Engineering Handbook — SDE-2 Study Guides · Vipul Badwaik</title>
+  <meta name="description" content="Five interactive engineering handbooks covering High-Level Design, Low-Level Design, Frontend System Design, Java/Spring Boot/DB, and JavaScript/React — 137 chapters and 109 animated diagrams.">
   <style>
     :root {
-      --bg: #f8fafc; --elev: #ffffff; --soft: #f1f5f9;
-      --text: #0f172a; --muted: #475569; --subtle: #64748b;
-      --border: #e2e8f0; --shadow: 0 10px 30px rgba(15,23,42,0.07);
+      --bg: #fafafa;
+      --bg-grid: rgba(15, 23, 42, 0.055);
+      --elev: #ffffff;
+      --elev-2: #f4f4f5;
+      --text: #09090b;
+      --muted: #52525b;
+      --subtle: #71717a;
+      --border: rgba(9, 9, 11, 0.09);
+      --border-strong: rgba(9, 9, 11, 0.16);
+      --accent: #6366f1;
+      --accent-soft: rgba(99, 102, 241, 0.10);
+      --pill-bg: rgba(9, 9, 11, 0.045);
+      --card-glow: rgba(99, 102, 241, 0.08);
+      --shadow-card: 0 1px 2px rgba(9,9,11,0.04), 0 8px 28px rgba(9,9,11,0.04);
+      --shadow-hover: 0 2px 4px rgba(9,9,11,0.05), 0 18px 42px rgba(9,9,11,0.08);
+      --glass: rgba(250, 250, 250, 0.80);
+      --ring-track: rgba(9, 9, 11, 0.09);
+      --mono: ui-monospace, SFMono-Regular, "JetBrains Mono", Menlo, Monaco, Consolas, monospace;
+      --sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
     }
+
     [data-theme="dark"] {
-      --bg: #0b1120; --elev: #111827; --soft: #1e293b;
-      --text: #f1f5f9; --muted: #cbd5e1; --subtle: #94a3b8;
-      --border: #1e293b; --shadow: 0 14px 36px rgba(0,0,0,0.45);
+      --bg: #09090b;
+      --bg-grid: rgba(255, 255, 255, 0.042);
+      --elev: #111115;
+      --elev-2: #18181d;
+      --text: #fafafa;
+      --muted: #a1a1aa;
+      --subtle: #71717a;
+      --border: rgba(255, 255, 255, 0.08);
+      --border-strong: rgba(255, 255, 255, 0.15);
+      --accent: #8f8bff;
+      --accent-soft: rgba(143, 139, 255, 0.13);
+      --pill-bg: rgba(255, 255, 255, 0.045);
+      --card-glow: rgba(143, 139, 255, 0.13);
+      --shadow-card: 0 1px 0 rgba(255,255,255,0.03) inset, 0 12px 32px rgba(0,0,0,0.38);
+      --shadow-hover: 0 1px 0 rgba(255,255,255,0.06) inset, 0 22px 48px rgba(0,0,0,0.58);
+      --glass: rgba(9, 9, 11, 0.78);
+      --ring-track: rgba(255, 255, 255, 0.10);
     }
-    * { box-sizing: border-box; }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
     body {
-      margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
-      background: var(--bg); color: var(--text); min-height: 100vh;
-      padding: 36px 20px 64px; -webkit-font-smoothing: antialiased;
+      margin: 0;
+      font-family: var(--sans);
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      overflow-x: hidden;
     }
-    .wrap { max-width: 1080px; margin: 0 auto; }
-    .top {
-      display: flex; align-items: center; justify-content: space-between; gap: 16px;
-      margin-bottom: 28px; flex-wrap: wrap;
+
+    /* Ambient Blueprint Backdrop */
+    .bg-mesh {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      background-image:
+        radial-gradient(65% 42% at 50% -6%, var(--accent-soft), transparent 72%),
+        radial-gradient(35% 32% at 88% 12%, rgba(56, 189, 248, 0.06), transparent 70%),
+        radial-gradient(var(--bg-grid) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 26px 26px;
+      mask-image: linear-gradient(to bottom, #000 0%, #000 62%, transparent 100%);
+      -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 62%, transparent 100%);
     }
-    .brand { display: flex; align-items: center; gap: 12px; font-weight: 800; font-size: 16px; }
-    .brand-icon {
-      width: 36px; height: 36px; border-radius: 10px;
-      background: linear-gradient(135deg, #2563eb, #7c3aed, #059669);
-      color: #fff; display: grid; place-items: center; font-size: 14px; font-weight: 800;
+
+    /* Sticky Glass Topbar */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      background: var(--glass);
+      border-bottom: 1px solid var(--border);
     }
-    .theme-btn {
-      padding: 8px 14px; border-radius: 9px; border: 1px solid var(--border);
-      background: var(--elev); color: var(--text); font-weight: 600; cursor: pointer; font-size: 13px;
-      text-decoration: none; display: inline-flex; align-items: center; gap: 6px;
+    .topbar-inner {
+      max-width: 1160px;
+      margin: 0 auto;
+      height: 60px;
+      padding: 0 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
     }
-    .theme-btn:hover { border-color: var(--subtle); }
-    .top-actions { display: flex; align-items: center; gap: 8px; }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 11px;
+      color: var(--text);
+      text-decoration: none;
+      font-weight: 700;
+      font-size: 14.5px;
+      letter-spacing: -0.015em;
+      white-space: nowrap;
+    }
+    .brand-mark {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      display: grid;
+      place-items: center;
+      background: linear-gradient(135deg, #6366f1, #8f8bff 55%, #38bdf8);
+      color: #fff;
+      box-shadow: 0 0 0 1px rgba(255,255,255,0.18) inset, 0 4px 12px rgba(99,102,241,0.32);
+    }
+    .brand-sep { color: var(--subtle); font-weight: 400; }
+    .brand-sub { color: var(--muted); font-weight: 500; }
+
+    .nav-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .search-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      height: 34px;
+      padding: 0 10px 0 12px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--elev);
+      color: var(--muted);
+      font-size: 13px;
+      font-family: inherit;
+      cursor: pointer;
+      min-width: 220px;
+      transition: border-color 150ms ease, color 150ms ease, background 150ms ease;
+    }
+    .search-pill:hover { border-color: var(--border-strong); color: var(--text); }
+    .search-pill kbd {
+      margin-left: auto;
+      font-family: var(--mono);
+      font-size: 10.5px;
+      padding: 2px 6px;
+      border-radius: 5px;
+      border: 1px solid var(--border);
+      background: var(--elev-2);
+      color: var(--subtle);
+    }
+    .nav-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 34px;
+      padding: 0 12px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--elev);
+      color: var(--text);
+      font-size: 12.8px;
+      font-weight: 550;
+      font-family: inherit;
+      text-decoration: none;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: border-color 150ms ease, background 150ms ease;
+    }
+    .nav-btn:hover { border-color: var(--border-strong); background: var(--elev-2); }
+    .nav-btn.icon-only { width: 34px; padding: 0; justify-content: center; }
+
+    /* Container */
+    .wrap {
+      position: relative;
+      z-index: 1;
+      max-width: 1160px;
+      margin: 0 auto;
+      padding: 46px 24px 72px;
+    }
+
+    /* Editorial Hero */
     .hero {
-      padding: 34px 32px; border-radius: 20px;
-      background: linear-gradient(135deg, rgba(37,99,235,0.09), rgba(124,58,237,0.08) 50%, rgba(5,150,105,0.08));
-      border: 1px solid var(--border); margin-bottom: 28px; box-shadow: var(--shadow);
+      display: grid;
+      grid-template-columns: minmax(0, 1.45fr) minmax(270px, 0.72fr);
+      gap: 32px;
+      align-items: center;
+      margin-bottom: 40px;
     }
-    .hero h1 { font-size: clamp(1.85rem, 3.4vw, 2.6rem); margin: 0 0 10px; letter-spacing: -0.03em; }
-    .hero p { margin: 0 0 22px; color: var(--muted); font-size: 16px; max-width: 68ch; line-height: 1.6; }
-    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
-    .stat {
-      background: var(--elev); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px;
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 12px;
+      border-radius: 99px;
+      border: 1px solid var(--border);
+      background: var(--elev);
+      font-family: var(--mono);
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 18px;
     }
-    .stat-v { font-size: 1.6rem; font-weight: 800; letter-spacing: -0.02em; }
-    .stat-l { font-size: 12.5px; color: var(--subtle); margin-top: 2px; }
-    .grid {
-      display: grid; grid-template-columns: repeat(auto-fit, minmax(310px, 1fr)); gap: 18px;
+    .pulse-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #10b981;
+      box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.55);
+      animation: livePulse 2.4s ease-out infinite;
+    }
+    @keyframes livePulse {
+      0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.55); }
+      70% { box-shadow: 0 0 0 8px rgba(16, 185, 129, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+    }
+    .hero h1 {
+      margin: 0 0 14px;
+      font-size: clamp(2.15rem, 4.3vw, 3.25rem);
+      line-height: 1.07;
+      letter-spacing: -0.04em;
+      font-weight: 800;
+    }
+    .hero h1 .grad {
+      background: linear-gradient(120deg, var(--accent) 0%, #c4c2ff 50%, #38bdf8 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+    [data-theme="light"] .hero h1 .grad {
+      background: linear-gradient(120deg, #4f46e5 0%, #7c3aed 55%, #0284c7 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+    .hero-sub {
+      margin: 0 0 24px;
+      font-size: 15.8px;
+      line-height: 1.62;
+      color: var(--muted);
+      max-width: 58ch;
+    }
+    .hero-cta-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+    .btn-primary {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      height: 42px;
+      padding: 0 18px;
+      border-radius: 10px;
+      border: 0;
+      background: var(--text);
+      color: var(--bg);
+      font-size: 13.8px;
+      font-weight: 650;
+      font-family: inherit;
+      text-decoration: none;
+      cursor: pointer;
+      transition: transform 140ms ease, opacity 140ms ease;
+    }
+    .btn-primary:hover { transform: translateY(-1px); opacity: 0.92; }
+    .btn-ghost {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      height: 42px;
+      padding: 0 16px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--elev);
+      color: var(--text);
+      font-size: 13.8px;
+      font-weight: 600;
+      font-family: inherit;
+      text-decoration: none;
+      cursor: pointer;
+      transition: border-color 140ms ease, background 140ms ease;
+    }
+    .btn-ghost:hover { border-color: var(--border-strong); background: var(--elev-2); }
+
+    /* Hero Progress Card */
+    .summary-panel {
+      background: var(--elev);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 22px;
+      box-shadow: var(--shadow-card);
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+    .ring-row {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+    .ring-wrap {
+      position: relative;
+      width: 72px;
+      height: 72px;
+      flex-shrink: 0;
+    }
+    .ring-wrap svg { transform: rotate(-90deg); width: 72px; height: 72px; }
+    .ring-label {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      font-family: var(--mono);
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text);
+    }
+    .ring-meta-title { font-size: 13px; color: var(--subtle); font-weight: 500; margin-bottom: 2px; }
+    .ring-meta-val { font-size: 17px; font-weight: 750; letter-spacing: -0.02em; }
+    .ring-meta-sub { font-size: 12.2px; color: var(--muted); margin-top: 2px; }
+    .metrics-strip {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 1px;
+      background: var(--border);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      overflow: hidden;
+    }
+    .metric-cell {
+      background: var(--elev);
+      padding: 11px 10px;
+      text-align: center;
+    }
+    .metric-v {
+      font-family: var(--mono);
+      font-size: 15.5px;
+      font-weight: 750;
+      color: var(--text);
+    }
+    .metric-l {
+      font-size: 11px;
+      color: var(--subtle);
+      margin-top: 1px;
+    }
+
+    /* Filter Bar */
+    .toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      flex-wrap: wrap;
+      margin-bottom: 18px;
+    }
+    .tabs {
+      display: inline-flex;
+      gap: 4px;
+      padding: 4px;
+      border-radius: 11px;
+      border: 1px solid var(--border);
+      background: var(--elev);
+    }
+    .tab {
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      font-family: inherit;
+      font-size: 12.8px;
+      font-weight: 600;
+      padding: 6px 13px;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: all 140ms ease;
+    }
+    .tab:hover { color: var(--text); }
+    .tab.active {
+      background: var(--elev-2);
+      color: var(--text);
+      box-shadow: 0 1px 2px rgba(0,0,0,0.08);
+    }
+    .tab-count {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--subtle);
+      margin-left: 4px;
+    }
+    .toolbar-note {
+      font-family: var(--mono);
+      font-size: 11.5px;
+      color: var(--subtle);
+    }
+
+    /* Editorial Bento Grid (Row 1: 7+5, Row 2: 4+4+4 — ZERO orphan slot!) */
+    .bento {
+      display: grid;
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      gap: 16px;
     }
     .card {
-      display: flex; flex-direction: column; gap: 12px;
-      background: var(--elev); border: 1px solid var(--border); border-radius: 16px;
-      padding: 22px; text-decoration: none; color: inherit;
-      box-shadow: var(--shadow); transition: transform 160ms ease, border-color 160ms ease;
+      --mx: 50%;
+      --my: 0%;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      background: var(--elev);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 24px;
+      text-decoration: none;
+      color: inherit;
+      overflow: hidden;
+      box-shadow: var(--shadow-card);
+      transition: transform 200ms cubic-bezier(.22,.61,.36,1), border-color 180ms ease, box-shadow 200ms ease, opacity 180ms ease;
+      grid-column: span 4;
     }
-    .card:hover { transform: translateY(-3px); border-color: var(--c1); }
-    .card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-    .badge {
-      padding: 6px 12px; border-radius: 9px; color: #fff; font-weight: 800; font-size: 12px;
-      letter-spacing: 0.04em; background: linear-gradient(135deg, var(--c1), var(--c2));
+    .card.span-7 { grid-column: span 7; }
+    .card.span-5 { grid-column: span 5; }
+    .card.is-hidden { display: none; }
+    .card::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0;
+      background: radial-gradient(360px circle at var(--mx) var(--my), var(--glow, var(--card-glow)), transparent 70%);
+      transition: opacity 220ms ease;
     }
-    .open { font-size: 13px; font-weight: 650; color: var(--c1); }
-    .card h2 { margin: 0; font-size: 1.24rem; letter-spacing: -0.015em; }
-    .card p { margin: 0; font-size: 14px; color: var(--muted); line-height: 1.55; }
-    .meta { display: flex; flex-wrap: wrap; gap: 10px; font-size: 12.5px; color: var(--subtle); margin-top: auto; padding-top: 6px; }
-    .prog-wrap { margin-top: 4px; }
-    .prog-top { display: flex; justify-content: space-between; font-size: 11.8px; color: var(--subtle); margin-bottom: 5px; font-weight: 600; }
-    .track { height: 7px; border-radius: 99px; background: var(--soft); overflow: hidden; border: 1px solid var(--border); }
-    .fill { height: 100%; width: 0%; border-radius: 99px; background: linear-gradient(90deg, var(--c1), var(--c2)); transition: width 300ms ease; }
-    footer { margin-top: 34px; text-align: center; font-size: 13px; color: var(--subtle); }
+    .card:hover {
+      transform: translateY(-3px);
+      border-color: var(--border-strong);
+      box-shadow: var(--shadow-hover);
+    }
+    .card:hover::before { opacity: 1; }
+    .card > * { position: relative; z-index: 1; }
+
+    /* Top accent hairline */
+    .card::after {
+      content: "";
+      position: absolute;
+      top: 0; left: 24px; right: 24px;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, var(--c1), transparent);
+      opacity: 0.45;
+    }
+
+    .card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .track-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--c1);
+      padding: 4px 10px;
+      border-radius: 7px;
+      background: color-mix(in srgb, var(--c1) 12%, transparent);
+      border: 1px solid color-mix(in srgb, var(--c1) 24%, transparent);
+    }
+    .track-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--c1); }
+    .card-idx {
+      font-family: var(--mono);
+      font-size: 11.5px;
+      color: var(--subtle);
+    }
+
+    .card-title {
+      margin: 0 0 8px;
+      font-size: 1.28rem;
+      font-weight: 750;
+      letter-spacing: -0.025em;
+      line-height: 1.24;
+    }
+    .card.span-7 .card-title { font-size: 1.48rem; }
+    .card-desc {
+      margin: 0 0 16px;
+      font-size: 13.8px;
+      line-height: 1.56;
+      color: var(--muted);
+    }
+
+    /* Animated Blueprint Preview inside cards */
+    .preview-box {
+      margin-bottom: 16px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: color-mix(in srgb, var(--bg) 65%, var(--elev));
+      background-image: radial-gradient(var(--bg-grid) 1px, transparent 1px);
+      background-size: 14px 14px;
+      padding: 12px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 76px;
+      overflow: hidden;
+    }
+    .preview-box svg { width: 100%; height: auto; max-height: 82px; display: block; }
+    .pv-line { stroke: var(--border-strong); stroke-width: 1.6; fill: none; }
+    .pv-flow {
+      stroke: var(--c1);
+      stroke-width: 1.8;
+      stroke-dasharray: 5 9;
+      stroke-linecap: round;
+      fill: none;
+      animation: pvDash 2.2s linear infinite;
+    }
+    @keyframes pvDash {
+      from { stroke-dashoffset: 28; }
+      to { stroke-dashoffset: 0; }
+    }
+    .pv-node { fill: var(--elev); stroke: var(--border-strong); stroke-width: 1.4; }
+    .pv-node-hi { fill: color-mix(in srgb, var(--c1) 14%, var(--elev)); stroke: var(--c1); stroke-width: 1.5; }
+    .pv-txt { fill: var(--muted); font-family: var(--mono); font-size: 8.8px; font-weight: 600; text-anchor: middle; dominant-baseline: central; }
+    .pv-txt-hi { fill: var(--text); font-family: var(--mono); font-size: 9px; font-weight: 700; text-anchor: middle; dominant-baseline: central; }
+
+    .topics {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 18px;
+    }
+    .topic-tag {
+      font-size: 11.4px;
+      font-weight: 500;
+      color: var(--muted);
+      padding: 3px 9px;
+      border-radius: 6px;
+      background: var(--pill-bg);
+      border: 1px solid var(--border);
+    }
+
+    .card-foot {
+      margin-top: auto;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .card-stats {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12.2px;
+      color: var(--subtle);
+    }
+    .card-stats-left {
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+      font-family: var(--mono);
+      font-size: 11.5px;
+    }
+    .card-stats-left span { display: inline-flex; align-items: center; gap: 4px; }
+    .card-cta {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 12.6px;
+      font-weight: 650;
+      color: var(--text);
+      transition: color 150ms ease, transform 150ms ease;
+    }
+    .card:hover .card-cta { color: var(--c1); transform: translateX(3px); }
+    .prog-track {
+      height: 5px;
+      border-radius: 99px;
+      background: var(--ring-track);
+      overflow: hidden;
+    }
+    .prog-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 99px;
+      background: linear-gradient(90deg, var(--c1), var(--c2));
+      transition: width 360ms ease;
+    }
+
+    /* Feature Strip */
+    .features {
+      margin-top: 28px;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+    }
+    .feat {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      padding: 16px 18px;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      background: var(--elev);
+    }
+    .feat-ico {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+    .feat h3 { margin: 0 0 3px; font-size: 13.4px; font-weight: 680; }
+    .feat p { margin: 0; font-size: 12.6px; line-height: 1.5; color: var(--muted); }
+
+    /* Footer */
+    footer {
+      margin-top: 38px;
+      padding-top: 22px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 12.6px;
+      color: var(--subtle);
+    }
+    footer a { color: var(--muted); text-decoration: none; }
+    footer a:hover { color: var(--text); }
+
+    /* Global Command Search Modal (⌘K) */
+    .cmd-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 120;
+      display: none;
+      align-items: flex-start;
+      justify-content: center;
+      padding: 10vh 16px 24px;
+      background: rgba(0, 0, 0, 0.56);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+    }
+    .cmd-backdrop.open { display: flex; }
+    .cmd-panel {
+      width: min(650px, 100%);
+      max-height: 76vh;
+      display: flex;
+      flex-direction: column;
+      background: var(--elev);
+      border: 1px solid var(--border-strong);
+      border-radius: 16px;
+      box-shadow: 0 28px 70px rgba(0, 0, 0, 0.55);
+      overflow: hidden;
+    }
+    .cmd-head {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--border);
+    }
+    .cmd-input {
+      flex: 1;
+      border: 0;
+      outline: 0;
+      background: transparent;
+      color: var(--text);
+      font-size: 15px;
+      font-family: inherit;
+    }
+    .cmd-input::placeholder { color: var(--subtle); }
+    .cmd-list { overflow-y: auto; padding: 8px; }
+    .cmd-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      text-decoration: none;
+      color: var(--text);
+      transition: background 100ms ease;
+    }
+    .cmd-item:hover, .cmd-item.active { background: var(--elev-2); }
+    .cmd-item-main { min-width: 0; }
+    .cmd-item-title { font-size: 13.8px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .cmd-item-sub { font-size: 12px; color: var(--subtle); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px; }
+    .cmd-item mark { background: rgba(143, 139, 255, 0.28); color: inherit; border-radius: 3px; padding: 0 2px; }
+    .cmd-badge {
+      font-family: var(--mono);
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 6px;
+      flex-shrink: 0;
+      color: var(--bc);
+      background: color-mix(in srgb, var(--bc) 12%, transparent);
+    }
+    .cmd-empty { padding: 30px 16px; text-align: center; font-size: 13.5px; color: var(--subtle); }
+
+    /* Responsive */
+    @media (max-width: 980px) {
+      .hero { grid-template-columns: 1fr; }
+      .card.span-7, .card.span-5, .card { grid-column: span 6; }
+      .card.span-7 { grid-column: span 12; }
+      .features { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 680px) {
+      .topbar-inner { padding: 0 16px; }
+      .brand-sep, .brand-sub { display: none; }
+      .search-pill { min-width: 0; width: 34px; padding: 0; justify-content: center; }
+      .search-pill span, .search-pill kbd { display: none; }
+      .wrap { padding: 28px 16px 56px; }
+      .card.span-7, .card.span-5, .card { grid-column: span 12; }
+      .tabs { width: 100%; overflow-x: auto; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .pv-flow, .pulse-dot { animation: none; }
+    }
   </style>
   <script>
     (function(){
-      var t = localStorage.getItem('hub-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      var t = localStorage.getItem('hub-theme') || 'dark';
       document.documentElement.setAttribute('data-theme', t);
     })();
   </script>
 </head>
 <body>
-  <div class="wrap">
-    <div class="top">
-      <div class="brand">
-        <span class="brand-icon">S2</span>
-        <span>SDE-2 Study Guide Hub</span>
-      </div>
-      <div class="top-actions">
-        <a class="theme-btn" href="/">← Portfolio</a>
-        <button class="theme-btn" id="theme-btn" type="button">🌙 Dark</button>
+  <div class="bg-mesh" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="index.html">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
+        </span>
+        <span>Vipul Badwaik</span>
+        <span class="brand-sep">/</span>
+        <span class="brand-sub">Engineering Handbook</span>
+      </a>
+
+      <div class="nav-actions">
+        <button class="search-pill js-open-cmd" type="button" aria-label="Search all 139 chapters">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <span>Search all guides…</span>
+          <kbd>⌘K</kbd>
+        </button>
+        <a class="nav-btn" href="/">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+          <span>Portfolio</span>
+        </a>
+        <button class="nav-btn icon-only" id="theme-btn" type="button" aria-label="Toggle color theme" title="Toggle theme"></button>
       </div>
     </div>
+  </header>
 
+  <main class="wrap">
+    <!-- Hero -->
     <section class="hero">
-      <h1>All 5 Interactive Study Guides</h1>
-      <p>Your complete offline SDE-2 interview prep library—every markdown guide converted into connected chapter pages with animated SVG diagrams, interactive decision pickers, syntax-highlighted code, dark mode, search, and per-guide progress tracking.</p>
-      <div class="stats">
-        <div class="stat"><div class="stat-v">5</div><div class="stat-l">Interactive Guides</div></div>
-        <div class="stat"><div class="stat-v">137</div><div class="stat-l">Chapter Pages</div></div>
-        <div class="stat"><div class="stat-v">109</div><div class="stat-l">Animated Diagrams</div></div>
-        <div class="stat"><div class="stat-v" id="overall-pct">0%</div><div class="stat-l">Overall Progress (<span id="overall-cnt">0/137</span>)</div></div>
+      <div>
+        <div class="eyebrow">
+          <span class="pulse-dot" aria-hidden="true"></span>
+          <span>SDE-2 Interview Library · 5 Volumes</span>
+        </div>
+        <h1>System Design &amp;<br><span class="grad">Engineering Notes</span></h1>
+        <p class="hero-sub">
+          Five interactive handbooks built for deep revision—pairing production architecture notes with animated vector diagrams, step-by-step walkthroughs, syntax-highlighted code, and saved progress.
+        </p>
+        <div class="hero-cta-row">
+          <a class="btn-primary" id="continue-btn" href="hld-guide/index.html">
+            <span id="continue-label">Start with HLD</span>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+          </a>
+          <button class="btn-ghost js-open-cmd" type="button">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <span>Quick Search</span>
+          </button>
+        </div>
+      </div>
+
+      <aside class="summary-panel" aria-label="Library overview">
+        <div class="ring-row">
+          <div class="ring-wrap">
+            <svg viewBox="0 0 72 72">
+              <circle cx="36" cy="36" r="30" fill="none" stroke="var(--ring-track)" stroke-width="6"/>
+              <circle id="ring-arc" cx="36" cy="36" r="30" fill="none" stroke="var(--accent)" stroke-width="6" stroke-linecap="round" stroke-dasharray="188.5" stroke-dashoffset="188.5" style="transition:stroke-dashoffset 600ms cubic-bezier(.22,.61,.36,1)"/>
+            </svg>
+            <div class="ring-label" id="overall-pct">0%</div>
+          </div>
+          <div>
+            <div class="ring-meta-title">Overall Completion</div>
+            <div class="ring-meta-val" id="overall-cnt">0 of 139</div>
+            <div class="ring-meta-sub" id="overall-sub">Saved locally in your browser</div>
+          </div>
+        </div>
+        <div class="metrics-strip">
+          <div class="metric-cell"><div class="metric-v">139</div><div class="metric-l">Chapters</div></div>
+          <div class="metric-cell"><div class="metric-v">130</div><div class="metric-l">Diagrams</div></div>
+          <div class="metric-cell"><div class="metric-v">180k</div><div class="metric-l">Words</div></div>
+        </div>
+      </aside>
+    </section>
+
+    <!-- Filter Bar -->
+    <div class="toolbar">
+      <div class="tabs" role="tablist" aria-label="Filter guides by track">
+        <button class="tab active" type="button" data-filter="all">All Tracks<span class="tab-count">5</span></button>
+        <button class="tab" type="button" data-filter="architecture">Architecture<span class="tab-count">3</span></button>
+        <button class="tab" type="button" data-filter="backend">Backend<span class="tab-count">3</span></button>
+        <button class="tab" type="button" data-filter="frontend">Frontend<span class="tab-count">2</span></button>
+      </div>
+      <span class="toolbar-note">Press ⌘K anywhere to jump to a chapter</span>
+    </div>
+
+    <!-- Bento Grid: 2 Featured (7+5) + 3 Equal (4+4+4) = ZERO orphan slot -->
+    <section class="bento" id="guide-grid">
+      <!-- 01 HLD (Featured 7 cols) -->
+      <a class="card span-7" href="hld-guide/index.html"
+         style="--c1:#3b82f6;--c2:#22d3ee;--glow:rgba(59,130,246,0.14)"
+         data-key="hld-guide-done-v1" data-total="32" data-name="High-Level Design" data-cats="architecture backend">
+        <div class="card-top">
+          <span class="track-chip"><span class="track-dot"></span>HLD · Distributed</span>
+          <span class="card-idx">VOL 01</span>
+        </div>
+        <h2 class="card-title">High-Level Design</h2>
+        <p class="card-desc">Scalable distributed systems from scratch—caching, sharding, Kafka, CDNs, auth, and end-to-end designs for Payments, Notifications, Rate Limiters, RAG, and LLM serving.</p>
+        <div class="preview-box" aria-hidden="true">
+          <svg viewBox="0 0 460 72">
+            <path class="pv-line" d="M 64 36 L 136 36 M 204 36 L 274 20 M 204 36 L 274 52 M 342 20 L 396 36 M 342 52 L 396 36"/>
+            <path class="pv-flow" d="M 64 36 L 136 36 M 204 36 L 274 20 M 204 36 L 274 52 M 342 20 L 396 36 M 342 52 L 396 36"/>
+            <rect class="pv-node" x="10" y="21" width="56" height="30" rx="7"/><text class="pv-txt" x="38" y="36">CLIENT</text>
+            <rect class="pv-node-hi" x="136" y="21" width="70" height="30" rx="7"/><text class="pv-txt-hi" x="171" y="36">GATEWAY</text>
+            <rect class="pv-node" x="274" y="6" width="68" height="26" rx="6"/><text class="pv-txt" x="308" y="19">REDIS</text>
+            <rect class="pv-node" x="274" y="40" width="68" height="26" rx="6"/><text class="pv-txt" x="308" y="53">KAFKA</text>
+            <rect class="pv-node-hi" x="394" y="21" width="56" height="30" rx="7"/><text class="pv-txt-hi" x="422" y="36">DB</text>
+          </svg>
+        </div>
+        <div class="topics">
+          <span class="topic-tag">Sharding</span>
+          <span class="topic-tag">Kafka</span>
+          <span class="topic-tag">Redis</span>
+          <span class="topic-tag">Payments</span>
+          <span class="topic-tag">RAG &amp; LLM</span>
+          <span class="topic-tag">DB Picker</span>
+        </div>
+        <div class="card-foot">
+          <div class="card-stats">
+            <span class="card-stats-left">
+              <span>32 ch</span>
+              <span>66 diagrams</span>
+              <span class="p-txt">0/32</span>
+            </span>
+            <span class="card-cta">Open guide →</span>
+          </div>
+          <div class="prog-track"><div class="prog-fill"></div></div>
+        </div>
+      </a>
+
+      <!-- 02 LLD (Featured 5 cols) -->
+      <a class="card span-5" href="lld-guide/index.html"
+         style="--c1:#10b981;--c2:#06b6d4;--glow:rgba(16,185,129,0.13)"
+         data-key="lld-guide-done-v1" data-total="16" data-name="Low-Level Design" data-cats="architecture backend">
+        <div class="card-top">
+          <span class="track-chip"><span class="track-dot"></span>LLD · OOP</span>
+          <span class="card-idx">VOL 02</span>
+        </div>
+        <h2 class="card-title">Low-Level Design</h2>
+        <p class="card-desc">SOLID, concurrency, 103 Java implementations, interactive pattern chooser, and visual diagrams for all 20 worked machine-coding problems.</p>
+        <div class="preview-box" aria-hidden="true">
+          <svg viewBox="0 0 320 72">
+            <path class="pv-line" d="M 88 36 L 130 36 M 196 36 L 238 36"/>
+            <path class="pv-flow" d="M 88 36 L 130 36 M 196 36 L 238 36"/>
+            <rect class="pv-node" x="12" y="18" width="76" height="36" rx="18"/><text class="pv-txt" x="50" y="36">IDLE</text>
+            <rect class="pv-node-hi" x="130" y="18" width="66" height="36" rx="18"/><text class="pv-txt-hi" x="163" y="36">ACTIVE</text>
+            <rect class="pv-node" x="238" y="18" width="70" height="36" rx="18"/><text class="pv-txt" x="273" y="36">SETTLED</text>
+          </svg>
+        </div>
+        <div class="topics">
+          <span class="topic-tag">Patterns</span>
+          <span class="topic-tag">Parking Lot</span>
+          <span class="topic-tag">LRU / LFU</span>
+          <span class="topic-tag">ATM State</span>
+        </div>
+        <div class="card-foot">
+          <div class="card-stats">
+            <span class="card-stats-left">
+              <span>16 ch</span>
+              <span>33 diagrams</span>
+              <span class="p-txt">0/16</span>
+            </span>
+            <span class="card-cta">Open guide →</span>
+          </div>
+          <div class="prog-track"><div class="prog-fill"></div></div>
+        </div>
+      </a>
+
+      <!-- 03 Frontend SD (4 cols) -->
+      <a class="card" href="fe-sd-guide/index.html"
+         style="--c1:#a855f7;--c2:#ec4899;--glow:rgba(168,85,247,0.13)"
+         data-key="fe-sd-guide-done-v1" data-total="29" data-name="Frontend System Design" data-cats="architecture frontend">
+        <div class="card-top">
+          <span class="track-chip"><span class="track-dot"></span>FE SD</span>
+          <span class="card-idx">VOL 03</span>
+        </div>
+        <h2 class="card-title">Frontend System Design</h2>
+        <p class="card-desc">Critical rendering path, CSR/SSR/RSC picker, offline-first sync, component deep dives, and full web app architectures.</p>
+        <div class="preview-box" aria-hidden="true">
+          <svg viewBox="0 0 280 68">
+            <path class="pv-line" d="M 64 34 L 98 34 M 156 34 L 190 34"/>
+            <path class="pv-flow" d="M 64 34 L 98 34 M 156 34 L 190 34"/>
+            <rect class="pv-node" x="8" y="20" width="56" height="28" rx="6"/><text class="pv-txt" x="36" y="34">DOM</text>
+            <rect class="pv-node-hi" x="98" y="20" width="58" height="28" rx="6"/><text class="pv-txt-hi" x="127" y="34">LAYOUT</text>
+            <rect class="pv-node" x="190" y="20" width="80" height="28" rx="6"/><text class="pv-txt" x="230" y="34">COMPOSITE</text>
+          </svg>
+        </div>
+        <div class="topics">
+          <span class="topic-tag">SSR / RSC</span>
+          <span class="topic-tag">Virtualization</span>
+          <span class="topic-tag">Security</span>
+        </div>
+        <div class="card-foot">
+          <div class="card-stats">
+            <span class="card-stats-left">
+              <span>29 ch</span>
+              <span>16 diagrams</span>
+              <span class="p-txt">0/29</span>
+            </span>
+            <span class="card-cta">Open →</span>
+          </div>
+          <div class="prog-track"><div class="prog-fill"></div></div>
+        </div>
+      </a>
+
+      <!-- 04 Java / Spring / DB (4 cols) -->
+      <a class="card" href="java-spring-db-guide/index.html"
+         style="--c1:#f59e0b;--c2:#ef4444;--glow:rgba(245,158,11,0.13)"
+         data-key="java-guide-done-v1" data-total="31" data-name="Java, Spring Boot & DB" data-cats="backend">
+        <div class="card-top">
+          <span class="track-chip"><span class="track-dot"></span>JVM · SQL</span>
+          <span class="card-idx">VOL 04</span>
+        </div>
+        <h2 class="card-title">Java, Spring Boot &amp; DB</h2>
+        <p class="card-desc">Beginner track through JVM internals, Spring Bean/MVC/Security lifecycles, JPA, MVCC, indexing, and SQL execution order.</p>
+        <div class="preview-box" aria-hidden="true">
+          <svg viewBox="0 0 280 68">
+            <path class="pv-line" d="M 68 34 L 100 34 M 166 34 L 198 34"/>
+            <path class="pv-flow" d="M 68 34 L 100 34 M 166 34 L 198 34"/>
+            <rect class="pv-node" x="8" y="20" width="60" height="28" rx="6"/><text class="pv-txt" x="38" y="34">MVC</text>
+            <rect class="pv-node-hi" x="100" y="20" width="66" height="28" rx="6"/><text class="pv-txt-hi" x="133" y="34">SPRING</text>
+            <rect class="pv-node" x="198" y="20" width="74" height="28" rx="6"/><text class="pv-txt" x="235" y="34">POSTGRES</text>
+          </svg>
+        </div>
+        <div class="topics">
+          <span class="topic-tag">JVM &amp; GC</span>
+          <span class="topic-tag">Spring Boot</span>
+          <span class="topic-tag">MVCC</span>
+        </div>
+        <div class="card-foot">
+          <div class="card-stats">
+            <span class="card-stats-left">
+              <span>31 ch</span>
+              <span>9 diagrams</span>
+              <span class="p-txt">0/31</span>
+            </span>
+            <span class="card-cta">Open →</span>
+          </div>
+          <div class="prog-track"><div class="prog-fill"></div></div>
+        </div>
+      </a>
+
+      <!-- 05 JS & React (4 cols) -->
+      <a class="card" href="js-react-guide/index.html"
+         style="--c1:#0ea5e9;--c2:#6366f1;--glow:rgba(14,165,233,0.13)"
+         data-key="js-guide-done-v1" data-total="31" data-name="JavaScript & React" data-cats="frontend">
+        <div class="card-top">
+          <span class="track-chip"><span class="track-dot"></span>JS · React</span>
+          <span class="card-idx">VOL 05</span>
+        </div>
+        <h2 class="card-title">JavaScript &amp; React</h2>
+        <p class="card-desc">Event Loop, Promises, 183 JS/JSX/TS snippets, polyfills, output puzzles, Hooks lifecycles, and interactive state picker.</p>
+        <div class="preview-box" aria-hidden="true">
+          <svg viewBox="0 0 280 68">
+            <rect class="pv-node" x="48" y="10" width="78" height="20" rx="5"/><text class="pv-txt" x="87" y="20">STACK</text>
+            <rect class="pv-node-hi" x="154" y="10" width="78" height="20" rx="5"/><text class="pv-txt-hi" x="193" y="20">MICRO</text>
+            <rect class="pv-node" x="154" y="38" width="78" height="20" rx="5"/><text class="pv-txt" x="193" y="48">RENDER</text>
+            <rect class="pv-node" x="48" y="38" width="78" height="20" rx="5"/><text class="pv-txt" x="87" y="48">MACRO</text>
+            <path class="pv-flow" d="M 126 20 L 154 20 M 193 30 L 193 38 M 154 48 L 126 48 M 87 38 L 87 30"/>
+          </svg>
+        </div>
+        <div class="topics">
+          <span class="topic-tag">Event Loop</span>
+          <span class="topic-tag">Polyfills</span>
+          <span class="topic-tag">Hooks</span>
+        </div>
+        <div class="card-foot">
+          <div class="card-stats">
+            <span class="card-stats-left">
+              <span>31 ch</span>
+              <span>6 diagrams</span>
+              <span class="p-txt">0/31</span>
+            </span>
+            <span class="card-cta">Open →</span>
+          </div>
+          <div class="prog-track"><div class="prog-fill"></div></div>
+        </div>
+      </a>
+    </section>
+
+    <!-- Quiet capability strip -->
+    <section class="features" aria-label="Included features">
+      <div class="feat">
+        <div class="feat-ico">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+        </div>
+        <div>
+          <h3>Animated Diagrams &amp; Walkthroughs</h3>
+          <p>Step-by-step playback, hover path tracing, fullscreen zoom, and original ASCII toggles on every vector diagram.</p>
+        </div>
+      </div>
+      <div class="feat">
+        <div class="feat-ico">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+        </div>
+        <div>
+          <h3>Instant Offline-First Search</h3>
+          <p>Press ⌘K or / to jump directly to any chapter, heading, or architecture diagram across all 139 pages.</p>
+        </div>
+      </div>
+      <div class="feat">
+        <div class="feat-ico">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+        </div>
+        <div>
+          <h3>Synced Study Progress</h3>
+          <p>Check off chapters and readiness checklists inside any guide—completion rolls up live to this dashboard.</p>
+        </div>
       </div>
     </section>
 
-    <main class="grid">
-      <a class="card" href="hld-guide/index.html" style="--c1:#2563eb;--c2:#06b6d4" data-key="hld-guide-done-v1" data-total="30">
-        <div class="card-head"><span class="badge">HLD</span><span class="open">Open →</span></div>
-        <h2>High-Level Design</h2>
-        <p>Distributed systems, caching, sharding, Kafka, CDN, auth, worked architectures (Payments, Notifications, Rate Limiter, RAG, LLM), and interactive DB/Queue pickers.</p>
-        <div class="meta"><span>📚 30 chapters</span><span>⚡ 51 diagrams</span></div>
-        <div class="prog-wrap"><div class="prog-top"><span>Progress</span><span class="p-txt">0/30</span></div><div class="track"><div class="fill"></div></div></div>
-      </a>
+    <footer>
+      <span>Curated by Vipul Badwaik · Zero external runtime dependencies</span>
+      <a href="/">vipulbadwaik.in</a>
+    </footer>
+  </main>
 
-      <a class="card" href="lld-guide/index.html" style="--c1:#059669;--c2:#0891b2" data-key="lld-guide-done-v1" data-total="16">
-        <div class="card-head"><span class="badge">LLD</span><span class="open">Open →</span></div>
-        <h2>Low-Level Design</h2>
-        <p>OOP, UML, SOLID, design patterns, concurrency, interactive pattern picker, 103 Java examples, and visual diagrams for all 20 worked LLD problems.</p>
-        <div class="meta"><span>📚 16 chapters</span><span>⚡ 27 diagrams</span></div>
-        <div class="prog-wrap"><div class="prog-top"><span>Progress</span><span class="p-txt">0/16</span></div><div class="track"><div class="fill"></div></div></div>
-      </a>
-
-      <a class="card" href="fe-sd-guide/index.html" style="--c1:#7c3aed;--c2:#db2777" data-key="fe-sd-guide-done-v1" data-total="29">
-        <div class="card-head"><span class="badge">FE SD</span><span class="open">Open →</span></div>
-        <h2>Frontend System Design</h2>
-        <p>Browser rendering, event loop, rendering strategy picker, offline-first, security, component deep dives (Autocomplete, Data Grid, Uploader), and full web app designs.</p>
-        <div class="meta"><span>📚 29 chapters</span><span>⚡ 16 diagrams</span></div>
-        <div class="prog-wrap"><div class="prog-top"><span>Progress</span><span class="p-txt">0/29</span></div><div class="track"><div class="fill"></div></div></div>
-      </a>
-
-      <a class="card" href="java-spring-db-guide/index.html" style="--c1:#d97706;--c2:#ea580c" data-key="java-guide-done-v1" data-total="31">
-        <div class="card-head"><span class="badge">JVM</span><span class="open">Open →</span></div>
-        <h2>Java, Spring Boot &amp; Database</h2>
-        <p>Full Part A beginner track plus JVM internals, Collections, Spring Bean/MVC/Security lifecycles, JPA, SQL logical execution, MVCC, indexing, and production debugging.</p>
-        <div class="meta"><span>📚 31 pages</span><span>⚡ 9 diagrams</span></div>
-        <div class="prog-wrap"><div class="prog-top"><span>Progress</span><span class="p-txt">0/31</span></div><div class="track"><div class="fill"></div></div></div>
-      </a>
-
-      <a class="card" href="js-react-guide/index.html" style="--c1:#0284c7;--c2:#4f46e5" data-key="js-guide-done-v1" data-total="31">
-        <div class="card-head"><span class="badge">JS + REACT</span><span class="open">Open →</span></div>
-        <h2>JavaScript &amp; React</h2>
-        <p>Closures, prototypes, Event Loop, Promise state machine, 183 JS/JSX/TS examples, polyfills, output puzzles, React rendering/hooks lifecycles, and interactive state picker.</p>
-        <div class="meta"><span>📚 31 chapters</span><span>⚡ 6 diagrams</span></div>
-        <div class="prog-wrap"><div class="prog-top"><span>Progress</span><span class="p-txt">0/31</span></div><div class="track"><div class="fill"></div></div></div>
-      </a>
-    </main>
-
-    <footer>Works 100% offline — zero external dependencies. Progress saves automatically in your browser.</footer>
+  <!-- Global Cross-Guide Search Modal -->
+  <div class="cmd-backdrop" id="cmd-modal" role="dialog" aria-modal="true" aria-label="Search all study guides">
+    <div class="cmd-panel">
+      <div class="cmd-head">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--subtle)"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <input class="cmd-input" id="cmd-input" type="text" placeholder="Search Kafka, LRU Cache, Event Loop, Spring Bean, SSR…">
+        <kbd style="font-family:var(--mono);font-size:10.5px;padding:2px 6px;border-radius:5px;border:1px solid var(--border);color:var(--subtle)">ESC</kbd>
+      </div>
+      <div class="cmd-list" id="cmd-list"></div>
+    </div>
   </div>
 
+  <!-- Reuse all 5 existing offline search indexes for real cross-library ⌘K search -->
+  <script src="hld-guide/assets/search-index.js"></script>
+  <script src="lld-guide/assets/search-index.js"></script>
+  <script src="fe-sd-guide/assets/search-index.js"></script>
+  <script src="java-spring-db-guide/assets/search-index.js"></script>
+  <script src="js-react-guide/assets/search-index.js"></script>
+
   <script>
-    (function(){
-      var btn = document.getElementById('theme-btn');
+    (function () {
+      'use strict';
+
+      // Theme toggle with crisp SVG icons
+      const SUN = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>';
+      const MOON = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
+      const themeBtn = document.getElementById('theme-btn');
       function syncTheme() {
-        var dark = document.documentElement.getAttribute('data-theme') === 'dark';
-        btn.textContent = dark ? '☀️ Light' : '🌙 Dark';
+        const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+        themeBtn.innerHTML = dark ? SUN : MOON;
+        themeBtn.title = dark ? 'Switch to light mode' : 'Switch to dark mode';
       }
       syncTheme();
-      btn.addEventListener('click', function(){
-        var next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+      themeBtn.addEventListener('click', () => {
+        const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
         localStorage.setItem('hub-theme', next);
         document.documentElement.setAttribute('data-theme', next);
         syncTheme();
       });
 
-      var doneAll = 0, totalAll = 0;
-      document.querySelectorAll('.card[data-key]').forEach(function(card){
-        var key = card.dataset.key;
-        var total = parseInt(card.dataset.total, 10) || 1;
-        var count = 0;
-        try { count = JSON.parse(localStorage.getItem(key) || '[]').length; } catch(e) {}
+      // Live progress rollup + ring + Continue CTA
+      let doneAll = 0, totalAll = 0, firstInProgress = null;
+      const cards = [...document.querySelectorAll('.card[data-key]')];
+      cards.forEach((card) => {
+        const key = card.dataset.key;
+        const total = parseInt(card.dataset.total, 10) || 1;
+        let count = 0;
+        try { count = JSON.parse(localStorage.getItem(key) || '[]').length; } catch {}
         count = Math.min(count, total);
-        doneAll += count; totalAll += total;
-        card.querySelector('.p-txt').textContent = count + '/' + total;
-        card.querySelector('.fill').style.width = Math.round((count / total) * 100) + '%';
+        doneAll += count;
+        totalAll += total;
+        card.querySelector('.p-txt').textContent = `${count}/${total}`;
+        card.querySelector('.prog-fill').style.width = `${Math.round((count / total) * 100)}%`;
+        if (!firstInProgress && count > 0 && count < total) firstInProgress = card;
       });
-      document.getElementById('overall-cnt').textContent = doneAll + '/' + totalAll;
-      document.getElementById('overall-pct').textContent = Math.round((doneAll / (totalAll || 1)) * 100) + '%';
+      const pct = Math.round((doneAll / (totalAll || 1)) * 100);
+      document.getElementById('overall-cnt').textContent = `${doneAll} of ${totalAll}`;
+      document.getElementById('overall-pct').textContent = `${pct}%`;
+      const arc = document.getElementById('ring-arc');
+      if (arc) arc.style.strokeDashoffset = String(188.5 * (1 - pct / 100));
+      if (firstInProgress) {
+        document.getElementById('continue-btn').href = firstInProgress.getAttribute('href');
+        document.getElementById('continue-label').textContent = `Resume ${firstInProgress.dataset.name}`;
+      } else if (doneAll > 0 && doneAll === totalAll) {
+        document.getElementById('overall-sub').textContent = 'All chapters complete — ready for interviews';
+      }
+
+      // Filter tabs (zero orphan slots for any filtered count)
+      const tabs = [...document.querySelectorAll('.tab[data-filter]')];
+      tabs.forEach((tab) => {
+        tab.addEventListener('click', () => {
+          tabs.forEach((t) => t.classList.remove('active'));
+          tab.classList.add('active');
+          const f = tab.dataset.filter;
+          const visible = cards.filter((card) => {
+            const cats = (card.dataset.cats || '').split(/\s+/);
+            const show = f === 'all' || cats.includes(f);
+            card.classList.toggle('is-hidden', !show);
+            return show;
+          });
+          visible.forEach((card) => {
+            if (f === 'all') card.style.gridColumn = '';
+            else if (visible.length === 3) card.style.gridColumn = 'span 4';
+            else if (visible.length === 2) card.style.gridColumn = 'span 6';
+            else card.style.gridColumn = 'span 12';
+          });
+        });
+      });
+
+      // Subtle radial cursor spotlight per card
+      cards.forEach((card) => {
+        card.addEventListener('mousemove', (e) => {
+          const r = card.getBoundingClientRect();
+          card.style.setProperty('--mx', `${e.clientX - r.left}px`);
+          card.style.setProperty('--my', `${e.clientY - r.top}px`);
+        });
+      });
+
+      // Cross-guide ⌘K search across all 5 search-index.js files
+      const SOURCES = [
+        { tag: 'HLD', dir: 'hld-guide', color: '#3b82f6', data: window.HLD_GUIDE_DATA },
+        { tag: 'LLD', dir: 'lld-guide', color: '#10b981', data: window.LLD_GUIDE_DATA },
+        { tag: 'FE SD', dir: 'fe-sd-guide', color: '#a855f7', data: window.FE_SD_GUIDE_DATA },
+        { tag: 'JVM', dir: 'java-spring-db-guide', color: '#f59e0b', data: window.JAVA_GUIDE_DATA },
+        { tag: 'JS', dir: 'js-react-guide', color: '#0ea5e9', data: window.JS_GUIDE_DATA },
+      ];
+
+      const modal = document.getElementById('cmd-modal');
+      const input = document.getElementById('cmd-input');
+      const listEl = document.getElementById('cmd-list');
+      let hits = [], sel = 0;
+
+      const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const hi = (t, q) => q ? esc(t).replace(new RegExp(`(${q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'ig'), '<mark>$1</mark>') : esc(t);
+
+      function renderHits(q) {
+        hits = []; sel = 0;
+        const ql = q.trim().toLowerCase();
+        SOURCES.forEach((src) => {
+          if (!src.data || !src.data.chapters) return;
+          src.data.chapters.forEach((ch) => {
+            const titleMatch = !ql || ch.title.toLowerCase().includes(ql) || ch.shortTitle.toLowerCase().includes(ql);
+            if (titleMatch) {
+              hits.push({
+                tag: src.tag, color: src.color,
+                title: `${ch.num}. ${ch.shortTitle}`,
+                sub: `${ch.group}${ch.diagrams ? ' · ' + ch.diagrams + ' diagrams' : ''}`,
+                href: `${src.dir}/chapters/${ch.file}`
+              });
+            }
+            if (ql) {
+              (ch.headings || []).forEach((hd) => {
+                if (hd.text.toLowerCase().includes(ql)) {
+                  hits.push({
+                    tag: src.tag, color: src.color,
+                    title: hd.text,
+                    sub: `${src.tag} Ch ${ch.num} · ${ch.shortTitle}`,
+                    href: `${src.dir}/chapters/${ch.file}#${hd.id}`
+                  });
+                }
+              });
+            }
+          });
+        });
+
+        const shown = hits.slice(0, 30);
+        if (!shown.length) {
+          listEl.innerHTML = `<div class="cmd-empty">No matches for "${esc(q)}" across the 5 guides.</div>`;
+          return;
+        }
+        listEl.innerHTML = shown.map((h, i) => `
+          <a class="cmd-item${i === 0 ? ' active' : ''}" href="${h.href}">
+            <div class="cmd-item-main">
+              <div class="cmd-item-title">${hi(h.title, ql)}</div>
+              <div class="cmd-item-sub">${hi(h.sub, ql)}</div>
+            </div>
+            <span class="cmd-badge" style="--bc:${h.color}">${h.tag}</span>
+          </a>
+        `).join('');
+      }
+
+      function syncSel() {
+        listEl.querySelectorAll('.cmd-item').forEach((n, i) => n.classList.toggle('active', i === sel));
+        const active = listEl.querySelector('.cmd-item.active');
+        if (active) active.scrollIntoView({ block: 'nearest' });
+      }
+      function openCmd() {
+        modal.classList.add('open');
+        input.value = '';
+        renderHits('');
+        setTimeout(() => input.focus(), 15);
+      }
+      function closeCmd() { modal.classList.remove('open'); }
+
+      document.querySelectorAll('.js-open-cmd').forEach((b) => b.addEventListener('click', openCmd));
+      modal.addEventListener('click', (e) => { if (e.target === modal) closeCmd(); });
+      input.addEventListener('input', () => renderHits(input.value));
+      input.addEventListener('keydown', (e) => {
+        const total = Math.min(hits.length, 30);
+        if (e.key === 'ArrowDown') { e.preventDefault(); sel = Math.min(total - 1, sel + 1); syncSel(); }
+        else if (e.key === 'ArrowUp') { e.preventDefault(); sel = Math.max(0, sel - 1); syncSel(); }
+        else if (e.key === 'Enter' && hits[sel]) { window.location.href = hits[sel].href; }
+        else if (e.key === 'Escape') closeCmd();
+      });
+      document.addEventListener('keydown', (e) => {
+        const tag = (e.target && e.target.tagName) || '';
+        if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+        if (e.key === '/' || ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k')) { e.preventDefault(); openCmd(); }
+        else if (e.key === 'Escape') closeCmd();
+      });
     })();
   </script>
 </body>

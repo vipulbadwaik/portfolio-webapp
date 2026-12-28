@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>31. Production engineering — HLD SDE-2 Study Guide</title>
+  <link rel="stylesheet" href="../assets/styles.css?v=2">
+  <script>
+    (function(){
+      var t = localStorage.getItem('hub-theme') || 'dark';
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+</head>
+<body data-chapter="31-production-engineering">
+  <div class="reading-progress" id="reading-progress"></div>
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Toggle menu">☰</button>
+    <a class="topbar-brand" href="../index.html">
+      <span class="brand-badge">HLD</span>
+      <span>System Design Guide · SDE-2</span>
+    </a>
+    <div class="topbar-spacer"></div>
+    <button class="search-trigger js-open-search" type="button" aria-label="Search chapters and diagrams">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Search chapters &amp; diagrams...</span>
+      <kbd>/</kbd>
+    </button>
+    <button class="icon-btn" id="theme-toggle" type="button">🌙 Dark</button>
+  </header>
+
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+  <div class="shell">
+    <nav class="sidebar" id="sidebar" aria-label="Chapters"></nav>
+    <main class="main">
+      
+        <article class="article">
+          <div class="chapter-meta">
+            <span class="pill">Chapter 31 of 32</span>
+            <span class="pill pill-muted">Prep, Scenarios &amp; Reference</span>
+            <span class="pill pill-muted">5 min read</span>
+            <span class="pill pill-success">3 animated diagrams</span>
+          </div>
+          <h1>31. Production Engineering: Migrations, DR, Multi-Tenancy, Privacy &amp; Cloud Cost</h1>
+          <p>These are the practical real-world topics that separate a textbook diagram from an SDE-2 answer that sounds like you have actually operated production systems.</p>
+<h3 id="311-zero-downtime-database-migrations-expand-and-contract">31.1 Zero-downtime database migrations (expand-and-contract)<a class="heading-anchor" href="#311-zero-downtime-database-migrations-expand-and-contract" aria-label="Link to section">#</a></h3>
+<p>Never run a destructive rename/drop or a table-locking rewrite while live traffic hits old and new app versions at the same time. Use <strong>Expand and Contract</strong> across 4 safe deploys:</p>
+<div class="diagram-mount" data-spec="{&quot;type&quot;: &quot;arch&quot;, &quot;title&quot;: &quot;Zero-Downtime Migration: Expand &amp; Contract&quot;, &quot;nodeW&quot;: 182, &quot;colGap&quot;: 46, &quot;nodes&quot;: [{&quot;id&quot;: &quot;p1&quot;, &quot;label&quot;: &quot;1. EXPAND&quot;, &quot;sub&quot;: &quot;Add nullable col / new table&quot;, &quot;role&quot;: &quot;client&quot;, &quot;col&quot;: 0, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;p2&quot;, &quot;label&quot;: &quot;2. DUAL-WRITE&quot;, &quot;sub&quot;: &quot;Write OLD + NEW, shadow read&quot;, &quot;role&quot;: &quot;service&quot;, &quot;col&quot;: 1, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;p3&quot;, &quot;label&quot;: &quot;3. BACKFILL &amp; FLIP&quot;, &quot;sub&quot;: &quot;Batch copy → 0 diff → switch&quot;, &quot;role&quot;: &quot;worker&quot;, &quot;col&quot;: 2, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;p4&quot;, &quot;label&quot;: &quot;4. CONTRACT&quot;, &quot;sub&quot;: &quot;Stop old writes, drop legacy&quot;, &quot;role&quot;: &quot;db&quot;, &quot;col&quot;: 3, &quot;row&quot;: 0}], &quot;edges&quot;: [{&quot;from&quot;: &quot;p1&quot;, &quot;to&quot;: &quot;p2&quot;}, {&quot;from&quot;: &quot;p2&quot;, &quot;to&quot;: &quot;p3&quot;}, {&quot;from&quot;: &quot;p3&quot;, &quot;to&quot;: &quot;p4&quot;}], &quot;steps&quot;: [{&quot;nodes&quot;: [&quot;p1&quot;], &quot;edges&quot;: [], &quot;text&quot;: &quot;Add the new schema additively (no table locks). Existing app code continues running safely.&quot;}, {&quot;nodes&quot;: [&quot;p2&quot;], &quot;edges&quot;: [0], &quot;text&quot;: &quot;Deploy dual-write code writing both old and new fields while shadow-comparing reads.&quot;}, {&quot;nodes&quot;: [&quot;p3&quot;], &quot;edges&quot;: [1], &quot;text&quot;: &quot;Backfill historical rows in throttled batches, verify parity, then flip reads behind a feature flag.&quot;}, {&quot;nodes&quot;: [&quot;p4&quot;], &quot;edges&quot;: [2], &quot;text&quot;: &quot;After soak time with zero errors, remove dual-writes and drop the old column.&quot;}]}" data-ascii="Phase 1: EXPAND         Phase 2: DUAL-WRITE      Phase 3: BACKFILL &amp; SWITCH     Phase 4: CONTRACT
+Add new nullable col    App writes OLD + NEW     Batch-copy historical rows     Stop writing OLD
+(old code unaffected)   (shadow-read &amp; compare)  Flip reads to NEW after 0 diff Drop OLD column later"></div>
+<ol>
+<li><strong>Expand (additive only):</strong> Add the new column/table (nullable, no heavy table lock) and deploy. Old app code continues working untouched.
+</li>
+<li><strong>Dual-write:</strong> Update app code to write to <strong>both</strong> old and new structures; log/alert on any mismatch during shadow reads.
+</li>
+<li><strong>Backfill safely:</strong> Copy old rows in small throttled batches (e.g., 1,000 rows/s) so you don&#x27;t saturate DB CPU, WAL, or replication lag. Verify parity with a reconciliation check.
+</li>
+<li><strong>Cut over reads → Contract:</strong> Switch reads to the new structure (behind a feature flag so rollback is instant). Only after all old code is gone and soak time passes, stop writing old and drop the legacy column/table.
+</li></ol><ul>
+<li><strong>Index creation trap:</strong> In PostgreSQL use <code>CREATE INDEX CONCURRENTLY</code>; in MySQL use online DDL (<code>ALGORITHM=INPLACE</code>) or <code>gh-ost</code> / <code>pt-online-schema-change</code> for giant tables so writes aren&#x27;t blocked.
+</li></ul>
+<h3 id="312-disaster-recovery-backups-failover-drills">31.2 Disaster recovery, backups &amp; failover drills<a class="heading-anchor" href="#312-disaster-recovery-backups-failover-drills" aria-label="Link to section">#</a></h3>
+<p>Define two numbers with the business <strong>before</strong> designing recovery:</p>
+<ul>
+<li><strong>RPO (Recovery Point Objective):</strong> <em>How much data loss is acceptable?</em> (e.g., 0 s, 5 min, 24 h).
+</li>
+<li><strong>RTO (Recovery Time Objective):</strong> <em>How long can the system stay down?</em> (e.g., &lt; 1 min, 15 min, 4 h).
+</li></ul>
+<div class="diagram-mount" data-spec="{&quot;type&quot;: &quot;arch&quot;, &quot;title&quot;: &quot;Disaster Recovery Strategies (RPO / RTO / Cost)&quot;, &quot;banner&quot;: {&quot;left&quot;: &quot;Lower cost · Hours recovery&quot;, &quot;right&quot;: &quot;Higher cost · Near-zero downtime&quot;}, &quot;nodeW&quot;: 176, &quot;colGap&quot;: 46, &quot;nodes&quot;: [{&quot;id&quot;: &quot;d1&quot;, &quot;label&quot;: &quot;Backup &amp; Restore&quot;, &quot;sub&quot;: &quot;RPO/RTO: hours · $&quot;, &quot;role&quot;: &quot;client&quot;, &quot;col&quot;: 0, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;d2&quot;, &quot;label&quot;: &quot;Pilot Light&quot;, &quot;sub&quot;: &quot;Warm DB · RTO 10–30m · $$&quot;, &quot;role&quot;: &quot;edge&quot;, &quot;col&quot;: 1, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;d3&quot;, &quot;label&quot;: &quot;Warm Standby&quot;, &quot;sub&quot;: &quot;Mini stack · RTO mins · $$$&quot;, &quot;role&quot;: &quot;service&quot;, &quot;col&quot;: 2, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;d4&quot;, &quot;label&quot;: &quot;Active-Active&quot;, &quot;sub&quot;: &quot;Multi-region · RTO &lt;1m · $$$$&quot;, &quot;role&quot;: &quot;db&quot;, &quot;col&quot;: 3, &quot;row&quot;: 0}], &quot;edges&quot;: [{&quot;from&quot;: &quot;d1&quot;, &quot;to&quot;: &quot;d2&quot;}, {&quot;from&quot;: &quot;d2&quot;, &quot;to&quot;: &quot;d3&quot;}, {&quot;from&quot;: &quot;d3&quot;, &quot;to&quot;: &quot;d4&quot;}], &quot;steps&quot;: [{&quot;nodes&quot;: [&quot;d1&quot;], &quot;edges&quot;: [], &quot;text&quot;: &quot;Cross-region immutable snapshots — cheapest option for internal or low-criticality systems.&quot;}, {&quot;nodes&quot;: [&quot;d2&quot;, &quot;d3&quot;], &quot;edges&quot;: [0, 1], &quot;text&quot;: &quot;Keep the DB replica warm (Pilot Light) or a scaled-down full stack live (Warm Standby).&quot;}, {&quot;nodes&quot;: [&quot;d4&quot;], &quot;edges&quot;: [2], &quot;text&quot;: &quot;Active-Active serves live traffic from multiple regions simultaneously with instant GeoDNS failover.&quot;}]}" data-ascii="Backup &amp; Restore ──▶ Pilot Light ──▶ Warm Standby ──▶ Active-Active Multi-Region
+RPO: hours           RPO: minutes    RPO: seconds     RPO: ~0
+RTO: hours           RTO: 10-30 min  RTO: minutes     RTO: &lt; 1 min
+Cost: $              Cost: $$        Cost: $$$        Cost: $$$$"></div>
+<div class="table-wrap"><table><thead><tr><th>Strategy</th><th>Setup</th><th>Best for</th></tr></thead><tbody><tr><td><strong>Backup &amp; Restore</strong></td><td>Scheduled snapshots + WAL archived to another region</td><td>Internal tools, dev/analytics, low criticality</td></tr><tr><td><strong>Pilot Light</strong></td><td>DB replica stays warm in DR region; app servers scaled to 0 until failover</td><td>Important apps tolerating 15–30 min recovery</td></tr><tr><td><strong>Warm Standby</strong></td><td>Scaled-down full stack runs continuously in DR region; scale up on failover</td><td>Customer-facing SaaS needing few-minute RTO</td></tr><tr><td><strong>Active-Active Multi-Region</strong></td><td>Multiple regions serve live traffic simultaneously; GeoDNS fails over instantly</td><td>Global payments, chat, auth, tier-0 APIs</td></tr></tbody></table></div>
+<ul>
+<li><strong>Immutable backups:</strong> Protect backup buckets against ransomware or accidental <code>DELETE</code> using Object Lock / WORM policies and separate AWS/cloud accounts.
+</li>
+<li><strong>Untested backups aren&#x27;t backups:</strong> Run periodic <strong>restore drills</strong> and <strong>game days</strong> (actually kill a primary zone in staging or controlled prod traffic) so failover runbooks stay proven.
+</li></ul>
+<h3 id="313-multi-tenancy-noisy-neighbor-isolation">31.3 Multi-tenancy &amp; noisy-neighbor isolation<a class="heading-anchor" href="#313-multi-tenancy-noisy-neighbor-isolation" aria-label="Link to section">#</a></h3>
+<p>When one massive customer bursts 50× normal traffic, smaller tenants must keep feeling fast.</p>
+<div class="diagram-mount" data-spec="{&quot;type&quot;: &quot;arch&quot;, &quot;title&quot;: &quot;Multi-Tenant Isolation Models (Noisy-Neighbor Control)&quot;, &quot;nodeW&quot;: 196, &quot;colGap&quot;: 110, &quot;nodes&quot;: [{&quot;id&quot;: &quot;pool&quot;, &quot;label&quot;: &quot;POOL (Shared DB)&quot;, &quot;sub&quot;: &quot;tenant_id column + RLS · $&quot;, &quot;role&quot;: &quot;client&quot;, &quot;col&quot;: 0, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;br&quot;, &quot;label&quot;: &quot;BRIDGE (Shared Cluster)&quot;, &quot;sub&quot;: &quot;Separate schema / pool · $$&quot;, &quot;role&quot;: &quot;service&quot;, &quot;col&quot;: 1, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;silo&quot;, &quot;label&quot;: &quot;SILO (Dedicated Cell)&quot;, &quot;sub&quot;: &quot;Isolated DB &amp; workers · $$$&quot;, &quot;role&quot;: &quot;db&quot;, &quot;col&quot;: 2, &quot;row&quot;: 0}], &quot;edges&quot;: [{&quot;from&quot;: &quot;pool&quot;, &quot;to&quot;: &quot;br&quot;, &quot;label&quot;: &quot;more isolation&quot;}, {&quot;from&quot;: &quot;br&quot;, &quot;to&quot;: &quot;silo&quot;, &quot;label&quot;: &quot;max isolation&quot;}], &quot;steps&quot;: [{&quot;nodes&quot;: [&quot;pool&quot;], &quot;edges&quot;: [], &quot;text&quot;: &quot;Cheapest and easiest to operate for thousands of small tenants; needs strict RLS &amp; per-tenant rate limits.&quot;}, {&quot;nodes&quot;: [&quot;br&quot;], &quot;edges&quot;: [0], &quot;text&quot;: &quot;Shared compute/cluster with separate schemas or worker pools balances cost and blast-radius control.&quot;}, {&quot;nodes&quot;: [&quot;silo&quot;], &quot;edges&quot;: [1], &quot;text&quot;: &quot;Dedicated DBs/cells protect flagship enterprise or regulated tenants from noisy neighbors completely.&quot;}]}" data-ascii="POOL (Shared DB + tenant_id)     BRIDGE (Shared cluster, separate schema)     SILO (Dedicated DB / cell)
+Lowest cost, highest risk        Balanced isolation &amp; ops                    Max isolation, highest cost"></div>
+<ul>
+<li><strong>Isolation layers:</strong>
+<ul>
+<li><strong>Rate limits &amp; quotas per tenant</strong> at the API Gateway (separate free vs. enterprise tiers).
+</li>
+<li><strong>Fair-scheduling queues:</strong> Partition or prioritize queues so a 1M-message bulk import from Tenant A cannot starve Tenant B&#x27;s password-reset emails (use per-tenant queues, priority topics, or weighted fair queueing).
+</li>
+<li><strong>Shuffle sharding:</strong> Assign each tenant a small random subset of workers (e.g., 2 of 8) so a bad request from one tenant affects only a tiny fraction of others instead of the whole fleet.
+</li>
+<li><strong>Cell-based / silo tiers:</strong> Keep huge enterprise tenants or regulated regions on dedicated cells/DBs while serving long-tail small tenants on pooled infrastructure.
+</li></ul>
+</li>
+<li><strong>Security trap:</strong> Never trust <code>tenant_id</code> from request bodies/query params—derive it from the verified auth token and enforce <strong>row-level security (RLS)</strong> or repository-level mandatory tenant filters.
+</li></ul>
+<h3 id="314-data-privacy-compliance-data-residency">31.4 Data privacy, compliance &amp; data residency<a class="heading-anchor" href="#314-data-privacy-compliance-data-residency" aria-label="Link to section">#</a></h3>
+<ul>
+<li><strong>Data residency:</strong> Certain laws (EU GDPR, India DPDP, banking rules) require user data to stay inside a specific country/region. Pin tenants to regional cells/databases and ensure logs, backups, and analytics pipelines stay in the same region.
+</li>
+<li><strong>GDPR &quot;Right to be Forgotten&quot; (deletion at scale):</strong>
+<ul>
+<li>Easy for live rows (<code>DELETE</code>), hard for <strong>immutable backups, Kafka logs, and data lakes</strong>.
+</li>
+<li><strong>Crypto-shredding pattern:</strong> Encrypt each user&#x27;s PII with a unique per-user data encryption key (DEK) stored in a key service. To forget a user everywhere—including old immutable backups—simply destroy their DEK, rendering their encrypted PII unreadable forever.
+</li></ul>
+</li>
+<li><strong>Encryption &amp; key hygiene:</strong> TLS 1.2/1.3 in transit (mTLS internally for sensitive services), AES-256 at rest with envelope encryption via KMS, automated secret/key rotation, and strict <strong>PII scrubbing</strong> in logs/traces (never log passwords, OTPs, card numbers, emails, or bearer tokens).
+</li></ul>
+<h3 id="315-cloud-cost-engineering-finops-for-system-design">31.5 Cloud cost engineering (FinOps for system design)<a class="heading-anchor" href="#315-cloud-cost-engineering-finops-for-system-design" aria-label="Link to section">#</a></h3>
+<p>Strong SDE-2 designs balance reliability and latency <strong>against actual cloud bills</strong>:</p>
+<ul>
+<li><strong>Network egress &amp; cross-AZ fees (the silent killer):</strong> Cloud providers charge heavily for internet egress and often per-GB for <strong>cross-AZ traffic</strong> inside the same region. Keep chatty services talking inside the same AZ when latency/reliability allow, compress payloads (gzip/Brotli/Protobuf), and put CDNs in front of media/static downloads.
+</li>
+<li><strong>Storage tiering:</strong> Auto-expire temp uploads/logs and move cold objects to IA/Glacier (can cut storage bills 70–90%).
+</li>
+<li><strong>Compute right-sizing:</strong> Use <strong>autoscaling</strong> for spiky traffic, <strong>Spot/Preemptible instances</strong> for fault-tolerant batch/transcoding/crawler workers (60–80% cheaper), and <strong>Reserved/Savings Plans</strong> for steady baseline load.
+</li>
+<li><strong>Caching as a cost lever:</strong> Serving 95% of reads from CDN/Redis avoids paying for oversized primary DB clusters.
+</li>
+<li><strong>External API &amp; LLM budgets:</strong> Enforce per-tenant token/call quotas, semantic/response caching, and model routing (send simple prompts to cheap small models, hard ones to flagship models).
+</li></ul>
+<hr>
+          <footer class="chapter-footer">
+            <div class="complete-row">
+              <span>Finished revising this chapter? Track your progress across the guide.</span>
+              <button class="complete-btn" id="complete-chapter-btn" type="button">○ Mark chapter complete</button>
+            </div>
+            <div class="prev-next"><a class="pn-card prev" href="30-one-page-revision-cheat-sheet.html"><span class="pn-label">← Previous</span><span class="pn-title">30. One-page revision cheat sheet</span></a><a class="pn-card next" href="32-scaling-classic-deep-dives.html"><span class="pn-label">Next →</span><span class="pn-title">32. Scaling &amp; classic deep dives</span></a></div>
+          </footer>
+        </article>
+        <aside class="toc" aria-label="On this page"><div class="toc-title">On this page</div><a href="#311-zero-downtime-database-migrations-expand-and-contract" class="">31.1 Zero-downtime database migrations (expand-and-contract)</a>
+<a href="#312-disaster-recovery-backups-failover-drills" class="">31.2 Disaster recovery, backups &amp; failover drills</a>
+<a href="#313-multi-tenancy-noisy-neighbor-isolation" class="">31.3 Multi-tenancy &amp; noisy-neighbor isolation</a>
+<a href="#314-data-privacy-compliance-data-residency" class="">31.4 Data privacy, compliance &amp; data residency</a>
+<a href="#315-cloud-cost-engineering-finops-for-system-design" class="">31.5 Cloud cost engineering (FinOps for system design)</a></aside>
+        
+    </main>
+  </div>
+
+  <script src="../assets/search-index.js?v=2"></script>
+  <script src="../assets/nav.js?v=2"></script>
+  <script src="../assets/diagrams.js?v=2"></script>
+</body>
+</html>

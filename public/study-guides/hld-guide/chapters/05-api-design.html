@@ -4,10 +4,10 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>5. API design — HLD SDE-2 Study Guide</title>
-  <link rel="stylesheet" href="../assets/styles.css">
+  <link rel="stylesheet" href="../assets/styles.css?v=2">
   <script>
     (function(){
-      var t = localStorage.getItem('hld-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      var t = localStorage.getItem('hub-theme') || 'dark';
       document.documentElement.setAttribute('data-theme', t);
     })();
   </script>
@@ -36,9 +36,9 @@
       
         <article class="article">
           <div class="chapter-meta">
-            <span class="pill">Chapter 5 of 30</span>
+            <span class="pill">Chapter 5 of 32</span>
             <span class="pill pill-muted">Foundations</span>
-            <span class="pill pill-muted">⏱ 2 min read</span>
+            <span class="pill pill-muted">5 min read</span>
             
           </div>
           <h1>5. API design</h1>
@@ -79,6 +79,49 @@ DELETE /v1/orders/{id}           cancel order</code></pre></div>
 <p><strong>Q1. How do you design an API that can be safely retried?</strong> Make it idempotent: idempotency keys for POST, or use PUT with a client-generated ID.</p>
 <p><strong>Q2. Why cursor pagination for a feed?</strong> New items are inserted at the top constantly. Offsets shift and cause duplicates. A cursor anchors on the last seen item.</p>
 <p><strong>Q3. How do you version APIs?</strong> URL (<code>/v2/</code>), header, or query param. Keep old versions running until clients migrate. Make additive changes backward compatible.</p>
+<h3 id="55-pagination-deep-dive-offset-vs-cursor-vs-keyset">5.5 Pagination deep dive: offset vs cursor vs keyset<a class="heading-anchor" href="#55-pagination-deep-dive-offset-vs-cursor-vs-keyset" aria-label="Link to section">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>Approach</th><th>How it works</th><th>Pros</th><th>Cons</th><th>Best for</th></tr></thead><tbody><tr><td><strong>Offset (<code>LIMIT 20 OFFSET 1000</code>)</strong></td><td>Scans and skips first 1,000 rows</td><td>Easy jump to page N</td><td>Slow on deep pages (O(N)); duplicates/skips when rows insert/delete</td><td>Small admin tables</td></tr><tr><td><strong>Cursor / keyset (<code>WHERE (created_at, id) &lt; (:ts, :id) LIMIT 20</code>)</strong></td><td>Uses indexed last-seen tuple as anchor</td><td>Constant O(log N) speed; stable on live writes</td><td>Cannot jump to arbitrary page 42</td><td>Feeds, chats, timelines, logs</td></tr><tr><td><strong>Opaque token cursor</strong></td><td>Base64-encoded JSON <code>{ts, id, sort}</code></td><td>Server can change sort/index later without breaking clients</td><td>Slightly more code to encode/validate</td><td>Public APIs</td></tr></tbody></table></div>
+<p><strong>Always include a tie-breaker column</strong> (like <code>id</code>) in cursor pagination: two rows with the same <code>created_at</code> would otherwise be skipped or duplicated. Sign or HMAC the cursor if exposing internal IDs would leak order/volume.</p>
+<h3 id="56-idempotency-keys-retries-and-safe-writes">5.6 Idempotency keys, retries, and safe writes<a class="heading-anchor" href="#56-idempotency-keys-retries-and-safe-writes" aria-label="Link to section">#</a></h3>
+<ul>
+<li><code>GET</code>, <code>HEAD</code>, <code>PUT</code>, <code>DELETE</code> are idempotent by definition. <code>POST</code> is <strong>not</strong>—a network timeout after the server commits can cause duplicate charges or duplicate orders on retry.
+</li>
+<li><strong>Idempotency key flow:</strong> Client sends <code>Idempotency-Key: &lt;uuid&gt;</code> on <code>POST</code>. Server stores <code>(user_id, key, request_hash, status, response_body)</code> in Postgres with a UNIQUE constraint (24–72 h retention).
+<ul>
+<li>First call: insert <code>IN_PROGRESS</code> (or execute atomically), save final status + response body.
+</li>
+<li>Duplicate while in flight: return <code>409 Conflict</code> or wait briefly.
+</li>
+<li>Duplicate after completion: return the <strong>saved response</strong> with same status code.
+</li>
+<li>Same key, different payload hash: reject with <code>422 Unprocessable Entity</code> (client bug).
+</li></ul>
+</li>
+<li>Pair server idempotency with <strong>exponential backoff + full jitter</strong> on the client and retry only transient errors (<code>429</code>, <code>502</code>, <code>503</code>, <code>504</code>, network reset)—never blind-retry <code>400</code>/<code>401</code>/<code>403</code>/<code>404</code>.
+</li></ul>
+<h3 id="57-reliable-webhooks-outbound-event-delivery">5.7 Reliable webhooks (outbound event delivery)<a class="heading-anchor" href="#57-reliable-webhooks-outbound-event-delivery" aria-label="Link to section">#</a></h3>
+<p>When your system notifies customer servers (<code>payment.succeeded</code>, <code>order.shipped</code>):</p>
+<ol>
+<li><strong>Persist first (outbox pattern)</strong> so you never lose events if the worker restarts.
+</li>
+<li><strong>Sign every payload</strong> with HMAC-SHA256 using a per-endpoint secret plus a timestamp header (<code>X-Signature</code>, <code>X-Timestamp</code>). Recipients verify within a 5-minute window to prevent replay attacks.
+</li>
+<li><strong>At-least-once delivery</strong> with exponential backoff retries (e.g., 10 s → 1 m → 10 m → 1 h → 24 h) and a dead-letter queue after max attempts.
+</li>
+<li><strong>Consumer hygiene:</strong> document that webhooks may arrive duplicated or out of order; include unique <code>event_id</code> and <code>created_at</code> so receivers can dedupe and check state.
+</li>
+<li><strong>Security:</strong> restrict outbound webhooks from calling private/internal IP ranges (SSRF protection) and enforce short connect/read timeouts so slow customer endpoints don&#x27;t stall workers.
+</li></ol>
+<h3 id="58-rest-vs-graphql-vs-grpc-trade-offs">5.8 REST vs GraphQL vs gRPC trade-offs<a class="heading-anchor" href="#58-rest-vs-graphql-vs-grpc-trade-offs" aria-label="Link to section">#</a></h3>
+<div class="table-wrap"><table><thead><tr><th>Dimension</th><th>REST (JSON/HTTP)</th><th>GraphQL</th><th>gRPC (Protobuf/HTTP2)</th></tr></thead><tbody><tr><td><strong>Best fit</strong></td><td>Public APIs, CRUD, CDN-cacheable reads</td><td>Mobile/web clients needing flexible shapes from many services (BFF)</td><td>Low-latency internal microservice-to-microservice calls</td></tr><tr><td><strong>Caching</strong></td><td>Native HTTP &amp; CDN caching</td><td>Harder (mostly POST); needs persisted queries</td><td>Custom / app-level</td></tr><tr><td><strong>Schema &amp; typing</strong></td><td>OpenAPI spec (optional)</td><td>Strongly typed graph schema</td><td>Strict <code>.proto</code> contract + codegen</td></tr><tr><td><strong>Streaming</strong></td><td>SSE / polling</td><td>Subscriptions (WS)</td><td>Native bidirectional streaming</td></tr><tr><td><strong>Main trap</strong></td><td>Over-/under-fetching</td><td>N+1 queries, expensive nested queries (need depth/cost limits)</td><td>Harder browser debugging (needs gRPC-Web proxy)</td></tr></tbody></table></div>
+<h3 id="59-api-versioning-and-backward-compatibility">5.9 API versioning and backward compatibility<a class="heading-anchor" href="#59-api-versioning-and-backward-compatibility" aria-label="Link to section">#</a></h3>
+<ul>
+<li><strong>Default rule:</strong> evolve <strong>additively</strong>—add optional fields, keep existing field names and types, ignore unknown fields on the client.
+</li>
+<li>Break only with a new version (<code>/v2/</code> in URL for simplicity, or <code>API-Version</code> header for Stripe-style date versioning).
+</li>
+<li>Deprecation workflow: announce sunset date → return <code>Deprecation</code> / <code>Sunset</code> headers → monitor old-version traffic per API key → notify stragglers → retire cleanly.
+</li></ul>
 <hr>
           <footer class="chapter-footer">
             <div class="complete-row">
@@ -92,13 +135,18 @@ DELETE /v1/orders/{id}           cancel order</code></pre></div>
 <a href="#52-pagination" class="">5.2 Pagination</a>
 <a href="#53-rest-vs-graphql-vs-grpc" class="">5.3 REST vs GraphQL vs gRPC</a>
 <a href="#54-idempotency" class="">5.4 Idempotency</a>
-<a href="#55-api-interview-questions" class="">5.5 API interview questions</a></aside>
+<a href="#55-api-interview-questions" class="">5.5 API interview questions</a>
+<a href="#55-pagination-deep-dive-offset-vs-cursor-vs-keyset" class="">5.5 Pagination deep dive: offset vs cursor vs keyset</a>
+<a href="#56-idempotency-keys-retries-and-safe-writes" class="">5.6 Idempotency keys, retries, and safe writes</a>
+<a href="#57-reliable-webhooks-outbound-event-delivery" class="">5.7 Reliable webhooks (outbound event delivery)</a>
+<a href="#58-rest-vs-graphql-vs-grpc-trade-offs" class="">5.8 REST vs GraphQL vs gRPC trade-offs</a>
+<a href="#59-api-versioning-and-backward-compatibility" class="">5.9 API versioning and backward compatibility</a></aside>
         
     </main>
   </div>
 
-  <script src="../assets/search-index.js"></script>
-  <script src="../assets/nav.js"></script>
-  <script src="../assets/diagrams.js"></script>
+  <script src="../assets/search-index.js?v=2"></script>
+  <script src="../assets/nav.js?v=2"></script>
+  <script src="../assets/diagrams.js?v=2"></script>
 </body>
 </html>

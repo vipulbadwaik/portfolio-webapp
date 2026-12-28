@@ -4,10 +4,10 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>11. Error handling — JavaScript &amp; React Guide</title>
-  <link rel="stylesheet" href="../assets/styles.css">
+  <link rel="stylesheet" href="../assets/styles.css?v=2">
   <script>
     (function(){
-      var t = localStorage.getItem('js-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      var t = localStorage.getItem('hub-theme') || 'dark';
       document.documentElement.setAttribute('data-theme', t);
     })();
   </script>
@@ -35,22 +35,33 @@
         <article class="article">
           <div class="chapter-meta"><span class="pill">Chapter 11 of 31</span><span class="pill pill-muted">JavaScript Core</span><span class="pill pill-muted">⏱ 1 min read</span></div>
           <h1>11. Error handling</h1>
-          <ul>
-<li><code>try/catch/finally</code> for sync code and <code>await</code>; <code>.catch</code> for promise chains.
-</li>
-<li>Throw <code>Error</code> objects (they have <code>stack</code>), not strings. Custom errors:
-</li></ul>
+          <h3 id="111-sync-async-custom-errors">11.1 Sync, async &amp; custom errors<a class="heading-anchor" href="#111-sync-async-custom-errors" aria-label="Link to section">#</a></h3>
 <div class="code-card"><div class="code-header"><span class="code-lang">js</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">class</span> ApiError <span class="tok-kw">extends</span> Error {
-  constructor(message, { status, code, retryable } = {}) {
-    <span class="tok-kw">super</span>(message); <span class="tok-kw">this</span>.name = <span class="tok-str">&#x27;ApiError&#x27;</span>; <span class="tok-kw">this</span>.status = status; <span class="tok-kw">this</span>.code = code; <span class="tok-kw">this</span>.retryable = retryable;
+  constructor(status, message) {
+    <span class="tok-kw">super</span>(message);
+    <span class="tok-kw">this</span>.name = <span class="tok-str">&#x27;ApiError&#x27;</span>;
+    <span class="tok-kw">this</span>.status = status;
   }
+}
+
+<span class="tok-kw">async</span> <span class="tok-kw">function</span> loadUser(id) {
+  <span class="tok-kw">const</span> res = <span class="tok-kw">await</span> fetch(<span class="tok-str">`/api/users/${id}`</span>);
+  <span class="tok-kw">if</span> (!res.ok) <span class="tok-kw">throw</span> <span class="tok-kw">new</span> ApiError(res.status, <span class="tok-str">&#x27;Failed to load user&#x27;</span>);
+  <span class="tok-kw">return</span> res.json();
 }</code></pre></div>
 <ul>
-<li>Use <code>cause</code> to keep the original error: <code>throw new Error(&#x27;Could not load profile&#x27;, { cause: err })</code>.
+<li>Always use <code>try/catch</code> around <code>await</code> (or attach <code>.catch(...)</code> on promise chains)—never swallow errors silently (<code>catch {}</code>).
 </li>
-<li>Global handlers: <code>window.addEventListener(&#x27;error&#x27;, ...)</code> and <code>&#x27;unhandledrejection&#x27;</code> for reporting.
+<li>Preserve the original failure using Error Cause (ES2022): <code>throw new Error(&#x27;Checkout failed&#x27;, { cause: err })</code>.
 </li>
-<li>In React: error boundaries for render errors (event handler and async errors are not caught by boundaries; handle them in code).
+<li>Add global safety nets for logging to Sentry/Datadog:
+<ul>
+<li><code>window.addEventListener(&#x27;error&#x27;, ...)</code> (uncaught sync errors)
+</li>
+<li><code>window.addEventListener(&#x27;unhandledrejection&#x27;, ...)</code> (forgotten Promise <code>.catch</code>)
+</li></ul>
+</li>
+<li><strong>In React:</strong> Use <strong>Error Boundaries</strong> (class component with <code>componentDidCatch</code> / <code>getDerivedStateFromError</code> or <code>react-error-boundary</code>) to catch render crashes and show a fallback UI. Remember: Error Boundaries do <strong>not</strong> catch event handler or async <code>fetch</code> errors—handle those explicitly in state.
 </li></ul>
 <hr>
           <footer class="chapter-footer">
@@ -59,8 +70,8 @@
           </footer>
         </article></main>
   </div>
-  <script src="../assets/search-index.js"></script>
-  <script src="../assets/nav.js"></script>
-  <script src="../assets/diagrams.js"></script>
+  <script src="../assets/search-index.js?v=2"></script>
+  <script src="../assets/nav.js?v=2"></script>
+  <script src="../assets/diagrams.js?v=2"></script>
 </body>
 </html>

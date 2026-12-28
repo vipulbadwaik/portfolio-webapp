@@ -4,10 +4,10 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Concurrency in depth — Java, Spring Boot &amp; DB Guide</title>
-  <link rel="stylesheet" href="../assets/styles.css">
+  <link rel="stylesheet" href="../assets/styles.css?v=2">
   <script>
     (function(){
-      var t = localStorage.getItem('java-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      var t = localStorage.getItem('hub-theme') || 'dark';
       document.documentElement.setAttribute('data-theme', t);
     })();
   </script>
@@ -107,6 +107,24 @@ CompletableFuture&lt;Void&gt; all = CompletableFuture.allOf(f1, f2, f3);</code><
 <p><strong>Q3. Why are Spring singleton beans a concurrency risk?</strong> One instance serves all requests concurrently; mutable instance fields become shared state. Keep beans stateless or use thread-safe structures.</p>
 <p><strong>Q4. How do you size a thread pool?</strong> CPU-bound: about the number of cores. I/O-bound: more threads, based on wait/compute ratio, capped by downstream limits; measure under load.</p>
 <p><strong>Q5. What are virtual threads and when would you use them?</strong> JVM-managed lightweight threads enabling thread-per-request with blocking I/O at high concurrency. Use for I/O-heavy servers; still limit access to scarce resources like DB connections.</p>
+<h3 id="79-countdownlatch-java-21-structured-concurrency">7.9 <code>CountDownLatch</code> &amp; Java 21 Structured Concurrency<a class="heading-anchor" href="#79-countdownlatch-java-21-structured-concurrency" aria-label="Link to section">#</a></h3>
+<ul>
+<li><strong><code>CountDownLatch</code>:</strong> One-shot gate that blocks waiting thread(s) until <code>N</code> worker tasks call <code>countDown()</code> (e.g., wait for 3 parallel downstream calls or start workers simultaneously). Cannot be reset (use <code>CyclicBarrier</code> if reusable).
+</li></ul>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code>CountDownLatch latch = <span class="tok-kw">new</span> CountDownLatch(<span class="tok-num">3</span>);
+executor.submit(() -&gt; { fetchUser(); latch.countDown(); });
+executor.submit(() -&gt; { fetchOrders(); latch.countDown(); });
+executor.submit(() -&gt; { fetchRecs(); latch.countDown(); });
+latch.await(<span class="tok-num">2</span>, TimeUnit.SECONDS); <span class="tok-cm">// timeout prevents hanging forever</span></code></pre></div>
+<ul>
+<li><strong>Structured Concurrency (Java 21+, preview → standardizing):</strong> Treats forked subtasks as one unit of work—if one fails, sibling subtasks are <strong>automatically cancelled</strong>, preventing leaked orphan threads!
+</li></ul>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code><span class="tok-kw">try</span> (<span class="tok-kw">var</span> scope = <span class="tok-kw">new</span> StructuredTaskScope.ShutdownOnFailure()) {
+    Subtask&lt;User&gt; user = scope.fork(() -&gt; findUser(id));
+    Subtask&lt;List&lt;Order&gt;&gt; orders = scope.fork(() -&gt; findOrders(id));
+    scope.join().throwIfFailed();
+    <span class="tok-kw">return</span> <span class="tok-kw">new</span> Profile(user.get(), orders.get());
+}</code></pre></div>
 <hr>
           <footer class="chapter-footer">
             <div class="complete-row"><span>Finished revising this chapter? Track your progress across the guide.</span><button class="complete-btn" id="complete-chapter-btn" type="button">○ Mark chapter complete</button></div>
@@ -119,10 +137,11 @@ CompletableFuture&lt;Void&gt; all = CompletableFuture.allOf(f1, f2, f3);</code><
 <a href="#75-completablefuture" class="">7.5 CompletableFuture</a>
 <a href="#76-threadlocal" class="">7.6 ThreadLocal</a>
 <a href="#77-common-concurrency-issues-in-services" class="">7.7 Common concurrency issues in services</a>
-<a href="#78-concurrency-interview-questions" class="">7.8 Concurrency interview questions</a></aside></main>
+<a href="#78-concurrency-interview-questions" class="">7.8 Concurrency interview questions</a>
+<a href="#79-countdownlatch-java-21-structured-concurrency" class="">7.9 CountDownLatch &amp; Java 21 Structured Concurrency</a></aside></main>
   </div>
-  <script src="../assets/search-index.js"></script>
-  <script src="../assets/nav.js"></script>
-  <script src="../assets/diagrams.js"></script>
+  <script src="../assets/search-index.js?v=2"></script>
+  <script src="../assets/nav.js?v=2"></script>
+  <script src="../assets/diagrams.js?v=2"></script>
 </body>
 </html>

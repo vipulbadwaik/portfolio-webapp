@@ -4,10 +4,10 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>13. Distributed systems concepts — HLD SDE-2 Study Guide</title>
-  <link rel="stylesheet" href="../assets/styles.css">
+  <link rel="stylesheet" href="../assets/styles.css?v=2">
   <script>
     (function(){
-      var t = localStorage.getItem('hld-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      var t = localStorage.getItem('hub-theme') || 'dark';
       document.documentElement.setAttribute('data-theme', t);
     })();
   </script>
@@ -36,10 +36,10 @@
       
         <article class="article">
           <div class="chapter-meta">
-            <span class="pill">Chapter 13 of 30</span>
+            <span class="pill">Chapter 13 of 32</span>
             <span class="pill pill-muted">Data &amp; Distributed Core</span>
-            <span class="pill pill-muted">⏱ 4 min read</span>
-            
+            <span class="pill pill-muted">6 min read</span>
+            <span class="pill pill-success">1 animated diagram</span>
           </div>
           <h1>13. Distributed systems concepts</h1>
           <h3 id="131-unique-id-generation">13.1 Unique ID generation<a class="heading-anchor" href="#131-unique-id-generation" aria-label="Link to section">#</a></h3>
@@ -138,6 +138,31 @@
 <p><strong>Q3. How do you generate unique IDs across 100 servers?</strong> Snowflake-style IDs with a unique machine ID per server, or ID range allocation from a central service.</p>
 <p><strong>Q4. What is a circuit breaker and why use it?</strong> It stops calls to a failing dependency after a threshold, failing fast instead of piling up timeouts and threads. It periodically lets a trial request through to test recovery.</p>
 <p><strong>Q5. Why add jitter to retries?</strong> Without jitter, all clients retry at the same moment and overload the recovering service again.</p>
+<h3 id="1311-split-brain-leader-leases-fencing-tokens-clock-skew">13.11 Split-brain, leader leases, fencing tokens &amp; clock skew<a class="heading-anchor" href="#1311-split-brain-leader-leases-fencing-tokens-clock-skew" aria-label="Link to section">#</a></h3>
+<p><strong>Split-brain</strong> happens when a network partition or a long GC pause convinces <strong>two nodes</strong> that they are both the active leader—causing duplicate jobs, corrupted writes, or double-charged accounts.</p>
+<div class="diagram-mount" data-spec="{&quot;type&quot;: &quot;sequence&quot;, &quot;title&quot;: &quot;Split-Brain Protection Using Fencing Tokens&quot;, &quot;actors&quot;: [{&quot;id&quot;: &quot;wa&quot;, &quot;label&quot;: &quot;Worker A&quot;, &quot;sub&quot;: &quot;Old leader (GC pause)&quot;, &quot;role&quot;: &quot;client&quot;}, {&quot;id&quot;: &quot;lk&quot;, &quot;label&quot;: &quot;Lock Service&quot;, &quot;sub&quot;: &quot;Monotonic token&quot;, &quot;role&quot;: &quot;edge&quot;}, {&quot;id&quot;: &quot;db&quot;, &quot;label&quot;: &quot;Storage / DB&quot;, &quot;sub&quot;: &quot;Checks max token&quot;, &quot;role&quot;: &quot;db&quot;}, {&quot;id&quot;: &quot;wb&quot;, &quot;label&quot;: &quot;Worker B&quot;, &quot;sub&quot;: &quot;New leader&quot;, &quot;role&quot;: &quot;worker&quot;}], &quot;messages&quot;: [{&quot;tag&quot;: &quot;1&quot;, &quot;from&quot;: &quot;wa&quot;, &quot;to&quot;: &quot;lk&quot;, &quot;label&quot;: &quot;acquire lock → token = 33&quot;}, {&quot;tag&quot;: &quot;2&quot;, &quot;note&quot;: true, &quot;label&quot;: &quot;Worker A hits long GC pause — lease expires!&quot;, &quot;kind&quot;: &quot;warn&quot;}, {&quot;tag&quot;: &quot;3&quot;, &quot;from&quot;: &quot;wb&quot;, &quot;to&quot;: &quot;lk&quot;, &quot;label&quot;: &quot;acquire lock → token = 34&quot;}, {&quot;tag&quot;: &quot;4&quot;, &quot;from&quot;: &quot;wb&quot;, &quot;to&quot;: &quot;db&quot;, &quot;label&quot;: &quot;write(data, token = 34) ✓ accepted&quot;}, {&quot;tag&quot;: &quot;5&quot;, &quot;from&quot;: &quot;wa&quot;, &quot;to&quot;: &quot;db&quot;, &quot;label&quot;: &quot;write(stale, token = 33) ✗ REJECTED (33 &lt; 34)&quot;, &quot;dashed&quot;: true}], &quot;steps&quot;: [{&quot;nodes&quot;: [&quot;wa&quot;, &quot;lk&quot;], &quot;edges&quot;: [0], &quot;text&quot;: &quot;Worker A acquires the lease lock and receives strictly increasing fencing token 33.&quot;}, {&quot;nodes&quot;: [&quot;wa&quot;], &quot;edges&quot;: [1], &quot;text&quot;: &quot;A long GC pause freezes Worker A until its TTL lease silently expires.&quot;}, {&quot;nodes&quot;: [&quot;wb&quot;, &quot;lk&quot;, &quot;db&quot;], &quot;edges&quot;: [2, 3], &quot;text&quot;: &quot;Worker B becomes leader with token 34 and writes safely; DB stores max token = 34.&quot;}, {&quot;nodes&quot;: [&quot;wa&quot;, &quot;db&quot;], &quot;edges&quot;: [4], &quot;text&quot;: &quot;Worker A wakes up and sends stale token 33 — storage rejects it because 33 &lt; 34!&quot;}]}" data-ascii="Worker A (leader, lease expires during GC pause)      Storage / DB          Worker B (new leader)
+  │ acquires lock (token = 33) ────────────────────────────────────────────▶ │
+  │ [STOP-THE-WORLD GC PAUSE — lease expires!]                               │
+  │                                                      ◀── acquires lock (token = 34)
+  │                                                      ◀── write(data, token = 34) ✓ accepted
+  │ wakes up! thinks it still holds lock!                                    │
+  │ write(stale, token = 33) ──────────────────────────▶ REJECTED (33 &lt; 34)! │"></div>
+<ul>
+<li><strong>Why a TTL lock alone is unsafe:</strong> Even if a lock expires after 10 seconds, a paused process can wake up 11 seconds later and still overwrite data. Checking the lock on the client side doesn&#x27;t help because it can pause <em>between</em> checking and writing.
+</li>
+<li><strong>Fencing token fix:</strong> The lock service hands out a <strong>strictly increasing sequence number</strong> (token <code>33</code>, then <code>34</code>) on every acquisition. The <strong>storage system</strong> remembers the highest token seen and rejects any write carrying an older token (<code>33 &lt; 34</code>).
+</li>
+<li><strong>Clock skew reality:</strong> Physical server clocks drift (NTP can jump forward <strong>or backward</strong> during correction). Never rely on <code>System.currentTimeMillis()</code> for strict distributed ordering or lock safety—use <strong>monotonic clocks</strong> for measuring durations, <strong>logical clocks / Lamport / fencing tokens</strong> for ordering, and <strong>Google TrueTime / HLC</strong> only where bounded uncertainty is explicitly engineered.
+</li></ul>
+<h3 id="1312-consensus-intuition-raft-paxos-in-practice">13.12 Consensus intuition: Raft &amp; Paxos in practice<a class="heading-anchor" href="#1312-consensus-intuition-raft-paxos-in-practice" aria-label="Link to section">#</a></h3>
+<p>You rarely implement Raft or Paxos from scratch in an SDE-2 interview, <strong>but knowing when and why systems use them is expected</strong>:</p>
+<ul>
+<li><strong>Core goal:</strong> Agree on a single ordered log of decisions across <code>2f + 1</code> nodes (e.g., 3 nodes tolerate 1 failure, 5 tolerate 2) despite crashes, delays, and partitions.
+</li>
+<li><strong>How Raft works in 4 sentences:</strong> One node is elected <strong>Leader</strong> per numbered <strong>term</strong>; all writes go through the leader. The leader appends the entry to its log and replicates to followers. Once a <strong>majority quorum</strong> acknowledges, the entry is <strong>committed</strong> and applied safely. If the leader stops sending heartbeats, followers increment the term and elect a new leader with the most up-to-date log.
+</li>
+<li><strong>Where consensus lives in real stacks:</strong> <strong>etcd</strong> (Kubernetes state), <strong>ZooKeeper / Kafka KRaft</strong> (metadata &amp; leader election), <strong>CockroachDB / Spanner / TiKV</strong> (replicated SQL shards). Never run consensus across huge write streams directly—put metadata and coordination on Raft, and shard bulk data across multiple Raft groups (Multi-Raft).
+</li></ul>
 <hr>
           <footer class="chapter-footer">
             <div class="complete-row">
@@ -156,13 +181,15 @@
 <a href="#137-gossip-heartbeats-failure-detection" class="">13.7 Gossip, heartbeats, failure detection</a>
 <a href="#138-bloom-filter" class="">13.8 Bloom filter</a>
 <a href="#139-other-probabilistic-structures" class="">13.9 Other probabilistic structures</a>
-<a href="#1310-interview-questions" class="">13.10 Interview questions</a></aside>
+<a href="#1310-interview-questions" class="">13.10 Interview questions</a>
+<a href="#1311-split-brain-leader-leases-fencing-tokens-clock-skew" class="">13.11 Split-brain, leader leases, fencing tokens &amp; clock skew</a>
+<a href="#1312-consensus-intuition-raft-paxos-in-practice" class="">13.12 Consensus intuition: Raft &amp; Paxos in practice</a></aside>
         
     </main>
   </div>
 
-  <script src="../assets/search-index.js"></script>
-  <script src="../assets/nav.js"></script>
-  <script src="../assets/diagrams.js"></script>
+  <script src="../assets/search-index.js?v=2"></script>
+  <script src="../assets/nav.js?v=2"></script>
+  <script src="../assets/diagrams.js?v=2"></script>
 </body>
 </html>

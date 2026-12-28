@@ -4,10 +4,10 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>12. Code quality &amp; testing — LLD SDE-2 Study Guide</title>
-  <link rel="stylesheet" href="../assets/styles.css">
+  <link rel="stylesheet" href="../assets/styles.css?v=2">
   <script>
     (function(){
-      var t = localStorage.getItem('lld-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      var t = localStorage.getItem('hub-theme') || 'dark';
       document.documentElement.setAttribute('data-theme', t);
     })();
   </script>
@@ -38,7 +38,7 @@
           <div class="chapter-meta">
             <span class="pill">Chapter 12 of 16</span>
             <span class="pill pill-muted">Interviews, Quality &amp; Prep</span>
-            <span class="pill pill-muted">⏱ 4 min read</span>
+            <span class="pill pill-muted">⏱ 5 min read</span>
             
           </div>
           <h1>12. Code quality, refactoring, and testing</h1>
@@ -155,6 +155,34 @@
     pool.shutdown();
 }</code></pre></div>
 <p><strong>Rules:</strong> inject dependencies (interfaces), inject <code>Clock</code> and random generators, keep business logic free of I/O, use fakes for repositories, one behavior per test with clear names, and test edge cases (empty, limits, invalid input, concurrency).</p>
+<h3 id="123-practical-tdd-mockito-common-code-smells">12.3 Practical TDD, Mockito &amp; common code smells<a class="heading-anchor" href="#123-practical-tdd-mockito-common-code-smells" aria-label="Link to section">#</a></h3>
+<ul>
+<li><strong>TDD rhythm (Red → Green → Refactor):</strong>
+<ol>
+<li><strong>Red:</strong> Write one failing unit test describing the next behavior (e.g., <em>&quot;rejects split when percentages sum to 99%&quot;</em>).
+</li>
+<li><strong>Green:</strong> Write the smallest code that makes it pass.
+</li>
+<li><strong>Refactor:</strong> Clean names/duplication while tests stay green.
+</li></ol>
+</li>
+<li><strong>Clean unit test with Mockito (test behavior, isolate external dependencies):</strong>
+</li></ul>
+<div class="code-card"><div class="code-header"><span class="code-lang">java</span><button class="copy-btn" type="button">Copy</button></div><pre><code>@Test
+<span class="tok-kw">void</span> checkoutChargesExactTotalAndSendsReceipt() {
+    PaymentGateway gateway = mock(PaymentGateway.<span class="tok-kw">class</span>);
+    when(gateway.charge(<span class="tok-str">&quot;u1&quot;</span>, <span class="tok-num">500</span>)).thenReturn(PaymentResult.SUCCESS);
+
+    OrderService service = <span class="tok-kw">new</span> OrderService(<span class="tok-kw">new</span> InMemoryOrderRepo(), gateway);
+    Order order = service.placeOrder(<span class="tok-str">&quot;u1&quot;</span>, List.of(<span class="tok-kw">new</span> Item(<span class="tok-str">&quot;Book&quot;</span>, <span class="tok-num">500</span>)));
+
+    assertEquals(OrderStatus.PAID, order.getStatus());
+    verify(gateway, times(<span class="tok-num">1</span>)).charge(<span class="tok-str">&quot;u1&quot;</span>, <span class="tok-num">500</span>);
+}</code></pre></div>
+<ul>
+<li><strong>Common code smells interviewers notice instantly:</strong>
+</li></ul>
+<div class="table-wrap"><table><thead><tr><th>Smell</th><th>Symptom</th><th>Refactoring fix</th></tr></thead><tbody><tr><td><strong>God class / Long method</strong></td><td>One <code>Manager</code> class doing validation, pricing, persistence, and email</td><td>Extract cohesive services &amp; strategies</td></tr><tr><td><strong>Primitive obsession</strong></td><td>Passing <code>double amount, String currency, String email</code> everywhere</td><td>Wrap in immutable Value Objects (<code>Money</code>, <code>Email</code>)</td></tr><tr><td><strong>Switch on type</strong></td><td>Giant <code>if (type == A) ... else if (type == B)</code> in 4 places</td><td>Replace with polymorphism / Strategy / State</td></tr><tr><td><strong>Feature envy</strong></td><td>Method mostly accesses another object&#x27;s getters</td><td>Move the behavior onto the object that owns the data</td></tr><tr><td><strong>Shotgun surgery</strong></td><td>One requirement forces tiny edits across 10 files</td><td>Co-locate related rules inside one domain module/aggregate</td></tr></tbody></table></div>
 <hr>
           <footer class="chapter-footer">
             <div class="complete-row">
@@ -165,13 +193,14 @@
           </footer>
         </article>
         <aside class="toc" aria-label="On this page"><div class="toc-title">On this page</div><a href="#121-code-smells-and-refactoring-with-examples" class="">12.1 Code smells and refactoring (with examples)</a>
-<a href="#122-designing-for-testability-with-a-unit-test" class="">12.2 Designing for testability (with a unit test)</a></aside>
+<a href="#122-designing-for-testability-with-a-unit-test" class="">12.2 Designing for testability (with a unit test)</a>
+<a href="#123-practical-tdd-mockito-common-code-smells" class="">12.3 Practical TDD, Mockito &amp; common code smells</a></aside>
         
     </main>
   </div>
 
-  <script src="../assets/search-index.js"></script>
-  <script src="../assets/nav.js"></script>
-  <script src="../assets/diagrams.js"></script>
+  <script src="../assets/search-index.js?v=2"></script>
+  <script src="../assets/nav.js?v=2"></script>
+  <script src="../assets/diagrams.js?v=2"></script>
 </body>
 </html>

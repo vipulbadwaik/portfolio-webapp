@@ -4,10 +4,10 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>12. Storage: blob, file &amp; search — HLD SDE-2 Study Guide</title>
-  <link rel="stylesheet" href="../assets/styles.css">
+  <link rel="stylesheet" href="../assets/styles.css?v=2">
   <script>
     (function(){
-      var t = localStorage.getItem('hld-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      var t = localStorage.getItem('hub-theme') || 'dark';
       document.documentElement.setAttribute('data-theme', t);
     })();
   </script>
@@ -36,10 +36,10 @@
       
         <article class="article">
           <div class="chapter-meta">
-            <span class="pill">Chapter 12 of 30</span>
+            <span class="pill">Chapter 12 of 32</span>
             <span class="pill pill-muted">Data &amp; Distributed Core</span>
-            <span class="pill pill-muted">⏱ 3 min read</span>
-            
+            <span class="pill pill-muted">5 min read</span>
+            <span class="pill pill-success">1 animated diagram</span>
           </div>
           <h1>12. Storage: blob, file, search</h1>
           <h3 id="121-storage-types">12.1 Storage types<a class="heading-anchor" href="#121-storage-types" aria-label="Link to section">#</a></h3>
@@ -110,6 +110,40 @@
 <li>Online: click-through rate, zero-result rate, conversion, time to first click, A/B tests.
 </li></ul>
 <p><strong>Q. Search results are relevant but slow. What do you check?</strong> Expensive queries (wildcards, scripts, deep pagination), too many or too few shards, missing filter caching, heavy aggregations, and JVM/GC pressure. Add replicas for read QPS and cache popular queries.</p>
+<h3 id="124-object-storage-internals-lifecycle-tiers-s3-gcs-blob">12.4 Object storage internals &amp; lifecycle tiers (S3 / GCS / Blob)<a class="heading-anchor" href="#124-object-storage-internals-lifecycle-tiers-s3-gcs-blob" aria-label="Link to section">#</a></h3>
+<ul>
+<li><strong>Why object storage scales virtually infinitely:</strong> Unlike a filesystem with nested directory locks, object stores keep flat key → blob mappings indexed by metadata services, replicate chunks across multiple availability zones (typically 11 nines durability = <code>99.999999999%</code>), and serve reads directly over HTTP.
+</li>
+<li><strong>Multipart + pre-signed uploads:</strong> Never stream a 2 GB video through your app servers. Issue short-lived <strong>pre-signed URLs</strong> so the client uploads 5–10 MB chunks directly to object storage in parallel, then sends the ETags list to your API to assemble.
+</li>
+<li><strong>Storage tiers &amp; cost levers:</strong>
+<ul>
+<li><strong>Hot / Standard:</strong> Frequent access, millisecond first-byte (active images, recent videos, JS bundles).
+</li>
+<li><strong>Infrequent Access (IA):</strong> Cheaper per GB, small per-retrieval fee (older invoices, 30–90 day logs).
+</li>
+<li><strong>Archive / Glacier:</strong> Pennies per GB, minutes-to-hours retrieval (compliance archives, 7-year audit logs).
+</li>
+<li>Automate transitions using <strong>lifecycle policies</strong> (e.g., Standard → IA after 30 days → Glacier after 180 days → delete after 7 years).
+</li></ul>
+</li>
+<li><strong>Immutable keys + CDN:</strong> Store versioned immutable object keys (<code>avatars/u42-v9.webp</code>) with <code>Cache-Control: public, max-age=31536000, immutable</code> so CDN cache invalidation is rarely needed.
+</li></ul>
+<h3 id="125-search-engine-internals-inverted-index-segments-refresh">12.5 Search engine internals: inverted index, segments &amp; refresh<a class="heading-anchor" href="#125-search-engine-internals-inverted-index-segments-refresh" aria-label="Link to section">#</a></h3>
+<div class="diagram-mount" data-spec="{&quot;type&quot;: &quot;arch&quot;, &quot;title&quot;: &quot;Search Engine Internals: Inverted Index &amp; Segments&quot;, &quot;nodeW&quot;: 176, &quot;colGap&quot;: 56, &quot;rowGap&quot;: 48, &quot;nodes&quot;: [{&quot;id&quot;: &quot;doc&quot;, &quot;label&quot;: &quot;Document Write&quot;, &quot;sub&quot;: &quot;Via CDC / outbox&quot;, &quot;role&quot;: &quot;client&quot;, &quot;col&quot;: 0, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;an&quot;, &quot;label&quot;: &quot;Analyzer&quot;, &quot;sub&quot;: &quot;Tokenize, lowercase, stem&quot;, &quot;role&quot;: &quot;edge&quot;, &quot;col&quot;: 1, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;buf&quot;, &quot;label&quot;: &quot;In-Memory Buffer&quot;, &quot;sub&quot;: &quot;+ Translog (WAL)&quot;, &quot;role&quot;: &quot;cache&quot;, &quot;col&quot;: 2, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;seg&quot;, &quot;label&quot;: &quot;Immutable Segments&quot;, &quot;sub&quot;: &quot;Refresh ~1s · NRT search&quot;, &quot;role&quot;: &quot;db&quot;, &quot;col&quot;: 3, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;idx&quot;, &quot;label&quot;: &quot;Inverted Index&quot;, &quot;sub&quot;: &quot;term → [doc IDs + positions]&quot;, &quot;role&quot;: &quot;service&quot;, &quot;col&quot;: 2, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;mrg&quot;, &quot;label&quot;: &quot;Segment Merge&quot;, &quot;sub&quot;: &quot;Compact &amp; drop deletes&quot;, &quot;role&quot;: &quot;worker&quot;, &quot;col&quot;: 3, &quot;row&quot;: 1}], &quot;edges&quot;: [{&quot;from&quot;: &quot;doc&quot;, &quot;to&quot;: &quot;an&quot;}, {&quot;from&quot;: &quot;an&quot;, &quot;to&quot;: &quot;buf&quot;}, {&quot;from&quot;: &quot;buf&quot;, &quot;to&quot;: &quot;seg&quot;, &quot;label&quot;: &quot;~1s refresh&quot;}, {&quot;from&quot;: &quot;seg&quot;, &quot;to&quot;: &quot;idx&quot;}, {&quot;from&quot;: &quot;seg&quot;, &quot;to&quot;: &quot;mrg&quot;, &quot;dashed&quot;: true, &quot;label&quot;: &quot;compact&quot;}], &quot;steps&quot;: [{&quot;nodes&quot;: [&quot;doc&quot;, &quot;an&quot;, &quot;buf&quot;], &quot;edges&quot;: [0, 1], &quot;text&quot;: &quot;Text is tokenized and normalized into terms, appended to the translog and RAM buffer.&quot;}, {&quot;nodes&quot;: [&quot;buf&quot;, &quot;seg&quot;, &quot;idx&quot;], &quot;edges&quot;: [2, 3], &quot;text&quot;: &quot;Every ~1 second, a new immutable Lucene segment builds an inverted index for near-real-time search.&quot;}, {&quot;nodes&quot;: [&quot;seg&quot;, &quot;mrg&quot;], &quot;edges&quot;: [4], &quot;text&quot;: &quot;Background merges compact tiny segments and permanently remove deleted documents.&quot;}]}" data-ascii="Document ──▶ Analyzer (tokenize, lowercase, stem) ──▶ Inverted Index (term → [doc IDs + positions])
+                                                            │
+Write ──▶ In-memory buffer ──(refresh ~1s)──▶ Immutable Segment ──(merge)──▶ Larger Segments
+                                                     │
+                                              Translog (WAL for durability)"></div>
+<ul>
+<li><strong>Inverted index:</strong> Maps every normalized term (<code>&quot;iphone&quot;</code>, <code>&quot;pro&quot;</code>) to a sorted posting list of document IDs containing it (plus term frequency and positions for phrase queries). Intersecting posting lists is orders of magnitude faster than scanning rows with <code>LIKE &#x27;%term%&#x27;</code>.
+</li>
+<li><strong>Near-real-time (NRT) writes:</strong> Writes append to a <strong>translog</strong> (for crash recovery) and an in-memory buffer. Every ~1 second (<code>refresh_interval</code>), Elasticsearch creates a tiny immutable <strong>Lucene segment</strong> that becomes searchable immediately. Background <strong>segment merges</strong> combine small segments and drop deleted docs.
+</li>
+<li><strong>Treat search as a derived index, never the source of truth:</strong> Keep authoritative data in PostgreSQL/DynamoDB and sync changes to Elasticsearch/OpenSearch via <strong>CDC (Debezium → Kafka)</strong> or an async outbox worker. Rebuild bad mappings cleanly using <strong>zero-downtime index aliases</strong> (build <code>products_v2</code> → backfill → swap alias atomically).
+</li>
+<li><strong>Deep pagination trap:</strong> <code>from=10000, size=20</code> forces every shard to sort 10,020 docs and send them to the coordinator. Use <strong><code>search_after</code></strong> (cursor pagination) or <strong>Point-in-Time (PIT)</strong> snapshots for deep scrolling.
+</li></ul>
 <hr>
           <footer class="chapter-footer">
             <div class="complete-row">
@@ -122,13 +156,15 @@
         <aside class="toc" aria-label="On this page"><div class="toc-title">On this page</div><a href="#121-storage-types" class="">12.1 Storage types</a>
 <a href="#122-search" class="">12.2 Search</a>
 <a href="#123-interview-questions" class="">12.3 Interview questions</a>
-<a href="#124-search-relevance-and-ranking-basics" class="">12.4 Search relevance and ranking basics</a></aside>
+<a href="#124-search-relevance-and-ranking-basics" class="">12.4 Search relevance and ranking basics</a>
+<a href="#124-object-storage-internals-lifecycle-tiers-s3-gcs-blob" class="">12.4 Object storage internals &amp; lifecycle tiers (S3 / GCS / Blob)</a>
+<a href="#125-search-engine-internals-inverted-index-segments-refresh" class="">12.5 Search engine internals: inverted index, segments &amp; refresh</a></aside>
         
     </main>
   </div>
 
-  <script src="../assets/search-index.js"></script>
-  <script src="../assets/nav.js"></script>
-  <script src="../assets/diagrams.js"></script>
+  <script src="../assets/search-index.js?v=2"></script>
+  <script src="../assets/nav.js?v=2"></script>
+  <script src="../assets/diagrams.js?v=2"></script>
 </body>
 </html>

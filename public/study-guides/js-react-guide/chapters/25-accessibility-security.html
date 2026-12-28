@@ -4,10 +4,10 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>25. Accessibility &amp; security — JavaScript &amp; React Guide</title>
-  <link rel="stylesheet" href="../assets/styles.css">
+  <link rel="stylesheet" href="../assets/styles.css?v=2">
   <script>
     (function(){
-      var t = localStorage.getItem('js-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      var t = localStorage.getItem('hub-theme') || 'dark';
       document.documentElement.setAttribute('data-theme', t);
     })();
   </script>
@@ -35,38 +35,37 @@
         <article class="article">
           <div class="chapter-meta"><span class="pill">Chapter 25 of 31</span><span class="pill pill-muted">React Deep Dive</span><span class="pill pill-muted">⏱ 1 min read</span></div>
           <h1>25. Accessibility and security in React</h1>
-          <h3 id="251-accessibility">25.1 Accessibility<a class="heading-anchor" href="#251-accessibility" aria-label="Link to section">#</a></h3>
+          <h3 id="251-accessibility-essentials">25.1 Accessibility essentials<a class="heading-anchor" href="#251-accessibility-essentials" aria-label="Link to section">#</a></h3>
 <ul>
-<li>Semantic elements (<code>&lt;button&gt;</code>, <code>&lt;a href&gt;</code>, <code>&lt;label htmlFor&gt;</code>, headings), not <code>div onClick</code>.
+<li>Prefer <strong>semantic HTML</strong> (<code>&lt;button&gt;</code>, <code>&lt;nav&gt;</code>, <code>&lt;main&gt;</code>, <code>&lt;label htmlFor&gt;</code>) over clickable <code>&lt;div onClick&gt;</code>.
 </li>
-<li><code>useId</code> for label/ARIA relationships.
+<li>Support full keyboard usage (<code>Enter</code>/<code>Space</code> on buttons, <code>Escape</code> closes modals, focus trap inside dialogs, restore focus on close).
 </li>
-<li>Manage focus on route changes and in modals; return focus on close.
-</li>
-<li><code>aria-live</code> regions for async updates; <code>aria-expanded</code>, <code>aria-controls</code> for toggles.
-</li>
-<li>Lint with <code>eslint-plugin-jsx-a11y</code>; test with axe and keyboard.
+<li>Announce async updates (toasts, search result counts) with <code>aria-live=&quot;polite&quot;</code>. Never rely on color alone to signal errors.
 </li></ul>
-<h3 id="252-security">25.2 Security<a class="heading-anchor" href="#252-security" aria-label="Link to section">#</a></h3>
+<h3 id="252-security-essentials-xss-csrf">25.2 Security essentials (XSS &amp; CSRF)<a class="heading-anchor" href="#252-security-essentials-xss-csrf" aria-label="Link to section">#</a></h3>
 <ul>
-<li>React escapes text in JSX, which prevents most XSS.
+<li><strong>XSS:</strong> React escapes <code>{value}</code> automatically—the main danger spots are <strong><code>dangerouslySetInnerHTML</code></strong> (always sanitize with DOMPurify first) and <strong>unvalidated URLs</strong> (<code>&lt;a href=&quot;javascript:alert(1)&quot;&gt;</code> — allow only <code>http:</code>, <code>https:</code>, <code>mailto:</code>).
 </li>
-<li>Dangerous: <code>dangerouslySetInnerHTML</code> (sanitize with DOMPurify), user-controlled URLs in <code>href</code>/<code>src</code> (block <code>javascript:</code>), <code>eval</code>, injecting into <code>&lt;script&gt;</code> during SSR (serialize data safely), third-party scripts.
+<li><strong>CSRF (Cross-Site Request Forgery):</strong> If you authenticate with cookies, an attacker&#x27;s site can trigger requests carrying the browser&#x27;s cookie automatically. Defend with:
+<ol>
+<li><strong><code>SameSite=Lax</code> (or <code>Strict</code>)</strong> on session cookies.
 </li>
-<li>Do not store long-lived tokens in localStorage; prefer HttpOnly cookies or a BFF.
+<li><strong><code>HttpOnly; Secure</code></strong> flags so JS cannot steal tokens.
 </li>
-<li>Environment variables exposed to the client (<code>NEXT_PUBLIC_*</code>, <code>VITE_*</code>) are public; never put secrets there.
+<li><strong>Anti-CSRF token</strong> (synchronizer token or double-submit header) or custom header checked on state-changing requests (<code>POST</code>/<code>PUT</code>/<code>DELETE</code>).
+</li></ol>
 </li></ul>
 <hr>
           <footer class="chapter-footer">
             <div class="complete-row"><span>Finished revising this chapter? Track your progress across the guide.</span><button class="complete-btn" id="complete-chapter-btn" type="button">○ Mark chapter complete</button></div>
             <div class="prev-next"><a class="pn-card prev" href="24-testing-react.html"><span class="pn-label">← Previous</span><span class="pn-title">24. Testing React</span></a><a class="pn-card next" href="26-react-production-bugs.html"><span class="pn-label">Next →</span><span class="pn-title">26. React production bugs</span></a></div>
           </footer>
-        </article><aside class="toc" aria-label="On this page"><div class="toc-title">On this page</div><a href="#251-accessibility" class="">25.1 Accessibility</a>
-<a href="#252-security" class="">25.2 Security</a></aside></main>
+        </article><aside class="toc" aria-label="On this page"><div class="toc-title">On this page</div><a href="#251-accessibility-essentials" class="">25.1 Accessibility essentials</a>
+<a href="#252-security-essentials-xss-csrf" class="">25.2 Security essentials (XSS &amp; CSRF)</a></aside></main>
   </div>
-  <script src="../assets/search-index.js"></script>
-  <script src="../assets/nav.js"></script>
-  <script src="../assets/diagrams.js"></script>
+  <script src="../assets/search-index.js?v=2"></script>
+  <script src="../assets/nav.js?v=2"></script>
+  <script src="../assets/diagrams.js?v=2"></script>
 </body>
 </html>

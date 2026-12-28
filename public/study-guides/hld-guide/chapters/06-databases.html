@@ -4,10 +4,10 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>6. Databases — HLD SDE-2 Study Guide</title>
-  <link rel="stylesheet" href="../assets/styles.css">
+  <link rel="stylesheet" href="../assets/styles.css?v=2">
   <script>
     (function(){
-      var t = localStorage.getItem('hld-guide-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+      var t = localStorage.getItem('hub-theme') || 'dark';
       document.documentElement.setAttribute('data-theme', t);
     })();
   </script>
@@ -36,10 +36,10 @@
       
         <article class="article">
           <div class="chapter-meta">
-            <span class="pill">Chapter 6 of 30</span>
+            <span class="pill">Chapter 6 of 32</span>
             <span class="pill pill-muted">Data &amp; Distributed Core</span>
-            <span class="pill pill-muted">⏱ 10 min read</span>
-            
+            <span class="pill pill-muted">11 min read</span>
+            <span class="pill pill-success">1 animated diagram</span>
           </div>
           <h1>6. Databases</h1>
           <h3 id="61-relational-sql">6.1 Relational (SQL)<a class="heading-anchor" href="#61-relational-sql" aria-label="Link to section">#</a></h3>
@@ -248,6 +248,23 @@
 <p><strong>Q3. GSI vs LSI?</strong> A GSI has a different partition key, can be added any time, and is eventually consistent. An LSI keeps the same partition key with a different sort key, must be created with the table, and supports strongly consistent reads.</p>
 <p><strong>Q4. Why does Cassandra need one table per query?</strong> Reads must target a partition key, and data is sorted only by clustering columns. To query by a different key or order, you store the data again in another table designed for that query.</p>
 <p><strong>Q5. How do you store money?</strong> Integer minor units (paise/cents) or a fixed-precision decimal type, never floating point. Store the currency code too.</p>
+<h3 id="67-database-internals-b-tree-vs-lsm-tree-wal-and-mvcc">6.7 Database internals: B-Tree vs LSM-Tree, WAL, and MVCC<a class="heading-anchor" href="#67-database-internals-b-tree-vs-lsm-tree-wal-and-mvcc" aria-label="Link to section">#</a></h3>
+<p>Interviewers love asking <em>why</em> Postgres handles joins and point lookups so well while Cassandra/RocksDB swallow huge write-heavy log streams. The answer is the storage engine:</p>
+<div class="diagram-mount" data-spec="{&quot;type&quot;: &quot;arch&quot;, &quot;title&quot;: &quot;Storage Engines: B-Tree vs LSM-Tree Write Path&quot;, &quot;nodeW&quot;: 182, &quot;colGap&quot;: 56, &quot;rowGap&quot;: 48, &quot;groups&quot;: [{&quot;label&quot;: &quot;B-Tree (PostgreSQL / MySQL)&quot;, &quot;nodes&quot;: [&quot;bw&quot;, &quot;bp&quot;, &quot;bd&quot;]}, {&quot;label&quot;: &quot;LSM-Tree (Cassandra / RocksDB)&quot;, &quot;nodes&quot;: [&quot;lw&quot;, &quot;lm&quot;, &quot;ls&quot;]}], &quot;nodes&quot;: [{&quot;id&quot;: &quot;bw&quot;, &quot;label&quot;: &quot;Write + WAL&quot;, &quot;sub&quot;: &quot;Append redo log&quot;, &quot;role&quot;: &quot;client&quot;, &quot;col&quot;: 0, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;bp&quot;, &quot;label&quot;: &quot;In-Place B-Tree Page&quot;, &quot;sub&quot;: &quot;8–16 KB sorted pages&quot;, &quot;role&quot;: &quot;db&quot;, &quot;col&quot;: 1, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;bd&quot;, &quot;label&quot;: &quot;Fast Point Reads&quot;, &quot;sub&quot;: &quot;O(log N) · 3–4 page hops&quot;, &quot;role&quot;: &quot;service&quot;, &quot;col&quot;: 2, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;lw&quot;, &quot;label&quot;: &quot;Write + WAL&quot;, &quot;sub&quot;: &quot;Sequential append only&quot;, &quot;role&quot;: &quot;client&quot;, &quot;col&quot;: 0, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;lm&quot;, &quot;label&quot;: &quot;MemTable (RAM)&quot;, &quot;sub&quot;: &quot;Sorted in memory&quot;, &quot;role&quot;: &quot;cache&quot;, &quot;col&quot;: 1, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;ls&quot;, &quot;label&quot;: &quot;SSTables + Compaction&quot;, &quot;sub&quot;: &quot;Immutable files + Bloom filter&quot;, &quot;role&quot;: &quot;storage&quot;, &quot;col&quot;: 2, &quot;row&quot;: 1}], &quot;edges&quot;: [{&quot;from&quot;: &quot;bw&quot;, &quot;to&quot;: &quot;bp&quot;, &quot;label&quot;: &quot;random I/O&quot;}, {&quot;from&quot;: &quot;bp&quot;, &quot;to&quot;: &quot;bd&quot;}, {&quot;from&quot;: &quot;lw&quot;, &quot;to&quot;: &quot;lm&quot;, &quot;label&quot;: &quot;seq write&quot;}, {&quot;from&quot;: &quot;lm&quot;, &quot;to&quot;: &quot;ls&quot;, &quot;label&quot;: &quot;flush&quot;}], &quot;steps&quot;: [{&quot;nodes&quot;: [&quot;bw&quot;, &quot;bp&quot;, &quot;bd&quot;], &quot;edges&quot;: [0, 1], &quot;text&quot;: &quot;B-Trees update fixed-size pages in place — blazing reads &amp; transactions, higher write amplification.&quot;}, {&quot;nodes&quot;: [&quot;lw&quot;, &quot;lm&quot;, &quot;ls&quot;], &quot;edges&quot;: [2, 3], &quot;text&quot;: &quot;LSM-Trees turn every write into sequential appends (WAL + MemTable → SSTable) for massive write throughput.&quot;}]}" data-ascii="B-Tree (PostgreSQL / MySQL InnoDB)       LSM-Tree (Cassandra / RocksDB / ScyllaDB)
+  Write: random update in-place page       Write: append MemTable → sequential SSTable
+  Read:  O(log N) single tree lookup       Read:  MemTable + Bloom filter + SSTable levels
+  Trade: great reads, write amplification  Trade: huge write throughput, compaction cost"></div>
+<ul>
+<li><strong>Write-Ahead Log (WAL):</strong> Before modifying data pages, the database appends the change sequentially to an append-only log on disk and flushes (<code>fsync</code>). If power fails mid-write, the DB replays the WAL to recover—this is how durability (<code>D</code> in ACID) works without random disk seeks on every commit.
+</li>
+<li><strong>B-Tree (used by PostgreSQL, MySQL):</strong> Keeps sorted keys in fixed-size pages (typically 8–16 KB) on disk. Point reads and range scans hit only 3–4 pages even for millions of rows. Writes must find and update existing pages (random I/O), and page splits add overhead under heavy random inserts.
+</li>
+<li><strong>LSM-Tree (Log-Structured Merge-tree — Cassandra, RocksDB, ScyllaDB, HBase):</strong> Incoming writes go sequentially to the WAL and an in-memory sorted buffer (<strong>MemTable</strong>). When full, it flushes to an immutable sorted file (<strong>SSTable</strong>). Background <strong>compaction</strong> merges SSTables and removes overwritten/deleted rows (tombstones). Writes are blazing fast (sequential I/O); reads may check several SSTables unless narrowed by <strong>Bloom filters</strong> and fence pointers.
+</li>
+<li><strong>MVCC (Multi-Version Concurrency Control):</strong> Instead of locking readers when a writer updates a row, databases keep multiple timestamped versions of a row so <strong>readers never block writers and writers never block readers</strong>. PostgreSQL appends a new row tuple and relies on <code>VACUUM</code> to clean dead versions; MySQL InnoDB updates in place and keeps older versions in an <strong>undo log</strong>.
+</li>
+<li><strong>Interview rule of thumb:</strong> Need strong transactions, ad-hoc indexes, and fast reads/updates? Pick <strong>B-Tree (Postgres/MySQL)</strong>. Ingesting billions of append-only events, time-series points, or messages? Pick <strong>LSM-Tree (Cassandra/ScyllaDB/ClickHouse)</strong>.
+</li></ul>
 <hr>
           <footer class="chapter-footer">
             <div class="complete-row">
@@ -271,13 +288,14 @@
 <a href="#684-dynamodb-modeling-and-single-table-design" class="toc-h4">6.8.4 DynamoDB modeling and single-table design</a>
 <a href="#685-mongodb-embed-vs-reference" class="toc-h4">6.8.5 MongoDB: embed vs reference</a>
 <a href="#686-modeling-for-common-problems-cheat-sheet" class="toc-h4">6.8.6 Modeling for common problems (cheat sheet)</a>
-<a href="#687-data-modeling-interview-questions" class="toc-h4">6.8.7 Data modeling interview questions</a></aside>
+<a href="#687-data-modeling-interview-questions" class="toc-h4">6.8.7 Data modeling interview questions</a>
+<a href="#67-database-internals-b-tree-vs-lsm-tree-wal-and-mvcc" class="">6.7 Database internals: B-Tree vs LSM-Tree, WAL, and MVCC</a></aside>
         
     </main>
   </div>
 
-  <script src="../assets/search-index.js"></script>
-  <script src="../assets/nav.js"></script>
-  <script src="../assets/diagrams.js"></script>
+  <script src="../assets/search-index.js?v=2"></script>
+  <script src="../assets/nav.js?v=2"></script>
+  <script src="../assets/diagrams.js?v=2"></script>
 </body>
 </html>

@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>32. Scaling &amp; classic deep dives — HLD SDE-2 Study Guide</title>
+  <link rel="stylesheet" href="../assets/styles.css?v=2">
+  <script>
+    (function(){
+      var t = localStorage.getItem('hub-theme') || 'dark';
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+</head>
+<body data-chapter="32-scaling-classic-deep-dives">
+  <div class="reading-progress" id="reading-progress"></div>
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Toggle menu">☰</button>
+    <a class="topbar-brand" href="../index.html">
+      <span class="brand-badge">HLD</span>
+      <span>System Design Guide · SDE-2</span>
+    </a>
+    <div class="topbar-spacer"></div>
+    <button class="search-trigger js-open-search" type="button" aria-label="Search chapters and diagrams">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Search chapters &amp; diagrams...</span>
+      <kbd>/</kbd>
+    </button>
+    <button class="icon-btn" id="theme-toggle" type="button">🌙 Dark</button>
+  </header>
+
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+  <div class="shell">
+    <nav class="sidebar" id="sidebar" aria-label="Chapters"></nav>
+    <main class="main">
+      
+        <article class="article">
+          <div class="chapter-meta">
+            <span class="pill">Chapter 32 of 32</span>
+            <span class="pill pill-muted">Prep, Scenarios &amp; Reference</span>
+            <span class="pill pill-muted">9 min read</span>
+            <span class="pill pill-success">4 animated diagrams</span>
+          </div>
+          <h1>32. Scale from zero to millions &amp; classic deep dives</h1>
+          <p>Original deep-dive walkthroughs covering the essential scaling progression and classic distributed-system designs that complete your HLD revision library.</p>
+<h3 id="321-scaling-from-zero-to-millions-of-users-step-by-step-evolution">32.1 Scaling from zero to millions of users (step-by-step evolution)<a class="heading-anchor" href="#321-scaling-from-zero-to-millions-of-users-step-by-step-evolution" aria-label="Link to section">#</a></h3>
+<p>Interviews rarely expect you to start with 40 microservices on minute one. Evolve the architecture step by step as bottlenecks appear:</p>
+<div class="diagram-mount" data-spec="{&quot;type&quot;: &quot;arch&quot;, &quot;title&quot;: &quot;Scaling from Zero to Millions of Users&quot;, &quot;banner&quot;: {&quot;left&quot;: &quot;MVP (1 box)&quot;, &quot;right&quot;: &quot;Global multi-region scale&quot;}, &quot;nodeW&quot;: 152, &quot;colGap&quot;: 38, &quot;rowGap&quot;: 44, &quot;nodes&quot;: [{&quot;id&quot;: &quot;s1&quot;, &quot;label&quot;: &quot;1. Single Server&quot;, &quot;sub&quot;: &quot;App + DB on 1 box&quot;, &quot;role&quot;: &quot;client&quot;, &quot;col&quot;: 0, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;s2&quot;, &quot;label&quot;: &quot;2. Separate DB&quot;, &quot;sub&quot;: &quot;Independent scaling&quot;, &quot;role&quot;: &quot;db&quot;, &quot;col&quot;: 1, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;s3&quot;, &quot;label&quot;: &quot;3. LB + Replicas&quot;, &quot;sub&quot;: &quot;Stateless web tier&quot;, &quot;role&quot;: &quot;edge&quot;, &quot;col&quot;: 2, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;s4&quot;, &quot;label&quot;: &quot;4. Cache + Read DB&quot;, &quot;sub&quot;: &quot;Redis + read replicas&quot;, &quot;role&quot;: &quot;cache&quot;, &quot;col&quot;: 3, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;s5&quot;, &quot;label&quot;: &quot;5. CDN + S3&quot;, &quot;sub&quot;: &quot;Offload media/static&quot;, &quot;role&quot;: &quot;storage&quot;, &quot;col&quot;: 3, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;s6&quot;, &quot;label&quot;: &quot;6. Async Queues&quot;, &quot;sub&quot;: &quot;Kafka / SQS workers&quot;, &quot;role&quot;: &quot;queue&quot;, &quot;col&quot;: 2, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;s7&quot;, &quot;label&quot;: &quot;7. Multi-Region&quot;, &quot;sub&quot;: &quot;GeoDNS + failover&quot;, &quot;role&quot;: &quot;service&quot;, &quot;col&quot;: 1, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;s8&quot;, &quot;label&quot;: &quot;8. DB Sharding&quot;, &quot;sub&quot;: &quot;Horizontal write scale&quot;, &quot;role&quot;: &quot;db&quot;, &quot;col&quot;: 0, &quot;row&quot;: 1}], &quot;edges&quot;: [{&quot;from&quot;: &quot;s1&quot;, &quot;to&quot;: &quot;s2&quot;}, {&quot;from&quot;: &quot;s2&quot;, &quot;to&quot;: &quot;s3&quot;}, {&quot;from&quot;: &quot;s3&quot;, &quot;to&quot;: &quot;s4&quot;}, {&quot;from&quot;: &quot;s4&quot;, &quot;to&quot;: &quot;s5&quot;}, {&quot;from&quot;: &quot;s5&quot;, &quot;to&quot;: &quot;s6&quot;}, {&quot;from&quot;: &quot;s6&quot;, &quot;to&quot;: &quot;s7&quot;}, {&quot;from&quot;: &quot;s7&quot;, &quot;to&quot;: &quot;s8&quot;}], &quot;steps&quot;: [{&quot;nodes&quot;: [&quot;s1&quot;, &quot;s2&quot;, &quot;s3&quot;], &quot;edges&quot;: [0, 1], &quot;text&quot;: &quot;Start simple; separate the DB and add an LB with stateless app replicas when traffic grows.&quot;}, {&quot;nodes&quot;: [&quot;s4&quot;, &quot;s5&quot;, &quot;s6&quot;], &quot;edges&quot;: [2, 3, 4], &quot;text&quot;: &quot;Offload hot reads to Redis/replicas, static media to CDN+S3, and slow work to Kafka/SQS.&quot;}, {&quot;nodes&quot;: [&quot;s7&quot;, &quot;s8&quot;], &quot;edges&quot;: [5, 6], &quot;text&quot;: &quot;Only go multi-region and shard writes once latency, HA, or DB ceilings truly demand it.&quot;}]}" data-ascii="Single Server ──▶ Separate DB ──▶ LB + App Replicas ──▶ Cache + Read Replicas ──▶ CDN + S3 ──▶ Multi-Region + Queues + Shards"></div>
+<div class="table-wrap"><table><thead><tr><th>Stage</th><th>Bottleneck hit</th><th>Change you make</th></tr></thead><tbody><tr><td><strong>1. Single server</strong></td><td>Everything runs on one box</td><td>DNS → 1 web/API server + local DB (fine for early MVP).</td></tr><tr><td><strong>2. Separate DB tier</strong></td><td>Web &amp; DB compete for CPU/RAM</td><td>Split app server and managed DB onto separate hosts so each scales independently.</td></tr><tr><td><strong>3. Load balancer + stateless replicas</strong></td><td>One app server hits CPU limit or dies</td><td>Move sessions out to <strong>Redis</strong>, put an <strong>L4/L7 LB</strong> in front of N stateless app servers.</td></tr><tr><td><strong>4. DB read replicas + Redis cache</strong></td><td>Read-heavy traffic melts DB primary</td><td>Route writes to Primary, reads to replicas; cache hot keys in <strong>Redis</strong> (cache-aside).</td></tr><tr><td><strong>5. CDN + Object storage</strong></td><td>Media &amp; JS bundles eat app bandwidth</td><td>Upload assets to <strong>S3</strong> and serve via <strong>CDN</strong> edge PoPs near users.</td></tr><tr><td><strong>6. Async queues</strong></td><td>Slow jobs (email, video, invoices) time out</td><td>Offload slow work behind <strong>Kafka / SQS</strong> workers so API responses stay fast.</td></tr><tr><td><strong>7. Multi-region + GeoDNS</strong></td><td>Faraway users see high latency; single region is a SPOF</td><td>Deploy regional stacks with GeoDNS routing + cross-region failover.</td></tr><tr><td><strong>8. Horizontal DB sharding</strong></td><td>Single DB primary hits write/storage ceiling</td><td>Partition data across shards (by <code>user_id</code> / <code>tenant_id</code> / hash) once vertical scaling &amp; caching aren&#x27;t enough.</td></tr></tbody></table></div>
+<p><strong>Interview golden rule:</strong> Introduce each component only <em>when a number or bottleneck justifies it</em>, and mention monitoring/automation at every stage.</p>
+<h3 id="322-design-a-distributed-key-value-store-dynamo-style-deep-dive">32.2 Design a distributed key-value store (Dynamo-style deep dive)<a class="heading-anchor" href="#322-design-a-distributed-key-value-store-dynamo-style-deep-dive" aria-label="Link to section">#</a></h3>
+<p>Goal: store/fetch <code>(key → value)</code> across hundreds of nodes with high availability, tunable consistency, and zero single point of failure.</p>
+<div class="diagram-mount" data-spec="{&quot;type&quot;: &quot;arch&quot;, &quot;title&quot;: &quot;Dynamo-Style Distributed Key-Value Store&quot;, &quot;nodeW&quot;: 176, &quot;colGap&quot;: 68, &quot;rowGap&quot;: 48, &quot;nodes&quot;: [{&quot;id&quot;: &quot;c&quot;, &quot;label&quot;: &quot;Client&quot;, &quot;role&quot;: &quot;client&quot;, &quot;col&quot;: 0, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;co&quot;, &quot;label&quot;: &quot;Coordinator Node&quot;, &quot;sub&quot;: &quot;Routes W / R quorum&quot;, &quot;role&quot;: &quot;edge&quot;, &quot;col&quot;: 1, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;hr&quot;, &quot;label&quot;: &quot;Consistent Hash Ring&quot;, &quot;sub&quot;: &quot;Virtual nodes (vnodes)&quot;, &quot;role&quot;: &quot;service&quot;, &quot;col&quot;: 2, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;r1&quot;, &quot;label&quot;: &quot;Replica Nodes (N=3)&quot;, &quot;sub&quot;: &quot;Vector clocks · LSM-tree&quot;, &quot;role&quot;: &quot;db&quot;, &quot;col&quot;: 3, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;gs&quot;, &quot;label&quot;: &quot;Gossip Protocol&quot;, &quot;sub&quot;: &quot;Peer failure detection&quot;, &quot;role&quot;: &quot;queue&quot;, &quot;col&quot;: 2, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;mt&quot;, &quot;label&quot;: &quot;Merkle Tree Sync&quot;, &quot;sub&quot;: &quot;Anti-entropy repair&quot;, &quot;role&quot;: &quot;worker&quot;, &quot;col&quot;: 3, &quot;row&quot;: 1}], &quot;edges&quot;: [{&quot;from&quot;: &quot;c&quot;, &quot;to&quot;: &quot;co&quot;}, {&quot;from&quot;: &quot;co&quot;, &quot;to&quot;: &quot;hr&quot;}, {&quot;from&quot;: &quot;hr&quot;, &quot;to&quot;: &quot;r1&quot;, &quot;label&quot;: &quot;R+W&gt;N&quot;}, {&quot;from&quot;: &quot;gs&quot;, &quot;to&quot;: &quot;r1&quot;, &quot;dashed&quot;: true, &quot;label&quot;: &quot;heartbeat&quot;}, {&quot;from&quot;: &quot;mt&quot;, &quot;to&quot;: &quot;r1&quot;, &quot;dashed&quot;: true, &quot;label&quot;: &quot;repair&quot;}], &quot;steps&quot;: [{&quot;nodes&quot;: [&quot;c&quot;, &quot;co&quot;, &quot;hr&quot;], &quot;edges&quot;: [0, 1], &quot;text&quot;: &quot;Coordinator maps keys clockwise along a consistent hashing ring using virtual nodes.&quot;}, {&quot;nodes&quot;: [&quot;hr&quot;, &quot;r1&quot;], &quot;edges&quot;: [2], &quot;text&quot;: &quot;Writes/reads replicate across N nodes using tunable W/R quorums and vector clocks for conflict versioning.&quot;}, {&quot;nodes&quot;: [&quot;gs&quot;, &quot;mt&quot;, &quot;r1&quot;], &quot;edges&quot;: [3, 4], &quot;text&quot;: &quot;Gossip detects failed peers decentralized; Merkle trees repair diverged replicas with minimal data transfer.&quot;}]}" data-ascii="Client ──▶ Coordinator Node ──▶ Hash Ring (Virtual Nodes) ──▶ Top N Replicas (W/R Quorum)
+                                                                  │
+                                                Gossip (health) · Merkle Tree (anti-entropy)"></div>
+<ul>
+<li><strong>Data partitioning:</strong> Place servers on a <strong>consistent hashing ring</strong> with 100–200 <strong>virtual nodes</strong> per physical server so adding/removing nodes moves only <code>~1/N</code> of keys and avoids hot skew.
+</li>
+<li><strong>Replication &amp; tunable quorum:</strong> Replicate each key to the next <code>N</code> distinct physical nodes clockwise.
+<ul>
+<li><code>W</code> = write acks required, <code>R</code> = read responses required.
+</li>
+<li>Strong overlap when <strong><code>R + W &gt; N</code></strong> (common default: <code>N=3, W=2, R=2</code>).
+</li>
+<li>Fast AP reads/writes: lower <code>W</code> or <code>R</code> to <code>1</code> and tolerate rare stale reads.
+</li></ul>
+</li>
+<li><strong>Conflict resolution (versioning):</strong> When two writes happen concurrently during a partition, track causality with <strong>vector clocks</strong> (<code>[node: counter]</code>) so siblings are preserved and merged cleanly by the client (e.g., union of shopping cart items) rather than silently dropped.
+</li>
+<li><strong>Handling temporary vs. permanent failures:</strong>
+<ul>
+<li><strong>Failure detection:</strong> <strong>Gossip protocol</strong> — nodes exchange membership heartbeats periodically with random peers; no central monitor needed.
+</li>
+<li><strong>Temporary outage (Sloppy Quorum &amp; Hinted Handoff):</strong> If a home replica is unreachable, temporarily write to the next healthy node with a &quot;hint&quot; and hand it back once the original recovers.
+</li>
+<li><strong>Permanent divergence (Anti-Entropy):</strong> Replicas exchange <strong>Merkle trees</strong> (hashes of key ranges) in the background to pinpoint and repair only differing keys with minimal bandwidth.
+</li></ul>
+</li>
+<li><strong>Local storage engine:</strong> Commit log (WAL) → in-memory <strong>MemTable</strong> → immutable <strong>SSTables</strong> + <strong>Bloom filters</strong> (same LSM-tree path covered in Section 6.7).
+</li></ul>
+<h3 id="323-design-search-autocomplete-typeahead-deep-dive">32.3 Design search autocomplete / typeahead (deep dive)<a class="heading-anchor" href="#323-design-search-autocomplete-typeahead-deep-dive" aria-label="Link to section">#</a></h3>
+<p>Goal: return top <code>5</code> query suggestions as a user types, p99 <code>&lt; 100 ms</code>, handling millions of searches/day.</p>
+<ul>
+<li><strong>Two decoupled pipelines:</strong>
+<ol>
+<li><strong>Offline data-gathering pipeline:</strong> Raw search logs → <strong>sampling</strong> (log e.g. 1 in 1,000 queries at huge scale) → stream/batch aggregator counts frequency in weekly/daily buckets → builds a <strong>Trie</strong> storing the <strong>precomputed top-K (5–10) suggestions at every prefix node</strong> → snapshots serialized Trie to object storage → served read-only by Trie servers.
+</li>
+<li><strong>Online query path:</strong> Browser <strong>debounces</strong> input (~150–250 ms) + cancels stale requests + caches recent prefixes locally → API checks <strong>Redis / edge cache</strong> → Trie server walks <code>O(prefix_length)</code> and returns cached top-K instantly without DFS!
+</li></ol>
+</li>
+<li><strong>Key scaling choices:</strong>
+<ul>
+<li><strong>Max prefix length cap:</strong> Limit Trie depth to e.g. 50 chars so worst-case lookup stays strictly <code>O(1)</code>.
+</li>
+<li><strong>Shard by prefix range:</strong> Split prefixes based on actual traffic skew (e.g., <code>s</code> gets its own shard; <code>x/y/z</code> share one) rather than naive equal alphabet ranges.
+</li>
+<li><strong>Swap Trie cleanly:</strong> Build the next Trie snapshot offline, load it into memory, and swap atomically (zero downtime).
+</li>
+<li><strong>Filtering &amp; safety:</strong> Block profane/policy-violating terms through a separate filter layer before serving so takedowns take effect immediately without rebuilding the Trie.
+</li></ul>
+</li></ul>
+<h3 id="324-design-an-s3-like-object-storage-system-deep-dive">32.4 Design an S3-like object storage system (deep dive)<a class="heading-anchor" href="#324-design-an-s3-like-object-storage-system-deep-dive" aria-label="Link to section">#</a></h3>
+<p>Goal: store trillions of immutable objects (KB to multi-GB), <strong>11 nines (<code>99.999999999%</code>) durability</strong>, high availability, cheap per-GB cost.</p>
+<div class="diagram-mount" data-spec="{&quot;type&quot;: &quot;arch&quot;, &quot;title&quot;: &quot;S3-Like Object Storage (Data vs Metadata Plane)&quot;, &quot;nodeW&quot;: 182, &quot;colGap&quot;: 68, &quot;rowGap&quot;: 48, &quot;nodes&quot;: [{&quot;id&quot;: &quot;c&quot;, &quot;label&quot;: &quot;Client&quot;, &quot;sub&quot;: &quot;PUT / GET / Multipart&quot;, &quot;role&quot;: &quot;client&quot;, &quot;col&quot;: 0, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;api&quot;, &quot;label&quot;: &quot;API Service&quot;, &quot;sub&quot;: &quot;Auth &amp; IAM checks&quot;, &quot;role&quot;: &quot;edge&quot;, &quot;col&quot;: 1, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;meta&quot;, &quot;label&quot;: &quot;Metadata DB&quot;, &quot;sub&quot;: &quot;bucket+key → chunk map&quot;, &quot;role&quot;: &quot;db&quot;, &quot;col&quot;: 2, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;dp&quot;, &quot;label&quot;: &quot;Data Plane Router&quot;, &quot;sub&quot;: &quot;Streams raw bytes&quot;, &quot;role&quot;: &quot;service&quot;, &quot;col&quot;: 2, &quot;row&quot;: 1}, {&quot;id&quot;: &quot;pl&quot;, &quot;label&quot;: &quot;Placement Service&quot;, &quot;sub&quot;: &quot;Spread racks / AZs&quot;, &quot;role&quot;: &quot;worker&quot;, &quot;col&quot;: 3, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;sn&quot;, &quot;label&quot;: &quot;Storage Nodes (EC)&quot;, &quot;sub&quot;: &quot;Erasure coded (8+4) chunks&quot;, &quot;role&quot;: &quot;storage&quot;, &quot;col&quot;: 3, &quot;row&quot;: 1}], &quot;edges&quot;: [{&quot;from&quot;: &quot;c&quot;, &quot;to&quot;: &quot;api&quot;}, {&quot;from&quot;: &quot;api&quot;, &quot;to&quot;: &quot;meta&quot;, &quot;label&quot;: &quot;manifest&quot;}, {&quot;from&quot;: &quot;api&quot;, &quot;to&quot;: &quot;dp&quot;, &quot;label&quot;: &quot;bytes&quot;}, {&quot;from&quot;: &quot;dp&quot;, &quot;to&quot;: &quot;sn&quot;}, {&quot;from&quot;: &quot;pl&quot;, &quot;to&quot;: &quot;sn&quot;, &quot;dashed&quot;: true, &quot;label&quot;: &quot;assign&quot;}], &quot;steps&quot;: [{&quot;nodes&quot;: [&quot;c&quot;, &quot;api&quot;, &quot;meta&quot;], &quot;edges&quot;: [0, 1], &quot;text&quot;: &quot;API separates lightweight metadata (bucket, key, version, chunk IDs) from heavy byte streaming.&quot;}, {&quot;nodes&quot;: [&quot;api&quot;, &quot;dp&quot;, &quot;pl&quot;, &quot;sn&quot;], &quot;edges&quot;: [2, 3, 4], &quot;text&quot;: &quot;Data plane packs objects into large append-only files protected by erasure coding (8+4 = 50% overhead, 11 nines!).&quot;}]}" data-ascii="Client ──▶ API Service (auth) ──┬──▶ Metadata DB (bucket, key → chunk manifest, version)
+                                └──▶ Data Plane ──▶ Placement Service ──▶ Storage Nodes (Erasure Coding)"></div>
+<ul>
+<li><strong>Strict split: Data Plane vs. Metadata Plane:</strong>
+<ul>
+<li><strong>Metadata service</strong> stores <code>(bucket, object_key, version_id, size, ETag, content_type, list of chunk IDs)</code> in a sharded DB (partitioned by <code>bucket + key_hash</code>).
+</li>
+<li><strong>Data routing / store service</strong> writes actual bytes into <strong>append-only container files</strong> (e.g., 64 MB–1 GB sealed data files) on storage nodes—packing millions of tiny files into large sequential files avoids inode exhaustion and random I/O!
+</li></ul>
+</li>
+<li><strong>Durability (replication vs. erasure coding):</strong>
+<ul>
+<li><strong>3× full replication:</strong> 200% storage overhead, simplest reads (good for hot small metadata/objects).
+</li>
+<li><strong>Erasure coding (e.g., Reed-Solomon 8 data + 4 parity chunks):</strong> Survives <strong>any 4 simultaneous node/rack failures</strong> with only <strong>50% storage overhead</strong> instead of 200%! Spread chunks across different failure domains (racks/AZs).
+</li></ul>
+</li>
+<li><strong>Large uploads:</strong> Multipart uploads (<code>Initiate → UploadPart × N → Complete</code>) allow parallel chunk uploads, retries per part, and resuming interrupted transfers.
+</li>
+<li><strong>Deletes &amp; GC:</strong> <code>DELETE</code> writes a lightweight tombstone (instant API response); background <strong>garbage collection</strong> reclaims unreferenced chunks and compacts sealed data files later.
+</li></ul>
+<h3 id="325-design-a-digital-wallet-balance-transfers-deep-dive">32.5 Design a digital wallet (balance transfers deep dive)<a class="heading-anchor" href="#325-design-a-digital-wallet-balance-transfers-deep-dive" aria-label="Link to section">#</a></h3>
+<p>Unlike a <strong>Payment Gateway</strong> (talking to external card networks/UPI), a <strong>Digital Wallet</strong> tracks balances <em>inside your platform</em>—peer-to-peer transfers, cashback, store credits—requiring <strong>zero lost money and exact auditability</strong>.</p>
+<div class="diagram-mount" data-spec="{&quot;type&quot;: &quot;arch&quot;, &quot;title&quot;: &quot;Digital Wallet: Immutable Ledger &amp; Event Sourcing&quot;, &quot;nodeW&quot;: 182, &quot;colGap&quot;: 68, &quot;rowGap&quot;: 48, &quot;nodes&quot;: [{&quot;id&quot;: &quot;c&quot;, &quot;label&quot;: &quot;Client Transfer&quot;, &quot;sub&quot;: &quot;Idempotency-Key&quot;, &quot;role&quot;: &quot;client&quot;, &quot;col&quot;: 0, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;ts&quot;, &quot;label&quot;: &quot;Transfer Service&quot;, &quot;sub&quot;: &quot;Double-entry (-₹X / +₹X)&quot;, &quot;role&quot;: &quot;service&quot;, &quot;col&quot;: 1, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;log&quot;, &quot;label&quot;: &quot;Raft Event Log&quot;, &quot;sub&quot;: &quot;Immutable append-only&quot;, &quot;role&quot;: &quot;queue&quot;, &quot;col&quot;: 2, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;bv&quot;, &quot;label&quot;: &quot;Balance Read View&quot;, &quot;sub&quot;: &quot;CQRS + snapshots&quot;, &quot;role&quot;: &quot;db&quot;, &quot;col&quot;: 3, &quot;row&quot;: 0}, {&quot;id&quot;: &quot;ar&quot;, &quot;label&quot;: &quot;Audit &amp; Reconcile&quot;, &quot;sub&quot;: &quot;Replay log for proof&quot;, &quot;role&quot;: &quot;worker&quot;, &quot;col&quot;: 3, &quot;row&quot;: 1}], &quot;edges&quot;: [{&quot;from&quot;: &quot;c&quot;, &quot;to&quot;: &quot;ts&quot;}, {&quot;from&quot;: &quot;ts&quot;, &quot;to&quot;: &quot;log&quot;, &quot;label&quot;: &quot;append&quot;}, {&quot;from&quot;: &quot;log&quot;, &quot;to&quot;: &quot;bv&quot;, &quot;label&quot;: &quot;project&quot;}, {&quot;from&quot;: &quot;log&quot;, &quot;to&quot;: &quot;ar&quot;, &quot;dashed&quot;: true, &quot;label&quot;: &quot;replay&quot;}], &quot;steps&quot;: [{&quot;nodes&quot;: [&quot;c&quot;, &quot;ts&quot;], &quot;edges&quot;: [0], &quot;text&quot;: &quot;Every transfer carries an idempotency key and builds balanced integer double-entry legs (sum = 0).&quot;}, {&quot;nodes&quot;: [&quot;ts&quot;, &quot;log&quot;], &quot;edges&quot;: [1], &quot;text&quot;: &quot;Validated transfer events append in strict order to a Raft-replicated immutable ledger.&quot;}, {&quot;nodes&quot;: [&quot;log&quot;, &quot;bv&quot;, &quot;ar&quot;], &quot;edges&quot;: [2, 3], &quot;text&quot;: &quot;CQRS balance views stay fast via periodic snapshots; auditors can replay from genesis anytime.&quot;}]}" data-ascii="Client ──▶ Transfer Service (Idempotency) ──▶ Event Log / Raft Ledger (Append-Only Double Entry)
+                                                   │
+                                        ┌──────────┴──────────┐
+                                        ▼                     ▼
+                               Wallet Balance View       Audit / Reconciliation"></div>
+<ul>
+<li><strong>Core invariants:</strong> Double-entry accounting (<code>-₹500</code> sender, <code>+₹500</code> receiver — global sum always <code>0</code>), <strong>idempotency keys</strong> on every transfer so retries never double-debit, and <strong>never use floating point</strong> (store integer minor units + currency).
+</li>
+<li><strong>Why single-DB transactions hit limits:</strong> When wallets shard across multiple DB nodes, transferring from User A (Shard 1) to User B (Shard 2) requires distributed coordination:
+<ul>
+<li><strong>2PC (Two-Phase Commit):</strong> Locks rows across both shards; strong consistency, but coordinator failure blocks locks and hurts throughput.
+</li>
+<li><strong>TCC (Try-Confirm-Cancel):</strong> Application-level reserve (<code>frozen</code> balance) → commit → compensate on failure; higher throughput, more state logic.
+</li>
+<li><strong>Event Sourcing + CQRS (strongest audit design):</strong> Store every validated transfer command as an immutable <strong>append-only event log</strong> (optionally replicated via Raft for strict order). Deterministic state machines compute balances in memory/read views (CQRS). If anything ever disagrees, <strong>replay the log from genesis</strong> to reproduce exact balances byte-for-byte!
+</li></ul>
+</li>
+<li><strong>Snapshot + replay:</strong> Periodically snapshot account balances so restarts replay only recent events instead of billions of historical transfers.
+</li></ul>
+<h3 id="326-design-nearby-friends-live-moving-locations-deep-dive">32.6 Design nearby friends (live moving locations deep dive)<a class="heading-anchor" href="#326-design-nearby-friends-live-moving-locations-deep-dive" aria-label="Link to section">#</a></h3>
+<p>Difference from <strong>Proximity Service (Yelp):</strong> businesses rarely move, so caching geohashes works great. In <strong>Nearby Friends</strong>, millions of users move continuously and want to see active friends within ~5 miles updating every few seconds.</p>
+<ul>
+<li><strong>Architecture:</strong>
+<ol>
+<li>Mobile app sends GPS update every ~30 s over a persistent <strong>WebSocket</strong> connection.
+</li>
+<li><strong>Location service</strong> updates two places:
+<ul>
+<li><strong>Location History DB (Cassandra):</strong> time-series trail for analytics (not on the hot read path).
+</li>
+<li><strong>Redis Location Cache:</strong> <code>user_id → {lat, lng, ts}</code> with short <strong>TTL (~60 s)</strong> so offline users disappear automatically!
+</li></ul>
+</li>
+<li><strong>Redis Pub/Sub fan-out:</strong> Each active user has a lightweight channel (<code>loc:{user_id}</code>). When Alice moves, her server publishes to <code>loc:alice</code>; WebSocket servers holding Alice&#x27;s online friends subscribe to <code>loc:alice</code>, compute distance, and push only if <code>&lt; 5 miles</code>.
+</li></ol>
+</li>
+<li><strong>Avoiding hot users / big fan-out:</strong> Users with thousands of friends or dense clusters split Pub/Sub channels across a <strong>consistent-hashed Redis Pub/Sub cluster</strong>, or pull updates slightly less frequently (every 60 s instead of 10 s).
+</li>
+<li><strong>Privacy &amp; battery:</strong> Off-by-default opt-in, coarse fuzzing radius option, pause GPS pings when app is backgrounded or stationary.
+</li></ul>
+<h3 id="327-design-a-distributed-message-queue-kafka-style-deep-dive">32.7 Design a distributed message queue (Kafka-style deep dive)<a class="heading-anchor" href="#327-design-a-distributed-message-queue-kafka-style-deep-dive" aria-label="Link to section">#</a></h3>
+<p>Goal: ultra-high-throughput (<code>100k–1M+ msgs/s</code>), durable, replayable pub/sub + queue semantics across independent consumer groups.</p>
+<ul>
+<li><strong>Log-based storage internals:</strong>
+<ul>
+<li>Each topic splits into <strong>partitions</strong>; each partition is an append-only log split into fixed-size <strong>segment files</strong> (e.g., 1 GB).
+</li>
+<li>Each segment pairs with a <strong>sparse offset index</strong> (maps offset → file byte position) and timestamp index for fast seeks.
+</li>
+<li><strong>Why Kafka is insanely fast:</strong> <strong>Sequential disk appends</strong> (no random seeks) + OS page cache + <strong>zero-copy (<code>sendfile</code>)</strong> sending bytes straight from page cache to network socket without copying into JVM heap!
+</li></ul>
+</li>
+<li><strong>Replication &amp; durability:</strong> Each partition has 1 <strong>Leader</strong> and <code>N-1</code> <strong>Followers</strong> in the <strong>ISR (In-Sync Replicas)</strong> set.
+<ul>
+<li><code>acks=0</code>: fire-and-forget (fastest, lossy).
+</li>
+<li><code>acks=1</code>: leader writes (fast, loses msg if leader crashes before replicating).
+</li>
+<li><code>acks=all</code> + <code>min.insync.replicas=2</code>: strong durability before acknowledging.
+</li></ul>
+</li>
+<li><strong>Consumer groups &amp; ordering:</strong> Ordering is guaranteed <strong>only within a single partition</strong>. Inside one consumer group, each partition is read by <strong>at most one consumer</strong> (so <code>max active consumers = # of partitions</code>). Offsets commit periodically to an internal topic (<code>__consumer_offsets</code>), enabling cheap replay.
+</li>
+<li><strong>Delivery semantics:</strong> Idempotent producer sequence IDs + transactional markers support <strong>at-least-once</strong> (default) or <strong>exactly-once</strong> (within Kafka-to-Kafka pipelines). External side effects (emails/DB writes) still need <strong>idempotent consumers</strong>.
+</li></ul>
+<h3 id="328-design-google-maps-tiles-routing-eta-deep-dive">32.8 Design Google Maps (tiles, routing &amp; ETA deep dive)<a class="heading-anchor" href="#328-design-google-maps-tiles-routing-eta-deep-dive" aria-label="Link to section">#</a></h3>
+<p>Goal: fast smooth pan/zoom map display + shortest/fastest routes across continents + live traffic ETAs.</p>
+<ul>
+<li><strong>Map tiles (rendering fast):</strong>
+<ul>
+<li>Pre-cut the world into <strong>256×256 or 512×512 tiles</strong> across ~21 zoom levels (each zoom splits a tile into 4).
+</li>
+<li>Serve <strong>vector tiles</strong> (compact protobuf road/label geometry rendered on client GPU) instead of heavy PNG rasters — sharp at every zoom, much smaller downloads, easy dark-mode styling!
+</li>
+<li>Store tiles statically in <strong>S3</strong> and cache aggressively at <strong>CDN edge PoPs</strong> (<code>immutable</code> URLs).
+</li></ul>
+</li>
+<li><strong>Routing engine (fast pathfinding at planet scale):</strong>
+<ul>
+<li>Classic Dijkstra/A* over billions of road intersections is way too slow for a single request.
+</li>
+<li>Split the road network into <strong>hierarchical routing tiles</strong> (local streets at low tier, highways/expressways at top tier) and precompute shortcuts using <strong>Contraction Hierarchies</strong> so cross-country queries run in <strong>milliseconds</strong>.
+</li></ul>
+</li>
+<li><strong>Live traffic &amp; ETA:</strong>
+<ul>
+<li>Floating vehicle GPS probes stream into <strong>Kafka → stream processor</strong> → continuously update road-segment speed/congestion weights in memory (plus ML model factoring time-of-day, weather, historical delays).
+</li>
+<li>Active navigation sessions periodically re-query ETA and trigger <strong>rerouting</strong> only when a meaningful time savings (e.g., <code>&gt; 3 min</code>) appears.
+</li></ul>
+</li></ul>
+<p><strong>Quick recap:</strong> Between Chapters 1–32, your HLD guide now covers <strong>every major topic and worked design across both Alex Xu Vol 1 &amp; Vol 2</strong>, plus modern AI/LLM system design (RAG &amp; LLM serving) and real-world production engineering (zero-downtime migrations, DR, multi-tenancy, privacy, and cloud cost).</p>
+          <footer class="chapter-footer">
+            <div class="complete-row">
+              <span>Finished revising this chapter? Track your progress across the guide.</span>
+              <button class="complete-btn" id="complete-chapter-btn" type="button">○ Mark chapter complete</button>
+            </div>
+            <div class="prev-next"><a class="pn-card prev" href="31-production-engineering.html"><span class="pn-label">← Previous</span><span class="pn-title">31. Production engineering</span></a><a class="pn-card next" href="../index.html"><span class="pn-label">Finished!</span><span class="pn-title">Back to Dashboard</span></a></div>
+          </footer>
+        </article>
+        <aside class="toc" aria-label="On this page"><div class="toc-title">On this page</div><a href="#321-scaling-from-zero-to-millions-of-users-step-by-step-evolution" class="">32.1 Scaling from zero to millions of users (step-by-step evolution)</a>
+<a href="#322-design-a-distributed-key-value-store-dynamo-style-deep-dive" class="">32.2 Design a distributed key-value store (Dynamo-style deep dive)</a>
+<a href="#323-design-search-autocomplete-typeahead-deep-dive" class="">32.3 Design search autocomplete / typeahead (deep dive)</a>
+<a href="#324-design-an-s3-like-object-storage-system-deep-dive" class="">32.4 Design an S3-like object storage system (deep dive)</a>
+<a href="#325-design-a-digital-wallet-balance-transfers-deep-dive" class="">32.5 Design a digital wallet (balance transfers deep dive)</a>
+<a href="#326-design-nearby-friends-live-moving-locations-deep-dive" class="">32.6 Design nearby friends (live moving locations deep dive)</a>
+<a href="#327-design-a-distributed-message-queue-kafka-style-deep-dive" class="">32.7 Design a distributed message queue (Kafka-style deep dive)</a>
+<a href="#328-design-google-maps-tiles-routing-eta-deep-dive" class="">32.8 Design Google Maps (tiles, routing &amp; ETA deep dive)</a></aside>
+        
+    </main>
+  </div>
+
+  <script src="../assets/search-index.js?v=2"></script>
+  <script src="../assets/nav.js?v=2"></script>
+  <script src="../assets/diagrams.js?v=2"></script>
+</body>
+</html>
